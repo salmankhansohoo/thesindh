@@ -1,0 +1,578 @@
+import React, { useState } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
+import AppLayout from '@/layouts/app-layout';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Edit, Eye, UserPlus, Users as UsersIcon, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { type BreadcrumbItem, type User as AuthUser } from '@/types';
+import { useTranslation } from '@/contexts/LanguageContext';
+import { motion } from 'framer-motion';
+
+interface Role {
+  id: number;
+  name: string;
+  color: string | null;
+}
+
+interface Team {
+  id: number;
+  name: string;
+}
+
+interface User {
+  id: number;
+  name: string;
+  email: string;
+  email_verified_at: string | null;
+  avatar?: string;
+  roles: Role[];
+  teams: Team[];
+  created_at: string;
+  updated_at: string;
+}
+
+interface Props {
+  users: {
+    data: User[];
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+  };
+  auth: { user: AuthUser };
+}
+
+export default function UsersIndex({ users, auth }: Props) {
+  const { t } = useTranslation();
+  
+  const breadcrumbs: BreadcrumbItem[] = [
+    { title: t('dashboard', 'Dashboard'), href: route('admin.dashboard') },
+    { title: t('users', 'Users'), href: route('admin.users.index') },
+  ];
+
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; user: User | null }>({
+    open: false,
+    user: null,
+  });
+
+  const handleDelete = (user: User) => {
+    setDeleteDialog({ open: true, user });
+  };
+
+  const canDeleteUser = (targetUser: User) => {
+    // Main superadmin (ID 1) can never be deleted
+    if (targetUser.id === 1) {
+      return false;
+    }
+
+    // Check if target user has superadmin role
+    const targetHasSuperadminRole = targetUser.roles.some(role =>
+      role.name.toLowerCase() === 'superadmin' || role.name.toLowerCase() === 'super admin'
+    );
+
+    // If target is a superadmin, only the main superadmin (ID 1) can delete them
+    if (targetHasSuperadminRole) {
+      return auth.user.id === 1;
+    }
+
+    // Regular users can be deleted by any superadmin
+    return true;
+  };
+
+  // Function to get role priority for sorting
+  const getRolePriority = (user: User) => {
+    const roleNames = user.roles.map(role => role.name.toLowerCase());
+
+    if (roleNames.includes('superadmin') || roleNames.includes('super admin')) {
+      return user.id === 1 ? 0 : 1; // Main superadmin first, then other superadmins
+    }
+    if (roleNames.includes('admin')) {
+      return 2;
+    }
+    return 3; // Regular users
+  };
+
+  // Sort users by role priority
+  const sortedUsers = [...users.data].sort((a, b) => {
+    const priorityA = getRolePriority(a);
+    const priorityB = getRolePriority(b);
+
+    if (priorityA !== priorityB) {
+      return priorityA - priorityB;
+    }
+
+    // If same priority, sort by name
+    return a.name.localeCompare(b.name);
+  });
+
+  // Group users by category
+  const categorizedUsers = {
+    superadmins: sortedUsers.filter(user => {
+      const roleNames = user.roles.map(role => role.name.toLowerCase());
+      return roleNames.includes('superadmin') || roleNames.includes('super admin');
+    }),
+    admins: sortedUsers.filter(user => {
+      const roleNames = user.roles.map(role => role.name.toLowerCase());
+      return roleNames.includes('admin') && !roleNames.includes('superadmin') && !roleNames.includes('super admin');
+    }),
+    users: sortedUsers.filter(user => {
+      const roleNames = user.roles.map(role => role.name.toLowerCase());
+      return !roleNames.includes('admin') && !roleNames.includes('superadmin') && !roleNames.includes('super admin');
+    })
+  };
+
+  const confirmDelete = () => {
+    if (!deleteDialog.user) return;
+
+    router.delete(route('admin.users.destroy', deleteDialog.user.id), {
+      onSuccess: () => {
+        toast.success(t('user_deleted_successfully', 'User deleted successfully'));
+        setDeleteDialog({ open: false, user: null });
+      },
+      onError: (errors) => {
+        toast.error(errors.message || t('failed_to_delete_user', 'Failed to delete user'));
+      },
+    });
+  };
+
+  return (
+    <AppLayout breadcrumbs={breadcrumbs} auth={auth}>
+      <Head title={t('user_management', 'User Management')} />
+
+      <motion.div 
+        className="w-full mx-auto space-y-6"
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between sticky top-0 z-20 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md py-4 px-2 rounded-b-2xl shadow-md mb-2">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">{t('users', 'Users')}</h1>
+            <p className="text-xs text-muted-foreground">
+              {t('manage_users_description', 'Manage users, their roles, and permissions')}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link href={route('admin.users.create')} className="cursor-pointer">
+              <Button className="rounded-full px-4 py-2 text-sm font-semibold shadow-lg flex items-center gap-2 cursor-pointer hover:shadow-xl transition-shadow">
+                <UserPlus className="h-4 w-4" />
+                {t('create_user', 'Create User')}
+              </Button>
+            </Link>
+          </div>
+        </div>
+
+        {/* Users Table */}
+        <Card className="bg-white/80 dark:bg-neutral-900/80 rounded-2xl shadow-xl border-none">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <UsersIcon className="h-5 w-5" />
+              <span>{t('all_users', 'All Users')} ({users.total})</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-8">
+              {/* Superadmins Section */}
+              {categorizedUsers.superadmins.length > 0 && (
+                <motion.div 
+                  className="space-y-3"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <div className="flex items-center space-x-2">
+                    <h3 className="text-lg font-semibold text-red-600">{t('superadmins', 'Superadmins')}</h3>
+                    <Badge variant="destructive" className="text-xs rounded-full">
+                      {categorizedUsers.superadmins.length}
+                    </Badge>
+                  </div>
+                  <div className="space-y-3">
+                    {categorizedUsers.superadmins.map((user, index) => (
+                      <motion.div 
+                        key={user.id} 
+                        className="flex items-center justify-between p-4 transition-all duration-200 ease-in-out hover:scale-[1.02] hover:shadow-xl hover:bg-primary/5 bg-white/90 dark:bg-neutral-900/90 rounded-xl shadow-md border-none cursor-pointer"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.3, delay: index * 0.05 }}
+                        whileHover={{ scale: 1.02, y: -2 }}
+                      >
+                        <div className="flex items-center space-x-4">
+                          <Avatar className="shadow-md">
+                            <AvatarImage src={user.avatar || ''} alt={user.name || ''} />
+                            <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                              {(user.name || '').split(' ').map(n => n[0]).join('').toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+
+                          <div className="space-y-1">
+                            <div className="flex items-center space-x-2">
+                              <h3 className="font-semibold text-sm">{user.name}</h3>
+                              {user.id === 1 && (
+                                <Badge variant="destructive" className="text-xs rounded-full">
+                                  {t('main', 'Main')}
+                                </Badge>
+                              )}
+                              {!user.email_verified_at && (
+                                <Badge variant="outline" className="text-xs rounded-full">
+                                  {t('unverified', 'Unverified')}
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground">{user.email}</p>
+
+                            {/* User Roles */}
+                            {user.roles.length > 0 && (
+                              <div className="flex items-center space-x-1">
+                                {user.roles.map((role, roleIndex) => (
+                                  <Badge
+                                    key={`user-${user.id}-role-${role.id}-${roleIndex}`}
+                                    variant="secondary"
+                                    style={{ backgroundColor: role.color || undefined }}
+                                    className="text-xs rounded-full shadow-sm"
+                                  >
+                                    {role.name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* User Teams */}
+                            {user.teams.length > 0 && (
+                              <div className="flex items-center space-x-1">
+                                <span className="text-xs text-muted-foreground">{t('teams', 'Teams')}:</span>
+                                {user.teams.map((team, teamIndex) => (
+                                  <span key={`user-${user.id}-team-${team.id}-${teamIndex}`} className="text-xs text-muted-foreground">
+                                    {team.name}{teamIndex < user.teams.length - 1 ? ', ' : ''}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center space-x-2">
+                          <Link href={route('admin.users.show', user.id)} className="cursor-pointer">
+                            <Button variant="ghost" size="sm" title={t('view_user', 'View user')} className="rounded-full hover:bg-primary/10 transition-colors">
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </Link>
+                          <Link href={route('admin.users.edit', user.id)} className="cursor-pointer">
+                            <Button variant="ghost" size="sm" title={t('edit_user', 'Edit user')} className="rounded-full hover:bg-primary/10 transition-colors">
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          </Link>
+                          {canDeleteUser(user) && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDelete(user)}
+                              className="text-destructive hover:text-destructive hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors cursor-pointer"
+                              title={t('delete_user', 'Delete user')}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+
+              {/* Admins Section */}
+              {categorizedUsers.admins.length > 0 && (
+                <motion.div 
+                  className="space-y-3"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.1 }}
+                >
+                  <div className="flex items-center space-x-2">
+                    <h3 className="text-lg font-semibold text-orange-600">{t('admins', 'Admins')}</h3>
+                    <Badge variant="secondary" className="text-xs bg-orange-100/80 text-orange-700 rounded-full">
+                      {categorizedUsers.admins.length}
+                    </Badge>
+                  </div>
+                  <div className="space-y-3">
+                    {categorizedUsers.admins.map((user, index) => (
+                      <motion.div 
+                        key={user.id} 
+                        className="flex items-center justify-between p-4 transition-all duration-200 ease-in-out hover:scale-[1.02] hover:shadow-xl hover:bg-primary/5 bg-white/90 dark:bg-neutral-900/90 rounded-xl shadow-md border-none cursor-pointer"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.3, delay: index * 0.05 }}
+                        whileHover={{ scale: 1.02, y: -2 }}
+                      >
+                        <div className="flex items-center space-x-4">
+                          <Avatar className="shadow-md">
+                            <AvatarImage src={user.avatar || ''} alt={user.name || ''} />
+                            <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                              {(user.name || '').split(' ').map(n => n[0]).join('').toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+
+                          <div className="space-y-1">
+                            <div className="flex items-center space-x-2">
+                              <h3 className="font-semibold text-sm">{user.name}</h3>
+                              {!user.email_verified_at && (
+                                <Badge variant="outline" className="text-xs rounded-full">
+                                  {t('unverified', 'Unverified')}
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground">{user.email}</p>
+
+                            {/* User Roles */}
+                            {user.roles.length > 0 && (
+                              <div className="flex items-center space-x-1">
+                                {user.roles.map((role, roleIndex) => (
+                                  <Badge
+                                    key={`user-${user.id}-role-${role.id}-${roleIndex}`}
+                                    variant="secondary"
+                                    style={{ backgroundColor: role.color || undefined }}
+                                    className="text-xs rounded-full shadow-sm"
+                                  >
+                                    {role.name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* User Teams */}
+                            {user.teams.length > 0 && (
+                              <div className="flex items-center space-x-1">
+                                <span className="text-xs text-muted-foreground">{t('teams', 'Teams')}:</span>
+                                {user.teams.map((team, teamIndex) => (
+                                  <span key={`user-${user.id}-team-${team.id}-${teamIndex}`} className="text-xs text-muted-foreground">
+                                    {team.name}{teamIndex < user.teams.length - 1 ? ', ' : ''}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center space-x-2">
+                          <Link href={route('admin.users.show', user.id)} className="cursor-pointer">
+                            <Button variant="ghost" size="sm" title={t('view_user', 'View user')} className="rounded-full hover:bg-primary/10 transition-colors">
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </Link>
+                          <Link href={route('admin.users.edit', user.id)} className="cursor-pointer">
+                            <Button variant="ghost" size="sm" title={t('edit_user', 'Edit user')} className="rounded-full hover:bg-primary/10 transition-colors">
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          </Link>
+                          {canDeleteUser(user) && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDelete(user)}
+                              className="text-destructive hover:text-destructive hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors cursor-pointer"
+                              title={t('delete_user', 'Delete user')}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+
+              {/* Regular Users Section */}
+              {categorizedUsers.users.length > 0 && (
+                <motion.div 
+                  className="space-y-3"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.2 }}
+                >
+                  <div className="flex items-center space-x-2">
+                    <h3 className="text-lg font-semibold text-blue-600">{t('users', 'Users')}</h3>
+                    <Badge variant="secondary" className="text-xs bg-blue-100/80 text-blue-700 rounded-full">
+                      {categorizedUsers.users.length}
+                    </Badge>
+                  </div>
+                  <div className="space-y-3">
+                    {categorizedUsers.users.map((user, index) => (
+                      <motion.div 
+                        key={user.id} 
+                        className="flex items-center justify-between p-4 transition-all duration-200 ease-in-out hover:scale-[1.02] hover:shadow-xl hover:bg-primary/5 bg-white/90 dark:bg-neutral-900/90 rounded-xl shadow-md border-none cursor-pointer"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.3, delay: index * 0.05 }}
+                        whileHover={{ scale: 1.02, y: -2 }}
+                      >
+                        <div className="flex items-center space-x-4">
+                          <Avatar className="shadow-md">
+                            <AvatarImage src={user.avatar || ''} alt={user.name || ''} />
+                            <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                              {(user.name || '').split(' ').map(n => n[0]).join('').toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+
+                          <div className="space-y-1">
+                            <div className="flex items-center space-x-2">
+                              <h3 className="font-semibold text-sm">{user.name}</h3>
+                              {!user.email_verified_at && (
+                                <Badge variant="outline" className="text-xs rounded-full">
+                                  {t('unverified', 'Unverified')}
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground">{user.email}</p>
+
+                            {/* User Roles */}
+                            {user.roles.length > 0 && (
+                              <div className="flex items-center space-x-1">
+                                {user.roles.map((role, roleIndex) => (
+                                  <Badge
+                                    key={`user-${user.id}-role-${role.id}-${roleIndex}`}
+                                    variant="secondary"
+                                    style={{ backgroundColor: role.color || undefined }}
+                                    className="text-xs rounded-full shadow-sm"
+                                  >
+                                    {role.name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* User Teams */}
+                            {user.teams.length > 0 && (
+                              <div className="flex items-center space-x-1">
+                                <span className="text-xs text-muted-foreground">{t('teams', 'Teams')}:</span>
+                                {user.teams.map((team, teamIndex) => (
+                                  <span key={`user-${user.id}-team-${team.id}-${teamIndex}`} className="text-xs text-muted-foreground">
+                                    {team.name}{teamIndex < user.teams.length - 1 ? ', ' : ''}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center space-x-2">
+                          <Link href={route('admin.users.show', user.id)} className="cursor-pointer">
+                            <Button variant="ghost" size="sm" title={t('view_user', 'View user')} className="rounded-full hover:bg-primary/10 transition-colors">
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </Link>
+                          <Link href={route('admin.users.edit', user.id)} className="cursor-pointer">
+                            <Button variant="ghost" size="sm" title={t('edit_user', 'Edit user')} className="rounded-full hover:bg-primary/10 transition-colors">
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          </Link>
+                          {canDeleteUser(user) && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDelete(user)}
+                              className="text-destructive hover:text-destructive hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors cursor-pointer"
+                              title={t('delete_user', 'Delete user')}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Empty State */}
+        {users.data.length === 0 && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5 }}
+          >
+            <Card className="bg-white/80 dark:bg-neutral-900/80 rounded-2xl shadow-xl border-none">
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <UsersIcon className="h-12 w-12 text-muted-foreground mb-4" />
+                <h3 className="text-lg font-semibold mb-2">{t('no_users_found', 'No users found')}</h3>
+                <p className="text-muted-foreground text-center mb-4 text-sm">
+                  {t('get_started_by_creating_first_user', 'Get started by creating your first user')}
+                </p>
+                <Link href={route('admin.users.create')} className="cursor-pointer">
+                  <Button className="rounded-full shadow-lg hover:shadow-xl transition-shadow">
+                    {t('create_user', 'Create User')}
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
+        {/* Pagination */}
+        {users.last_page > 1 && (
+          <motion.div 
+            className="flex items-center justify-center space-x-2"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            <Button
+              variant="outline"
+              disabled={users.current_page === 1}
+              onClick={() => router.get(route('admin.users.index', { page: users.current_page - 1 }))}
+              className="rounded-full"
+            >
+              {t('previous', 'Previous')}
+            </Button>
+            <span className="text-sm text-muted-foreground">
+              {t('page_x_of_y', 'Page {{current}} of {{total}}', { current: users.current_page.toString(), total: users.last_page.toString() })}
+            </span>
+            <Button
+              variant="outline"
+              disabled={users.current_page === users.last_page}
+              onClick={() => router.get(route('admin.users.index', { page: users.current_page + 1 }))}
+              className="rounded-full"
+            >
+              {t('next', 'Next')}
+            </Button>
+          </motion.div>
+        )}
+      </motion.div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ open, user: null })}>
+        <DialogContent className="bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm rounded-2xl shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg">{t('delete_user', 'Delete User')}</DialogTitle>
+            <DialogDescription className="text-sm">
+              {t('delete_user_confirmation', 'Are you sure you want to delete the user "{{userName}}"? This action cannot be undone and will permanently remove all user data.', { userName: deleteDialog.user?.name || 'Unknown User' })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteDialog({ open: false, user: null })}
+              className="rounded-full"
+            >
+              {t('cancel', 'Cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmDelete}
+              className="rounded-full shadow-lg"
+            >
+              {t('delete', 'Delete')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </AppLayout>
+  );
+}

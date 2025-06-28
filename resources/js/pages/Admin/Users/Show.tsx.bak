@@ -1,0 +1,608 @@
+import React, { useState, useEffect } from 'react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import AppLayout from '@/layouts/app-layout';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ArrowLeft, Edit, Shield, Users, Plus, X, CheckCircle, XCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { type BreadcrumbItem, type User as AuthUser } from '@/types';
+import { useTranslation } from '@/contexts/LanguageContext';
+
+interface Role {
+  id: number;
+  name: string;
+  slug: string;
+  color: string | null;
+  description: string | null;
+}
+
+interface Permission {
+  id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  group: string;
+}
+
+interface Team {
+  id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+}
+
+interface UserRole {
+  id: number;
+  role: Role;
+  team_id: number | null;
+  team?: Team;
+  expires_at: string | null;
+  created_at: string;
+}
+
+interface UserPermission {
+  id: number;
+  permission: Permission;
+  team_id: number | null;
+  team?: Team;
+  type: 'grant' | 'deny';
+  expires_at: string | null;
+  created_at: string;
+}
+
+interface CmsRole {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string;
+  created_at: string;
+}
+
+interface User {
+  id: number;
+  name: string;
+  email: string;
+  email_verified_at: string | null;
+  avatar?: string;
+  cms_roles: CmsRole[];
+  created_at: string;
+  updated_at: string;
+}
+
+interface Props {
+  user: User;
+  available_roles: Role[];
+  available_permissions: Permission[];
+  available_teams: Team[];
+  auth: { user: AuthUser };
+  flash?: {
+    success?: string;
+    error?: string;
+  };
+}
+
+export default function UsersShow({ user, available_roles, available_permissions, available_teams, auth, flash }: Props) {
+  const { t } = useTranslation();
+  const [showAssignRole, setShowAssignRole] = useState(false);
+  const [showGrantPermission, setShowGrantPermission] = useState(false);
+  const [removeRoleDialog, setRemoveRoleDialog] = useState<{ open: boolean; userRoleId: number | null }>({
+    open: false,
+    userRoleId: null,
+  });
+  const [revokePermissionDialog, setRevokePermissionDialog] = useState<{ open: boolean; userPermissionId: number | null }>({
+    open: false,
+    userPermissionId: null,
+  });
+
+  // Handle flash messages
+  useEffect(() => {
+    if (flash?.success) {
+      toast.success(flash.success);
+    }
+    if (flash?.error) {
+      toast.error(flash.error);
+    }
+  }, [flash]);
+
+  const breadcrumbs: BreadcrumbItem[] = [
+    { title: t('dashboard', 'Dashboard'), href: route('admin.dashboard') },
+    { title: t('users', 'Users'), href: route('admin.users.index') },
+    { title: user.name, href: route('admin.users.show', user.id) },
+  ];
+
+  const assignRoleForm = useForm({
+    role_id: '',
+    team_id: 'none',
+    expires_at: '',
+  });
+
+  const grantPermissionForm = useForm({
+    permission_id: '',
+    team_id: 'none',
+    type: 'grant' as 'grant' | 'deny',
+    expires_at: '',
+  });
+
+  const handleAssignRole = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    assignRoleForm.transform((data) => ({
+      ...data,
+      team_id: data.team_id === 'none' ? '' : data.team_id,
+    }));
+
+    assignRoleForm.post(route('admin.users.assignRole', user.id), {
+      onSuccess: () => {
+        setShowAssignRole(false);
+        assignRoleForm.reset();
+      },
+    });
+  };
+
+  const handleGrantPermission = (e: React.FormEvent) => {
+    e.preventDefault();
+    const endpoint = grantPermissionForm.data.type === 'grant'
+      ? route('admin.users.grantPermission', user.id)
+      : route('admin.users.denyPermission', user.id);
+
+    grantPermissionForm.transform((data) => ({
+      ...data,
+      team_id: data.team_id === 'none' ? '' : data.team_id,
+    }));
+
+    grantPermissionForm.post(endpoint, {
+      onSuccess: () => {
+        setShowGrantPermission(false);
+        grantPermissionForm.reset();
+      },
+    });
+  };
+
+  const handleRemoveRole = (roleId: number) => {
+    setRemoveRoleDialog({ open: true, userRoleId: roleId });
+  };
+
+  const confirmRemoveRole = () => {
+    if (!removeRoleDialog.userRoleId) return;
+
+    router.delete(route('admin.users.removeRole', user.id), {
+      data: { role_id: removeRoleDialog.userRoleId },
+      onSuccess: () => {
+        setRemoveRoleDialog({ open: false, userRoleId: null });
+      },
+    });
+  };
+
+  const handleRevokePermission = (userPermissionId: number) => {
+    setRevokePermissionDialog({ open: true, userPermissionId });
+  };
+
+  const confirmRevokePermission = () => {
+    if (!revokePermissionDialog.userPermissionId) return;
+
+    router.delete(route('admin.users.revokePermission', user.id), {
+      data: { user_permission_id: revokePermissionDialog.userPermissionId },
+      onSuccess: () => {
+        setRevokePermissionDialog({ open: false, userPermissionId: null });
+      },
+      onError: (errors) => {
+        console.error('Permission revoke failed:', errors);
+      },
+    });
+  };
+
+  return (
+    <AppLayout breadcrumbs={breadcrumbs} auth={auth}>
+      <Head title={`${t('user', 'User')}: ${user.name}`} />
+
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <Button
+              variant="ghost"
+              onClick={() => router.get(route('admin.users.index'))}
+            >
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              {t('back_to_users', 'Back to Users')}
+            </Button>
+            <div className="flex items-center space-x-4">
+              <Avatar className="h-12 w-12">
+                <AvatarImage src={user.avatar} alt={user.name} />
+                <AvatarFallback>
+                  {user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div>
+                <div className="flex items-center space-x-2 mb-1">
+                  <h1 className="text-3xl font-bold tracking-tight">{user.name}</h1>
+                  {!user.email_verified_at && (
+                    <Badge variant="destructive">{t('unverified', 'Unverified')}</Badge>
+                  )}
+                </div>
+                <p className="text-muted-foreground">{user.email}</p>
+              </div>
+            </div>
+          </div>
+
+          <Link href={route('admin.users.edit', user.id)}>
+            <Button>
+              <Edit className="h-4 w-4 mr-2" />
+              {t('edit_user', 'Edit User')}
+            </Button>
+          </Link>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* User Roles */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center space-x-2">
+                  <Shield className="h-5 w-5" />
+                  <span>{t('roles', 'Roles')} ({user.cms_roles.length})</span>
+                </CardTitle>
+                <Button
+                  size="sm"
+                  onClick={() => setShowAssignRole(!showAssignRole)}
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  {t('assign_role', 'Assign Role')}
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Assign Role Form */}
+              {showAssignRole && (
+                <form onSubmit={handleAssignRole} className="p-4 border rounded-lg space-y-4">
+                  <div className="space-y-2">
+                    <Label>{t('role', 'Role')}</Label>
+                    <Select
+                      value={assignRoleForm.data.role_id}
+                      onValueChange={(value) => assignRoleForm.setData('role_id', value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={t('select_role', 'Select a role')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {available_roles?.map((role) => (
+                          <SelectItem key={role.id} value={role.id.toString()}>
+                            {role.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>{t('team_optional', 'Team (Optional)')}</Label>
+                    <Select
+                      value={assignRoleForm.data.team_id}
+                      onValueChange={(value) => assignRoleForm.setData('team_id', value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={t('select_team_optional', 'Select a team (optional)')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t('no_team', 'No Team')}</SelectItem>
+                        {available_teams?.map((team) => (
+                          <SelectItem key={team.id} value={team.id.toString()}>
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>{t('expires_at_optional', 'Expires At (Optional)')}</Label>
+                    <Input
+                      type="datetime-local"
+                      value={assignRoleForm.data.expires_at}
+                      onChange={(e) => assignRoleForm.setData('expires_at', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <Button type="submit" size="sm" disabled={assignRoleForm.processing}>
+                      {t('assign_role', 'Assign Role')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowAssignRole(false)}
+                    >
+                      {t('cancel', 'Cancel')}
+                    </Button>
+                  </div>
+                </form>
+              )}
+
+              {/* Current Roles */}
+              <div className="space-y-3">
+                {user.cms_roles.map((role) => (
+                  <div key={role.id} className="flex items-center justify-between p-3 border rounded-lg">
+                    <div>
+                      <div className="flex items-center space-x-2">
+                        <Badge>
+                          {role.name}
+                        </Badge>
+                      </div>
+                      {role.description && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {role.description}
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleRemoveRole(role.id)}
+                      className="text-destructive hover:text-destructive"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+
+                {user.cms_roles.length === 0 && (
+                  <p className="text-sm text-muted-foreground">{t('no_roles_assigned', 'No roles assigned')}</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* User Permissions */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center space-x-2">
+                  <Users className="h-5 w-5" />
+                  <span>{t('direct_permissions', 'Direct Permissions')} ({user.user_permissions.length})</span>
+                </CardTitle>
+                <Button
+                  size="sm"
+                  onClick={() => setShowGrantPermission(!showGrantPermission)}
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  {t('grant_permission', 'Grant Permission')}
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Grant Permission Form */}
+              {showGrantPermission && (
+                <form onSubmit={handleGrantPermission} className="p-4 border rounded-lg space-y-4">
+                  <div className="space-y-2">
+                    <Label>{t('permission', 'Permission')}</Label>
+                    <Select
+                      value={grantPermissionForm.data.permission_id}
+                      onValueChange={(value) => grantPermissionForm.setData('permission_id', value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={t('select_permission', 'Select a permission')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {available_permissions?.map((permission) => (
+                          <SelectItem key={permission.id} value={permission.id.toString()}>
+                            {permission.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>{t('type', 'Type')}</Label>
+                    <Select
+                      value={grantPermissionForm.data.type}
+                      onValueChange={(value: 'grant' | 'deny') => grantPermissionForm.setData('type', value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="grant">{t('grant', 'Grant')}</SelectItem>
+                        <SelectItem value="deny">{t('deny', 'Deny')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>{t('team_optional', 'Team (Optional)')}</Label>
+                    <Select
+                      value={grantPermissionForm.data.team_id}
+                      onValueChange={(value) => grantPermissionForm.setData('team_id', value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={t('select_team_optional', 'Select a team (optional)')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t('no_team', 'No Team')}</SelectItem>
+                        {available_teams?.map((team) => (
+                          <SelectItem key={team.id} value={team.id.toString()}>
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Expires At (Optional)</Label>
+                    <Input
+                      type="datetime-local"
+                      value={grantPermissionForm.data.expires_at}
+                      onChange={(e) => grantPermissionForm.setData('expires_at', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <Button type="submit" size="sm" disabled={grantPermissionForm.processing}>
+                      {grantPermissionForm.data.type === 'grant' ? t('grant', 'Grant') : t('deny', 'Deny')} {t('permission', 'Permission')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowGrantPermission(false)}
+                    >
+                      {t('cancel', 'Cancel')}
+                    </Button>
+                  </div>
+                </form>
+              )}
+
+              {/* Current Permissions */}
+              <div className="space-y-3">
+                {user.user_permissions.map((userPermission) => (
+                  <div key={userPermission.id} className="flex items-center justify-between p-3 border rounded-lg">
+                    <div>
+                      <div className="flex items-center space-x-2">
+                        {userPermission.type === 'grant' ? (
+                          <CheckCircle className="h-4 w-4 text-green-500" />
+                        ) : (
+                          <XCircle className="h-4 w-4 text-red-500" />
+                        )}
+                        <span className="text-sm font-medium">
+                          {userPermission.permission.name}
+                        </span>
+                        <Badge variant={userPermission.type === 'grant' ? 'default' : 'destructive'}>
+                          {t(userPermission.type, userPermission.type)}
+                        </Badge>
+                        {userPermission.team && (
+                          <Badge variant="outline">
+                            {t('team', 'Team')}: {userPermission.team.name}
+                          </Badge>
+                        )}
+                      </div>
+                      {userPermission.expires_at && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {t('expires', 'Expires')}: {new Date(userPermission.expires_at).toLocaleDateString()}
+                        </p>
+                      )}
+                      {userPermission.permission.description && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {userPermission.permission.description}
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleRevokePermission(userPermission.id)}
+                      className="text-destructive hover:text-destructive"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+
+                {user.user_permissions.length === 0 && (
+                  <p className="text-sm text-muted-foreground">{t('no_direct_permissions_assigned', 'No direct permissions assigned')}</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* User Information */}
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('user_information', 'User Information')}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 md:grid-cols-2">
+            <div>
+              <Label className="text-sm font-medium">{t('name', 'Name')}</Label>
+              <p className="text-sm">{user.name}</p>
+            </div>
+
+            <div>
+              <Label className="text-sm font-medium">{t('email', 'Email')}</Label>
+              <p className="text-sm">{user.email}</p>
+            </div>
+
+            <div>
+              <Label className="text-sm font-medium">{t('email_verified', 'Email Verified')}</Label>
+              <p className="text-sm">
+                {user.email_verified_at
+                  ? new Date(user.email_verified_at).toLocaleDateString()
+                  : t('not_verified', 'Not verified')
+                }
+              </p>
+            </div>
+
+            <div>
+              <Label className="text-sm font-medium">{t('created', 'Created')}</Label>
+              <p className="text-sm">{new Date(user.created_at).toLocaleDateString()}</p>
+            </div>
+
+            <div>
+              <Label className="text-sm font-medium">{t('last_updated', 'Last Updated')}</Label>
+              <p className="text-sm">{new Date(user.updated_at).toLocaleDateString()}</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Remove Role Dialog */}
+      <Dialog open={removeRoleDialog.open} onOpenChange={(open) => setRemoveRoleDialog({ open, userRoleId: null })}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('remove_role', 'Remove Role')}</DialogTitle>
+            <DialogDescription>
+              {t('remove_role_confirmation', 'Are you sure you want to remove this role? This action cannot be undone.')}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setRemoveRoleDialog({ open: false, userRoleId: null })}
+            >
+              {t('cancel', 'Cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmRemoveRole}
+            >
+              {t('remove', 'Remove')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Revoke Permission Dialog */}
+      <Dialog open={revokePermissionDialog.open} onOpenChange={(open) => setRevokePermissionDialog({ open, userPermissionId: null })}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('revoke_permission', 'Revoke Permission')}</DialogTitle>
+            <DialogDescription>
+              {t('revoke_permission_confirmation', 'Are you sure you want to revoke this permission? This action cannot be undone.')}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setRevokePermissionDialog({ open: false, userPermissionId: null })}
+            >
+              {t('cancel', 'Cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmRevokePermission}
+            >
+              {t('revoke', 'Revoke')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </AppLayout>
+  );
+}
