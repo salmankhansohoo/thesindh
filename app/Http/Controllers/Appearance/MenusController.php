@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Appearance;
 use App\Http\Controllers\Controller;
 use App\Models\NavigationMenu;
 use App\Models\NavigationItem;
-use App\Models\Page;
-use App\Models\Post;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -38,8 +36,6 @@ class MenusController extends Controller
                     // The NavigationItem::children() relationship already has orderBy('order')
                     // So, no need to repeat $childQuery->orderBy('order', 'asc') here.
                     $childQuery->with([
-                        'page',
-                        'post',
                         'category',
                         'children' => $loadChildrenRecursivelyWithRelations
                     ]);
@@ -47,22 +43,16 @@ class MenusController extends Controller
 
                 // Eager load relations for the top-level items
                 $query->with([
-                    'page',
-                    'post',
                     'category',
                     'children' => $loadChildrenRecursivelyWithRelations
                 ]);
             }
         ])->get();
 
-        $pages = Page::all(['id', 'title', 'slug', 'status']);
-        $posts = Post::all(['id', 'title', 'slug', 'status']);
         $categories = Category::all(['id', 'name', 'slug']);
 
         return Inertia::render('Admin/Appearance/Menus', [
             'menus' => $menus,
-            'pages' => $pages,
-            'posts' => $posts,
             'categories' => $categories,
         ]);
     }
@@ -214,24 +204,6 @@ class MenusController extends Controller
         if ($item_type === 'custom') {
             $finalLabel = $labelInput ?: 'Custom Link';
             $finalUrl = $urlInput ?: '#';
-        } elseif ($item_type === 'page' && $entity_id) {
-            $page = Page::find($entity_id);
-            if ($page) {
-                $finalLabel = $labelInput ?: $page->title;
-                $finalUrl = $urlInput ?: '/pages/' . $page->slug;
-                $finalIsExternal = false;
-            } else {
-                return back()->with('error', 'Page not found.');
-            }
-        } elseif ($item_type === 'post' && $entity_id) {
-            $post = Post::find($entity_id);
-            if ($post) {
-                $finalLabel = $labelInput ?: $post->title;
-                $finalUrl = $urlInput ?: '/posts/' . $post->slug;
-                $finalIsExternal = false;
-            } else {
-                return back()->with('error', 'Post not found.');
-            }
         } elseif ($item_type === 'category' && $entity_id) {
             $category = Category::find($entity_id);
             if ($category) {

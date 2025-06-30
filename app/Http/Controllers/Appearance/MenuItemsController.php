@@ -7,8 +7,6 @@ use Illuminate\Http\Request;
 use App\Models\NavigationItem;
 use App\Models\NavigationMenu;
 use App\Http\Controllers\Controller;
-use App\Models\Page;
-use App\Models\Post;
 use App\Models\Category;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -35,7 +33,7 @@ class MenuItemsController extends Controller
     {
         // Eager load items and their linkable polymorphic relationship
         $menus = NavigationMenu::with(['items' => function ($query) {
-            $query->orderBy('order', 'asc')->with('page', 'post',  'category');
+            $query->orderBy('order', 'asc')->with('category');
         }, 'items.linkable'])->get();
 
         return Inertia::render('Admin/Navigation/Index', [
@@ -113,7 +111,7 @@ class MenuItemsController extends Controller
             ]);
 
         } else {
-        // Handle other types (page, post, category) which expect item_ids
+        // Handle other types (category) which expect item_ids
             $item_ids = $data['item_ids'] ?? null;
             if (!is_array($item_ids) || empty($item_ids)) {
                 return redirect()->route('admin.appearance.menus')->with('error', 'No items selected to add for type ' . $type);
@@ -129,23 +127,7 @@ class MenuItemsController extends Controller
                 $is_external = false; // Default for entity types
                 $item_type_for_db = $type; // Initialize item_type for DB with the input type
 
-                if ($type === 'page' && $entityId) {
-                    $page = Page::find($entityId);
-                    if ($page) {
-                        $label = $label ?: $page->title;
-                        $url = $url ?: '/' . $page->slug; // Store path only
-                    } else {
-                        continue;
-                    }
-                } elseif ($type === 'post' && $entityId) {
-                    $post = Post::find($entityId);
-                    if ($post) {
-                        $label = $label ?: $post->title;
-                        $url = $url ?: '/posts/' . $post->slug; // Store path only
-                    } else {
-                        continue;
-                    }
-                } elseif (($type === 'category' || $type === 'category_archive') && $entityId) { // Ensure category_archive is handled
+                if (($type === 'category' || $type === 'category_archive') && $entityId) { // Ensure category_archive is handled
                     $category = Category::find($entityId);
                     if ($category) {
                         $label = $label ?: $category->name;

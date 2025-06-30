@@ -3,8 +3,6 @@
 namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
-use App\Models\Page;
-use App\Models\Post;
 use App\Models\ContentType;
 use App\PageBuilder\Models\PageBuilderData;
 use App\Services\UrlStructureService;
@@ -28,57 +26,6 @@ class FrontendController extends Controller
     public function home()
     {
         return Inertia::render('Frontend/Welcome/Index');
-    }
-
-    /**
-     * Display a specific page
-     */
-    public function showPage($identifier)
-    {
-        $query = Page::where('slug', $identifier);
-        
-        // Allow preview of draft content if user is admin or has preview parameter
-        if (!request()->has('preview') && !$this->isAdmin()) {
-            $query->where('status', 'published');
-        }
-        
-        $page = $query->firstOrFail();
-
-        // Get page builder data if it exists
-        $pageBuilderData = PageBuilderData::forPage($page->id);
-
-        return Inertia::render('Frontend/Page', [
-            'page' => $page,
-            'pageBuilderData' => $pageBuilderData,
-            'url' => request()->url(),
-            'isPreview' => $page->status === 'draft' && (request()->has('preview') || $this->isAdmin()),
-        ]);
-    }
-
-    /**
-     * Display a specific post
-     */
-    public function showPost($identifier)
-    {
-        $query = Post::with(['categories', 'tags', 'user'])
-            ->where('slug', $identifier);
-        
-        // Allow preview of draft content if user is admin or has preview parameter
-        if (!request()->has('preview') && !$this->isAdmin()) {
-            $query->where('status', 'published');
-        }
-        
-        $post = $query->firstOrFail();
-
-        // Get page builder data if it exists
-        $pageBuilderData = PageBuilderData::forPost($post->id);
-
-        return Inertia::render('Frontend/Post', [
-            'post' => $post,
-            'pageBuilderData' => $pageBuilderData,
-            'url' => request()->url(),
-            'isPreview' => $post->status === 'draft' && (request()->has('preview') || $this->isAdmin()),
-        ]);
     }
 
     /**
@@ -160,47 +107,6 @@ class FrontendController extends Controller
             'entries' => $entries,
             'pagination' => $entries->toArray(),
         ]);
-    }
-
-    /**
-     * Display blog posts listing
-     */
-    public function showBlog(Request $request)
-    {
-        $posts = Post::where('status', 'published')
-            ->with(['categories', 'tags', 'user'])
-            ->orderBy('published_at', 'desc')
-            ->paginate(10);
-
-        return Inertia::render('Frontend/Blog', [
-            'posts' => $posts->getCollection(),
-            'pagination' => $posts->toArray(),
-        ]);
-    }
-
-    /**
-     * Find a page by slug or ID
-     */
-    protected function findPage($identifier)
-    {
-        $page = Page::where('slug', $identifier)
-            ->orWhere('id', $identifier)
-            ->first();
-
-        return $page;
-    }
-
-    /**
-     * Find a post by slug or ID
-     */
-    protected function findPost($identifier)
-    {
-        $post = Post::where('slug', $identifier)
-            ->orWhere('id', $identifier)
-            ->with(['categories', 'tags', 'user'])
-            ->first();
-
-        return $post;
     }
 
     /**

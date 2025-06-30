@@ -3,8 +3,6 @@
 namespace App\Services;
 
 use App\Models\GlobalSetting;
-use App\Models\Post;
-use App\Models\Page;
 use App\Models\ContentType;
 use Carbon\Carbon;
 
@@ -15,9 +13,9 @@ class UrlStructureService
      */
     public const PATTERNS = [
         'slug' => [
-            'label' => 'Post name',
+            'label' => 'Content name',
             'pattern' => '/{slug}',
-            'example' => '/my-awesome-post'
+            'example' => '/my-awesome-content'
         ],
         'id' => [
             'label' => 'Numeric ID',
@@ -27,7 +25,7 @@ class UrlStructureService
         'date_slug' => [
             'label' => 'Date and name',
             'pattern' => '/{year}/{month}/{day}/{slug}',
-            'example' => '/2025/06/21/my-awesome-post'
+            'example' => '/2025/06/21/my-awesome-content'
         ],
         'date_id' => [
             'label' => 'Date and ID',
@@ -37,12 +35,12 @@ class UrlStructureService
         'month_slug' => [
             'label' => 'Month and name',
             'pattern' => '/{year}/{month}/{slug}',
-            'example' => '/2025/06/my-awesome-post'
+            'example' => '/2025/06/my-awesome-content'
         ],
         'category_slug' => [
             'label' => 'Category and name',
             'pattern' => '/{category}/{slug}',
-            'example' => '/technology/my-awesome-post'
+            'example' => '/technology/my-awesome-content'
         ],
         'custom' => [
             'label' => 'Custom structure',
@@ -50,30 +48,6 @@ class UrlStructureService
             'example' => 'Define your own pattern'
         ]
     ];
-
-    /**
-     * Generate URL for a post based on current settings
-     */
-    public function generatePostUrl($post, string $pattern = null): string
-    {
-        if (!$pattern) {
-            $pattern = GlobalSetting::getSetting('post_url_structure', '/blog/{slug}');
-        }
-
-        return $this->processPattern($pattern, $post, 'post');
-    }
-
-    /**
-     * Generate URL for a page based on current settings
-     */
-    public function generatePageUrl($page, string $pattern = null): string
-    {
-        if (!$pattern) {
-            $pattern = GlobalSetting::getSetting('page_url_structure', '/{slug}');
-        }
-
-        return $this->processPattern($pattern, $page, 'page');
-    }
 
     /**
      * Generate URL for dynamic content based on content type settings
@@ -115,14 +89,9 @@ class UrlStructureService
         ];
 
         // Type-specific replacements
-        if ($type === 'post' && method_exists($model, 'categories')) {
+        if ($type === 'dynamic' && method_exists($model, 'categories')) {
             $category = $model->categories()->first();
             $replacements['{category}'] = $category ? $category->slug : 'uncategorized';
-        }
-
-        if ($type === 'page' && method_exists($model, 'parent')) {
-            $parent = $model->parent;
-            $replacements['{parent}'] = $parent ? $parent->slug : '';
         }
 
         // Apply replacements
@@ -150,7 +119,7 @@ class UrlStructureService
     /**
      * Get all available URL patterns for a given type
      */
-    public function getAvailablePatterns(string $type = 'post'): array
+    public function getAvailablePatterns(string $type = 'dynamic'): array
     {
         $patterns = self::PATTERNS;
 
@@ -188,8 +157,7 @@ class UrlStructureService
     {
         return [
             'url_structure_type' => GlobalSetting::getSetting('url_structure_type', 'slug'),
-            'post_url_structure' => GlobalSetting::getSetting('post_url_structure', '/blog/{slug}'),
-            'page_url_structure' => GlobalSetting::getSetting('page_url_structure', '/{slug}'),
+            'dynamic_content_url_structure' => GlobalSetting::getSetting('dynamic_content_url_structure', '/{slug}'),
             'date_format_for_urls' => GlobalSetting::getSetting('date_format_for_urls', 'Y/m/d'),
             'custom_url_patterns' => json_decode(
                 GlobalSetting::getSetting('custom_url_patterns', '{}'),
