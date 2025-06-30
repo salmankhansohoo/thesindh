@@ -8,14 +8,11 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use App\Traits\HasPermissionChecking;
 use App\Models\User;
-use App\Models\Post;
 use App\Models\Media;
-use App\Models\Category;
 use App\Models\ContentType;
 use App\Models\DynamicContent;
 use OwenIt\Auditing\Models\Audit;
 use App\Models\LoginHistory;
-use App\Models\Page;
 
 class DashboardController extends Controller
 {
@@ -69,18 +66,30 @@ class DashboardController extends Controller
             }
             return 0;
         });
+
+        // Pages and Posts counts
+        $pagesCount = 0;
+        $postsCount = 0;
+        foreach (ContentType::all() as $ct) {
+            if (\Schema::hasTable($ct->table_name)) {
+                if ($ct->api_id === 'pages') {
+                    $pagesCount += \DB::table($ct->table_name)->whereNull('deleted_at')->count();
+                }
+                if ($ct->api_id === 'posts') {
+                    $postsCount += \DB::table($ct->table_name)->whereNull('deleted_at')->count();
+                }
+            }
+        }
+
         $stats = [
             'users' => User::count(),
-            'posts' => Post::count(),
-            'pages' => Page::count(),
             'media' => Media::count(),
-            'categories' => Category::count(),
             'content_types' => ContentType::count(),
             'dynamic_contents' => $dynamicContentsCount,
+            'pages' => $pagesCount,
+            'posts' => $postsCount,
         ];
 
-        $recentPosts = Post::latest('created_at')->limit(5)->get();
-        $recentPages = Page::latest('created_at')->limit(5)->get();
         $recentContentTypes = ContentType::latest('created_at')->limit(5)->get();
         $recentMedia = Media::latest('created_at')->limit(5)->get();
         // For dynamic contents, sum from all tables (showing just the latest from the first available for now)
@@ -103,8 +112,6 @@ class DashboardController extends Controller
             'recentAudits' => $recentAudits,
             'recentLogins' => $recentLogins,
             'canSeeMore' => $isSuperAdmin,
-            'recentPosts' => $recentPosts,
-            'recentPages' => $recentPages,
             'recentContentTypes' => $recentContentTypes,
             'recentDynamicContents' => $recentDynamicContents,
             'recentMedia' => $recentMedia,
@@ -124,19 +131,13 @@ class DashboardController extends Controller
 
         $models = [
             'users' => \App\Models\User::class,
-            'posts' => \App\Models\Post::class,
-            'pages' => \App\Models\Page::class,
             'media' => \App\Models\Media::class,
-            'categories' => \App\Models\Category::class,
             'content_types' => \App\Models\ContentType::class,
         ];
 
         $result = [];
         foreach ($models as $key => $model) {
             $query = $model::query();
-            if ($key === 'categories') {
-                $query = $query->withoutGlobalScope('ordered');
-            }
             $data = $query
                 ->reorder()
                 ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as month, COUNT(*) as count")
@@ -149,8 +150,12 @@ class DashboardController extends Controller
 
         // Dynamic contents: sum across all content type tables
         $dynamicCounts = [];
+        $pagesCounts = [];
+        $postsCounts = [];
         foreach ($months as $month) {
             $total = 0;
+            $pages = 0;
+            $posts = 0;
             foreach (\App\Models\ContentType::all() as $ct) {
                 if (\Schema::hasTable($ct->table_name)) {
                     $count = \DB::table($ct->table_name)
@@ -160,11 +165,21 @@ class DashboardController extends Controller
                             now()->parse($month . '-01')->endOfMonth()->format('Y-m-d 23:59:59')
                         ])->count();
                     $total += $count;
+                    if ($ct->api_id === 'pages') {
+                        $pages += $count;
+                    }
+                    if ($ct->api_id === 'posts') {
+                        $posts += $count;
+                    }
                 }
             }
             $dynamicCounts[] = $total;
+            $pagesCounts[] = $pages;
+            $postsCounts[] = $posts;
         }
         $result['dynamic_contents'] = $dynamicCounts;
+        $result['pages'] = $pagesCounts;
+        $result['posts'] = $postsCounts;
 
         return response()->json([
             'months' => $months,
