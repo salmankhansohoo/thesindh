@@ -69,7 +69,7 @@ export default function ContentTypeSidebar({
   const singleTypes = filteredTypes.filter((ct) => ct.kind === 'single');
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full gap-2 p-3 sm:p-4 sticky top-0 z-10 bg-white dark:bg-neutral-900 overflow-y-auto">
+    <div className="flex flex-col h-full gap-2 sticky top-0 z-10 bg-white dark:bg-neutral-900 overflow-y-auto">
       <div className="flex flex-col gap-2">
         {mode !== 'config' && (
           <div className="flex w-full items-center gap-2">

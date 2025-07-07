@@ -1,6 +1,6 @@
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { Head, router, Link, usePage } from '@inertiajs/react';
-import AppLayout from '@/layouts/app-layout';
+import ContentSidebarLayout from '@/layouts/content-sidebar-layout';
 import TabbedTable from '@/components/TabbedTable.js';
 import { Database, FileText, Edit, Eye, Trash2, Plus, Check, Minus, Ellipsis, ArrowUp, ArrowDown, RotateCcw, Copy, FileCheck, Table, Sidebar, Menu } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -442,9 +442,8 @@ export default function ContentTypesIndex({
   };
 
   return (
-    <AppLayout breadcrumbs={breadcrumbs} auth={auth} noPadding>
-      <Head title="Content Types" />
-      <div className="flex">
+    <ContentSidebarLayout
+      sidebar={
         <ContentTypeSidebar
           contentTypes={contentTypes || []}
           selectedType={selectedType}
@@ -459,35 +458,40 @@ export default function ContentTypesIndex({
           canUndo={canUndo}
           canRedo={canRedo}
         />
-        {/* Main Content Area */}
-        <div className="flex-1 min-w-0 flex flex-col items-center justify-center p-2 lg:p-2">
-          {!selectedType ? (
-            <div className="flex flex-col items-center justify-center h-full mt-32">
-              <FileText className="h-12 w-12 text-muted-foreground mb-4" />
-              <h3 className="text-lg font-semibold mb-2 text-muted-foreground">Select a content type to view details</h3>
-              <p className="text-sm text-muted-foreground text-center px-4">Choose a CMS Dynamic Block or Single Page from the sidebar to see its details here.</p>
-            </div>
-          ) : (
-            <RenderContentTypeDetails
-              ct={selectedType}
-              handleDelete={handleDelete}
-              setEditingFieldIndex={setEditingFieldIndex}
-              setFieldModalOpen={setFieldModalOpen}
-              deleteDialogOpen={deleteDialogOpen}
-              setDeleteDialogOpen={setDeleteDialogOpen}
-              deletingType={deletingType}
-              confirmDelete={confirmDelete}
-              processing={processing}
-              fieldModalOpen={fieldModalOpen}
-              editingFieldIndex={editingFieldIndex}
-              onFieldsReorder={(fields: any[]) => handleFieldsChange(fields)}
-              onSave={handleSaveFields}
-              fields={fields}
-              setFields={handleFieldsChange}
-              originalFields={selectedType?.fields || []}
-            />
-          )}
-        </div>
+      }
+      breadcrumbs={breadcrumbs}
+      auth={auth}
+      noPadding
+    >
+      <Head title="Content Types" />
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col items-center justify-center p-2 lg:p-2">
+        {!selectedType ? (
+          <div className="flex flex-col items-center justify-center h-full mt-32">
+            <FileText className="h-12 w-12 text-muted-foreground mb-4" />
+            <h3 className="text-lg font-semibold mb-2 text-muted-foreground">Select a content type to view details</h3>
+            <p className="text-sm text-muted-foreground text-center px-4">Choose a CMS Dynamic Block or Single Page from the sidebar to see its details here.</p>
+          </div>
+        ) : (
+          <RenderContentTypeDetails
+            ct={selectedType}
+            handleDelete={handleDelete}
+            setEditingFieldIndex={setEditingFieldIndex}
+            setFieldModalOpen={setFieldModalOpen}
+            deleteDialogOpen={deleteDialogOpen}
+            setDeleteDialogOpen={setDeleteDialogOpen}
+            deletingType={deletingType}
+            confirmDelete={confirmDelete}
+            processing={processing}
+            fieldModalOpen={fieldModalOpen}
+            editingFieldIndex={editingFieldIndex}
+            onFieldsReorder={(fields: any[]) => handleFieldsChange(fields)}
+            onSave={handleSaveFields}
+            fields={fields}
+            setFields={handleFieldsChange}
+            originalFields={selectedType?.fields || []}
+          />
+        )}
       </div>
       {/* Modal for Create Content Type */}
       <Modal
@@ -531,6 +535,6 @@ export default function ContentTypesIndex({
           </>
         }
       />
-    </AppLayout>
+    </ContentSidebarLayout>
   );
 }
