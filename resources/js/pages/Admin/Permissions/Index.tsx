@@ -39,7 +39,7 @@ interface Props {
 
 export default function PermissionsIndex({ permissions, auth }: Props) {
   const { t } = useTranslation();
-  
+
   const breadcrumbs: BreadcrumbItem[] = [
     { title: t('dashboard', 'Dashboard'), href: route('admin.dashboard') },
     { title: t('permissions', 'Permissions'), href: route('admin.permissions.index') },
@@ -80,22 +80,17 @@ export default function PermissionsIndex({ permissions, auth }: Props) {
     <AppLayout breadcrumbs={breadcrumbs} auth={auth}>
       <Head title={t('permissions_management', 'Permissions Management')} />
 
-      <motion.div 
+      <motion.div
         className="w-full mx-auto space-y-6"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
       >
         {/* Header */}
-        <motion.div 
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="flex items-center justify-between"
-        >
+        <div className="flex items-center justify-between sticky top-0 z-20 dark:bg-neutral-900/80 backdrop-blur-md py-4 px-2">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">{t('permissions', 'Permissions')}</h1>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground">
               {t('manage_system_permissions_and_assignments', 'Manage system permissions and their assignments')}
             </p>
           </div>
@@ -105,7 +100,7 @@ export default function PermissionsIndex({ permissions, auth }: Props) {
               {t('create_permission', 'Create Permission')}
             </Button>
           </Link>
-        </motion.div>
+        </div>
 
         {/* Permissions by Group */}
         <div className="space-y-6">
@@ -218,7 +213,7 @@ export default function PermissionsIndex({ permissions, auth }: Props) {
 
         {/* Pagination */}
         {permissions.last_page > 1 && (
-          <motion.div 
+          <motion.div
             className="flex items-center justify-center space-x-2"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}

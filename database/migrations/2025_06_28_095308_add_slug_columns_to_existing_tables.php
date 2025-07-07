@@ -13,14 +13,6 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Add slug column to pages table if it doesn't exist
-        if (!Schema::hasColumn('pages', 'slug')) {
-            Schema::table('pages', function (Blueprint $table) {
-                $table->string('slug')->nullable()->unique()->after('title');
-                $table->index('slug');
-            });
-        }
-
         // Get all content types and their tables
         $contentTypes = DB::table('content_types')->get();
         
@@ -40,9 +32,6 @@ return new class extends Migration
                 $this->generateSlugsForTable($tableName, $contentType->api_id);
             }
         }
-
-        // Generate slugs for existing pages
-        $this->generateSlugsForPages();
     }
 
     /**
@@ -50,14 +39,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        // Remove slug column from pages table
-        if (Schema::hasColumn('pages', 'slug')) {
-            Schema::table('pages', function (Blueprint $table) {
-                $table->dropIndex(['slug']);
-                $table->dropColumn('slug');
-            });
-        }
-
         // Remove slug column from all content type tables
         $contentTypes = DB::table('content_types')->get();
         
@@ -65,8 +46,12 @@ return new class extends Migration
             $tableName = $contentType->table_name;
             
             if (Schema::hasTable($tableName) && Schema::hasColumn($tableName, 'slug')) {
-                Schema::table($tableName, function (Blueprint $table) {
-                    $table->dropIndex(['slug']);
+                Schema::table($tableName, function (Blueprint $table) use ($tableName) {
+                    // Drop index if it exists
+                    $indexName = $tableName . '_slug_index';
+                    if (Schema::hasIndex($tableName, $indexName)) {
+                        $table->dropIndex($indexName);
+                    }
                     $table->dropColumn('slug');
                 });
             }
@@ -85,22 +70,6 @@ return new class extends Migration
             
             DB::table($tableName)
                 ->where('id', $record->id)
-                ->update(['slug' => $slug]);
-        }
-    }
-
-    /**
-     * Generate slugs for existing pages
-     */
-    private function generateSlugsForPages(): void
-    {
-        $pages = DB::table('pages')->whereNull('slug')->get();
-        
-        foreach ($pages as $page) {
-            $slug = $this->generateSlug($page->title, 'pages', $page->id);
-            
-            DB::table('pages')
-                ->where('id', $page->id)
                 ->update(['slug' => $slug]);
         }
     }

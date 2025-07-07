@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create('media_folders', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->string('slug')->nullable();
             $table->foreignId('parent_id')->nullable()->constrained('media_folders')->onDelete('cascade');
             $table->integer('sort_order')->default(0);
             $table->foreignId('user_id')->constrained('users')->onDelete('cascade');

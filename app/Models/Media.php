@@ -44,6 +44,7 @@ class Media extends Model implements Auditable
         'responsive_images',
         'order_column',
         'folder_id',
+        'preview_path',
     ];
 
     /**
@@ -119,28 +120,83 @@ class Media extends Model implements Auditable
      */
     public function getUrlAttribute(): string
     {
-        // Use the stored disk, or default to 'local' which often serves as the public disk.
-        // Ensure GlobalSetting provides a valid StorageDiskType string or a default like 'local'.
         $diskName = $this->storage_disk ?? GlobalSetting::getSetting('default_storage_disk', StorageDiskType::LOCAL->value);
         $path = $this->path;
 
-        // Check if the determined disk is the one configured as Laravel's 'public' disk
-        // This typically means files are in storage/app/public and symlinked.
-        // We compare with the actual value of StorageDiskType::LOCAL as it's the most likely candidate for public-like behavior.
         if ($diskName === StorageDiskType::LOCAL->value && config('filesystems.disks.public.driver') === 'local') {
             if (App::runningInConsole()) {
-                // In console, Storage::url() for the 'public' disk (which is 'local' driver) is preferred.
-                // This relies on 'url' in config/filesystems.php being set correctly (e.g. using APP_URL).
-                return Storage::disk('public')->url($path); // Explicitly use 'public' disk configuration
+                return Storage::disk('public')->url($path);
             } else {
-                // For web requests, asset() helper is scheme-aware for files in the public symlink.
-                return asset('storage/' . $path);
+                // Return without /storage/
+                return asset($path);
             }
         }
 
-        // For all other disks (S3, custom, etc.), use Storage::url().
-        // This assumes these disks are configured to return full URLs or temporary signed URLs as needed.
         return Storage::disk($diskName)->url($path);
+    }
+
+    /**
+     * Get the preview URL for video files.
+     *
+     * @return string|null
+     */
+    public function getPreviewUrlAttribute(): ?string
+    {
+        if (!$this->preview_path) {
+            return null;
+        }
+
+        $diskName = $this->storage_disk ?? GlobalSetting::getSetting('default_storage_disk', StorageDiskType::LOCAL->value);
+
+        if ($diskName === StorageDiskType::LOCAL->value && config('filesystems.disks.public.driver') === 'local') {
+            if (App::runningInConsole()) {
+                return Storage::disk('public')->url($this->preview_path);
+            } else {
+                // Return without /storage/
+                return asset($this->preview_path);
+            }
+        }
+
+        return Storage::disk($diskName)->url($this->preview_path);
+    }
+
+    /**
+     * Check if this media item is a video file.
+     *
+     * @return bool
+     */
+    public function isVideo(): bool
+    {
+        return str_starts_with($this->mime_type, 'video/');
+    }
+
+    /**
+     * Check if this media item has a preview.
+     *
+     * @return bool
+     */
+    public function hasPreview(): bool
+    {
+        return !empty($this->preview_path);
+    }
+
+    /**
+     * Get video information if available.
+     *
+     * @return array|null
+     */
+    public function getVideoInfo(): ?array
+    {
+        if (!$this->isVideo()) {
+            return null;
+        }
+
+        // Check if video info is stored in custom_properties
+        if (isset($this->custom_properties['video_info'])) {
+            return $this->custom_properties['video_info'];
+        }
+
+        return null;
     }
 
     /**

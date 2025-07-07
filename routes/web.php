@@ -3,8 +3,6 @@
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\TagController;
-use App\Http\Controllers\PageController;
-use App\Http\Controllers\PostController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Admin\FontController;
 use App\Http\Controllers\Admin\TeamController;
@@ -32,8 +30,9 @@ use App\Http\Controllers\Admin\AdminSettingController;
 use App\Http\Controllers\Admin\AdminPersonalisationController;
 use App\Http\Controllers\Settings\GeneralSettingsController;
 use App\Http\Controllers\Admin\ContentTypeController;
-use App\Http\Controllers\Admin\DynamicContentController;
+use App\Http\Controllers\Admin\ContentManagerController;
 use App\Http\Controllers\Api\IconController;
+use App\Http\Controllers\Admin\TemplateController;
 
 // Route::get('/', [WelcomeController::class, 'index'])->name('home');
 // Public routes will be registered dynamically by DynamicRouteServiceProvider
@@ -67,30 +66,49 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
 
         // Content Management System
         Route::get('content-types/navigation', [ContentTypeController::class, 'navigation'])->name('content-types.navigation');
+        Route::get('content-types/{id}/layout/edit', [ContentTypeController::class, 'editLayout'])->name('content-types.layout.edit');
+        Route::put('content-types/{id}/layout/update', [ContentTypeController::class, 'updateLayout'])->name('content-types.layout.update');
         Route::post('/content-types/{contentType}/update-status', [ContentTypeController::class, 'updateStatus'])->name('content-types.update-status');
         Route::post('/content-types/{contentType}/update-order', [ContentTypeController::class, 'updateOrder'])->name('content-types.update-order');
         Route::post('/content-types/{contentType}/update-visibility', [ContentTypeController::class, 'updateVisibility'])->name('content-types.update-visibility');
         Route::post('/content-types/bulk-action', [ContentTypeController::class, 'bulkAction'])->name('content-types.bulk-action');
-        Route::post('content-types/{id}/restore', [ContentTypeController::class, 'restoreById'])->name('content-types.restore');
-        Route::delete('content-types/{id}/force-delete', [ContentTypeController::class, 'forceDeleteById'])->name('content-types.forceDelete');
+
         Route::patch('content-types/{contentType}/toggle-published', [ContentTypeController::class, 'togglePublished'])->name('content-types.togglePublished');
         Route::post('content-types/{id}/duplicate', [ContentTypeController::class, 'duplicate'])->name('content-types.duplicate');
+        Route::get('content-types/sidebar-list', [ContentTypeController::class, 'sidebarList'])->name('content-types.sidebar-list');
+        Route::get('content-types/api::{api_id}', [ContentTypeController::class, 'index'])->name('content-types.api');
+        Route::patch('content-types/{id}/fields', [ContentTypeController::class, 'updateFields'])->name('content-types.update-fields');
+        Route::get('content-types/api::{api_id}/configurations/edit', [ContentTypeController::class, 'configurationsEdit'])->name('content-types.configurations.edit');
+        Route::put('content-types/api::{api_id}/configurations/update', [ContentTypeController::class, 'configurationsUpdate'])->name('content-types.configurations.update');
         Route::resource('content-types', ContentTypeController::class);
 
-        // Dynamic Content Entries
-        Route::prefix('content/{contentType}')->name('dynamic-content.')->group(function () {
-            Route::get('/', [App\Http\Controllers\Admin\DynamicContentController::class, 'index'])->name('index');
-            Route::get('create', [App\Http\Controllers\Admin\DynamicContentController::class, 'create'])->name('create');
-            Route::post('/', [App\Http\Controllers\Admin\DynamicContentController::class, 'store'])->name('store');
-            Route::get('{id}', [App\Http\Controllers\Admin\DynamicContentController::class, 'show'])->name('show');
-            Route::get('{id}/edit', [App\Http\Controllers\Admin\DynamicContentController::class, 'edit'])->name('edit');
-            Route::put('{id}', [App\Http\Controllers\Admin\DynamicContentController::class, 'update'])->name('update');
-            Route::delete('{id}', [App\Http\Controllers\Admin\DynamicContentController::class, 'destroy'])->name('destroy');
-            Route::patch('{id}/toggle-published', [App\Http\Controllers\Admin\DynamicContentController::class, 'togglePublished'])->name('togglePublished');
-            Route::post('bulk-action', [App\Http\Controllers\Admin\DynamicContentController::class, 'bulkAction'])->name('bulkAction');
-            Route::post('{id}/restore', [App\Http\Controllers\Admin\DynamicContentController::class, 'restore'])->name('restore');
-            Route::post('{id}/pagebuilder', [App\Http\Controllers\Admin\DynamicContentController::class, 'savePageBuilder'])->name('pagebuilder');
-        });
+        // Content Manager main index route (no contentType parameter)
+        Route::get('content-manager', [ContentManagerController::class, 'index'])->name('content-manager.index');
+        // Add content manager API route
+        Route::get('content-manager/sidebar-data', [ContentManagerController::class, 'sidebarData'])->name('content-manager.sidebar-data');
+
+        // Content Manager - Collection Types (with data table)
+        Route::get('content-manager/collection/api::{api_id}', [ContentManagerController::class, 'collectionIndex'])->name('content-manager.collection.index');
+        Route::get('content-manager/collection/api::{api_id}/create', [ContentManagerController::class, 'collectionCreate'])->name('content-manager.collection.create');
+        Route::post('content-manager/collection/api::{api_id}', [ContentManagerController::class, 'collectionStore'])->name('content-manager.collection.store');
+        Route::get('content-manager/collection/api::{api_id}/{id}', [ContentManagerController::class, 'collectionShow'])->name('content-manager.collection.show');
+        Route::get('content-manager/collection/api::{api_id}/{id}/edit', [ContentManagerController::class, 'collectionEdit'])->name('content-manager.collection.edit');
+        Route::put('content-manager/collection/api::{api_id}/{id}', [ContentManagerController::class, 'collectionUpdate'])->name('content-manager.collection.update');
+        Route::delete('content-manager/collection/api::{api_id}/{id}', [ContentManagerController::class, 'collectionDestroy'])->name('content-manager.collection.destroy');
+        Route::patch('content-manager/collection/api::{api_id}/{id}/toggle-published', [ContentManagerController::class, 'collectionTogglePublished'])->name('content-manager.collection.toggle-published');
+        Route::post('content-manager/collection/api::{api_id}/bulk-action', [ContentManagerController::class, 'collectionBulkAction'])->name('content-manager.collection.bulk-action');
+        Route::post('content-manager/collection/api::{api_id}/{id}/restore', [ContentManagerController::class, 'collectionRestore'])->name('content-manager.collection.restore');
+        Route::post('content-manager/collection/api::{api_id}/{id}/duplicate', [ContentManagerController::class, 'collectionDuplicate'])->name('content-manager.collection.duplicate');
+
+        // Preview route for content manager entries (maintains admin session)
+        Route::get('content-manager/preview/{api_id}/{slug}', [ContentManagerController::class, 'preview'])->name('content-manager.preview');
+
+        // // Preview route for single content types (no slug required)
+        // Route::get('content-manager/single/preview/api::{api_id}', [ContentManagerController::class, 'singlePreview'])->name('content-manager.single.preview');
+
+        // Content Manager - Single Types (with form)
+        Route::get('content-manager/single/api::{api_id}', [ContentManagerController::class, 'singleIndex'])->name('content-manager.single.index');
+        Route::put('content-manager/single/api::{api_id}', [ContentManagerController::class, 'singleUpdate'])->name('content-manager.single.update');
 
         // Page Builder Content Entries
         Route::prefix('pagebuilder-content/{contentType}')->name('pagebuilder-content.')->group(function () {
@@ -156,29 +174,6 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
 
     // Content Management - specific permissions for each resource
     Route::group([], function () {
-        // Pages
-        Route::patch('pages/{page}/update-status', [PageController::class, 'updateStatus'])->name('pages.update-status');
-        Route::get('pages-trash', [PageController::class, 'trash'])->name('pages.trash');
-        Route::post('bulk-action', [\App\Http\Controllers\PageController::class, 'bulkAction'])->name('pages.bulk-action');
-        Route::post('{id}/restore', [\App\Http\Controllers\PageController::class, 'restore'])->name('pages.restore');
-        Route::post('{id}/publish', [\App\Http\Controllers\PageController::class, 'publish'])->name('pages.publish');
-        Route::post('{id}/draft', [\App\Http\Controllers\PageController::class, 'draft'])->name('pages.draft');
-        Route::delete('force-delete/{id}', [\App\Http\Controllers\PageController::class, 'forceDelete'])->name('pages.forceDelete');
-        Route::post('pages/{page}/duplicate', [PageController::class, 'duplicate'])->name('pages.duplicate');
-        Route::post('pages/{page}/pagebuilder', [PageController::class, 'savePageBuilder'])->name('pages.pagebuilder');
-        Route::resource('pages', PageController::class);
-
-        // Posts
-        Route::patch('posts/{id}/update-status', [PostController::class, 'updateStatus'])->name('posts.update-status');
-        Route::post('posts/bulk-action', [PostController::class, 'bulkAction'])->name('posts.bulk-action');
-        Route::post('posts/{id}/restore', [PostController::class, 'restore'])->name('posts.restore');
-        Route::post('posts/{id}/publish', [PostController::class, 'publish'])->name('posts.publish');
-        Route::post('posts/{id}/draft', [PostController::class, 'draft'])->name('posts.draft');
-        Route::delete('posts/force-delete/{id}', [PostController::class, 'forceDelete'])->name('posts.forceDelete');
-        Route::post('posts/{id}/duplicate', [PostController::class, 'duplicate'])->name('posts.duplicate');
-        Route::post('posts/{id}/pagebuilder', [PostController::class, 'savePageBuilder'])->name('posts.pagebuilder');
-        Route::resource('posts', PostController::class);
-
         // Categories
         Route::resource('categories', CategoryController::class)->except(['show']);
         Route::get('categories/{category}', [CategoryController::class, 'show'])->name('categories.show');
@@ -211,7 +206,6 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     });
 
     // Moved routes for auth protection
-    Route::post('dynamic-content/{contentType}/{id}/duplicate', [DynamicContentController::class, 'duplicate'])->name('dynamic-content.duplicate');
     Route::get('dashboard/monthly-stats', [DashboardController::class, 'getMonthlyStats'])->name('dashboard.monthly-stats');
 
     // Appearance Management - requires settings permissions
@@ -234,6 +228,7 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     Route::prefix('appearance')->name('appearance.')->group(function () {
         Route::get('themes', [ThemesController::class, 'index'])->name('themes');
         Route::get('menus', [MenusController::class, 'index'])->name('menus');
+        Route::resource('templates', TemplateController::class);
     });
 
     // User, Role and Permission Management - specific permissions for each
@@ -328,3 +323,6 @@ Route::get('/test', function () {
     return response()->json(['message' => 'Web routes are working']);
 });
 
+
+// Public Page Builder Test Routes (No Authentication Required)
+require __DIR__.'/dev.php';

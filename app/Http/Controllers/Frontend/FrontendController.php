@@ -31,7 +31,7 @@ class FrontendController extends Controller
     /**
      * Display dynamic content entries for a content type
      */
-    public function showDynamicContent($contentTypeSlug, $identifier)
+    public function showContentManager($contentTypeSlug, $identifier)
     {
         $contentType = ContentType::where('api_id', $contentTypeSlug)
             ->orWhere('frontend_slug', $contentTypeSlug)
@@ -42,8 +42,14 @@ class FrontendController extends Controller
         $tableName = $contentType->table_name;
         $entry = DB::table($tableName);
 
+        // Check if this is a preview request
+        $isPreviewRequest = request()->has('preview');
+        
+        // Check if user is admin (including token-based auth)
+        $isAdmin = $this->isAdmin();
+        
         // Allow preview of draft content if user is admin or has preview parameter
-        if (!request()->has('preview') && !$this->isAdmin()) {
+        if (!$isPreviewRequest && !$isAdmin) {
             $entry->where('status', 'published');
         }
 
@@ -54,25 +60,34 @@ class FrontendController extends Controller
         })->first();
 
         if (!$entry) {
+            // If it's a preview request and entry not found, provide helpful error
+            if ($isPreviewRequest) {
+                abort(404, 'Entry not found. Please check if the entry exists and you have permission to preview it.');
+            }
             abort(404);
         }
 
+        // For preview requests, check if user has permission
+        if ($isPreviewRequest && !$isAdmin) {
+            abort(403, 'You do not have permission to preview this content. Please log in as an administrator.');
+        }
+
         // Get page builder data if it exists
-        $pageBuilderData = PageBuilderData::forDynamicContent($entry->id);
+        $pageBuilderData = PageBuilderData::forContentManager($entry->id);
 
         return Inertia::render('Frontend/DynamicContent', [
             'entry' => $entry,
             'contentType' => $contentType,
             'pageBuilderData' => $pageBuilderData,
             'url' => request()->url(),
-            'isPreview' => $entry->status === 'draft' && (request()->has('preview') || $this->isAdmin()),
+            'isPreview' => $entry->status === 'draft' && ($isPreviewRequest || $isAdmin),
         ]);
     }
 
     /**
      * Display dynamic content listing for a content type
      */
-    public function showDynamicContentListing($contentType)
+    public function showContentManagerListing($contentType)
     {
         $tableName = $contentType->table_name;
         $entries = DB::table($tableName)
@@ -90,7 +105,7 @@ class FrontendController extends Controller
     /**
      * Display a collection of dynamic content entries
      */
-    public function showDynamicContentCollection(Request $request, $contentTypeSlug)
+    public function showContentManagerCollection(Request $request, $contentTypeSlug)
     {
         $contentType = ContentType::where('frontend_slug', $contentTypeSlug)
             ->orWhere('api_id', $contentTypeSlug)
@@ -100,9 +115,9 @@ class FrontendController extends Controller
             abort(404);
         }
 
-        $entries = $this->getDynamicContentEntries($contentType, $request);
+        $entries = $this->getContentManagerEntries($contentType, $request);
 
-        return Inertia::render('Frontend/DynamicContentCollection', [
+        return Inertia::render('Frontend/DynamicContentListing', [
             'contentType' => $contentType,
             'entries' => $entries,
             'pagination' => $entries->toArray(),
@@ -112,7 +127,7 @@ class FrontendController extends Controller
     /**
      * Find a dynamic content entry by slug or ID
      */
-    protected function findDynamicContentEntry(ContentType $contentType, $identifier)
+    protected function findContentManagerEntry(ContentType $contentType, $identifier)
     {
         if (!Schema::hasTable($contentType->table_name)) {
             return null;
@@ -134,7 +149,7 @@ class FrontendController extends Controller
     /**
      * Get dynamic content entries for collection display
      */
-    protected function getDynamicContentEntries(ContentType $contentType, Request $request)
+    protected function getContentManagerEntries(ContentType $contentType, Request $request)
     {
         if (!Schema::hasTable($contentType->table_name)) {
             return collect([]);
@@ -162,6 +177,17 @@ class FrontendController extends Controller
      */
     protected function isAdmin(): bool
     {
+        // Check for admin token in URL (for preview requests)
+        if (request()->has('admin_token')) {
+            $adminToken = request()->get('admin_token');
+            $cachedUserId = cache()->get("admin_preview_{$adminToken}");
+            
+            // If we have a cached user ID, they're an admin
+            if ($cachedUserId) {
+                return true;
+            }
+        }
+        
         if (!auth()->check()) {
             return false;
         }
@@ -169,8 +195,17 @@ class FrontendController extends Controller
         $user = auth()->user();
         
         // Check if user has admin role or admin permissions
-        return $user->hasRole('admin') || 
-               $user->hasPermissionTo('access-admin') || 
-               $user->hasPermissionTo('view-draft-content');
+        $hasAdminRole = method_exists($user, 'hasRole') && $user->hasRole('admin');
+        $hasAdminPermission = method_exists($user, 'hasPermissionTo') && (
+            $user->hasPermissionTo('access-admin') || 
+            $user->hasPermissionTo('view-draft-content')
+        );
+        
+        // Also check if user is in admin guard (for admin panel users)
+        $isAdminGuard = auth()->getDefaultDriver() === 'web' && 
+                       session()->has('admin_session') && 
+                       session('admin_session') === true;
+        
+        return $hasAdminRole || $hasAdminPermission || $isAdminGuard;
     }
 } 

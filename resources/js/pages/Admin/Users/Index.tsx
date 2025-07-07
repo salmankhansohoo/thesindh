@@ -150,7 +150,7 @@ export default function UsersIndex({ users, auth }: Props) {
         transition={{ duration: 0.5 }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between sticky top-0 z-20 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md py-4 px-2 rounded-b-2xl shadow-md mb-2">
+        <div className="flex items-center justify-between sticky top-0 z-20 dark:bg-neutral-900/80 backdrop-blur-md py-4 px-2">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">{t('users', 'Users')}</h1>
             <p className="text-xs text-muted-foreground">

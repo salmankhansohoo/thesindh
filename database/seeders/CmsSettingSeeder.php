@@ -18,7 +18,7 @@ class CmsSettingSeeder extends Seeder
             // General Settings
             [
                 'key' => 'site_name',
-                'value' => 'Jeay Sindh',
+                'value' => 'Next Gen CMS',
                 'type' => 'text',
                 'group' => 'general',
                 'label' => 'Site Name',
@@ -124,7 +124,7 @@ class CmsSettingSeeder extends Seeder
             ],
             [
                 'key' => 'footer_text',
-                'value' => '© ' . date('Y') . ' Jeay Sindh. All rights reserved.',
+                'value' => '© ' . date('Y') . ' Next Gen CMS. All rights reserved.',
                 'type' => 'textarea',
                 'group' => 'appearance',
                 'label' => 'Footer Text',
@@ -139,7 +139,7 @@ class CmsSettingSeeder extends Seeder
             // SEO Settings
             [
                 'key' => 'seo_meta_title',
-                'value' => 'Jeay Sindh - A Voice for Sindh',
+                'value' => 'Next Gen CMS - A Voice for Sindh',
                 'type' => 'text',
                 'group' => 'seo',
                 'label' => 'Default Meta Title',
@@ -152,7 +152,7 @@ class CmsSettingSeeder extends Seeder
             ],
             [
                 'key' => 'seo_meta_description',
-                'value' => 'Stay updated with the latest news and articles from Jeay Sindh.',
+                'value' => 'Stay updated with the latest news and articles from Next Gen CMS.',
                 'type' => 'textarea',
                 'group' => 'seo',
                 'label' => 'Default Meta Description',

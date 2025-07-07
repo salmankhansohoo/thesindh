@@ -278,7 +278,7 @@ export default function PageBuilderContentIndex({ contentType, entries, paginati
       actions.push({
         label: 'Customize',
         icon: <Columns className="h-4 w-4 mr-2" />,
-        asLink: `/admin/pagebuilder/dynamic-content/${contentType.api_id}/${row.content_id}`,
+        asLink: `/admin/pagebuilder/content-manager/${contentType.api_id}/${row.content_id}`,
       });
       actions.push({
         label: 'Move to Trash',
@@ -403,7 +403,7 @@ export default function PageBuilderContentIndex({ contentType, entries, paginati
             </Link>
           </Button>
           <Button variant="secondary" asChild>
-            <Link href={`/admin/pagebuilder/dynamic-content/${contentType.api_id}/create`}>
+            <Link href={`/admin/pagebuilder/content-manager/${contentType.api_id}/create`}>
               <Columns className="h-4 w-4 mr-2" />
               Create with Page Builder
             </Link>
@@ -445,7 +445,7 @@ export default function PageBuilderContentIndex({ contentType, entries, paginati
                     </Link>
                   </Button>
                   <Button variant="secondary" asChild size="sm">
-                    <Link href={`/admin/pagebuilder/dynamic-content/${contentType.api_id}/create`}>
+                    <Link href={`/admin/pagebuilder/content-manager/${contentType.api_id}/create`}>
                       <Columns className="h-4 w-4 mr-2" />
                       Create with Page Builder
                     </Link>

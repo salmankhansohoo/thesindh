@@ -9,6 +9,8 @@ use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 class MenusController extends Controller
 {
@@ -51,9 +53,26 @@ class MenusController extends Controller
 
         $categories = Category::all(['id', 'name', 'slug']);
 
+        // Fetch all content types and attach their published dynamic content entries from their respective tables
+        $contentTypes = \App\Models\ContentType::all();
+        $contentTypes->transform(function ($ct) {
+            if ($ct->table_name && Schema::hasTable($ct->table_name)) {
+                $entries = DB::table($ct->table_name)
+                    ->whereNull('deleted_at')
+                    ->where('status', 'published')
+                    ->orderByDesc('created_at')
+                    ->get();
+                $ct->dynamic_contents = $entries;
+            } else {
+                $ct->dynamic_contents = [];
+            }
+            return $ct;
+        });
+
         return Inertia::render('Admin/Appearance/Menus', [
             'menus' => $menus,
             'categories' => $categories,
+            'contentTypes' => $contentTypes,
         ]);
     }
 
@@ -183,59 +202,96 @@ class MenusController extends Controller
         $data = $request->validate([
             'type' => 'required|string',
             'item_id' => 'nullable|integer',
-            'label' => 'nullable|string|max:255',
-            'url' => 'nullable|string|max:2048',
-            'order' => 'integer',
+            'item_ids' => 'nullable|array',
+            'item_ids.*' => 'integer',
+            'label' => 'nullable',
+            'slug' => 'nullable',
+            'url' => 'nullable',
+            'order' => 'nullable',
             'target' => 'nullable|string|max:50',
             'is_external' => 'nullable|boolean',
+            'parent_id' => 'nullable|integer',
         ]);
 
-        $labelInput = $data['label'] ?? null;
-        $urlInput = $data['url'] ?? null;
+        $item_type = $data['type'];
         $target = $data['target'] ?? null;
         $is_external = $data['is_external'] ?? false;
-        $item_type = $data['type'];
-        $entity_id = $data['item_id'] ?? null;
+        $parent_id = $data['parent_id'] ?? null;
 
-        $finalLabel = $labelInput;
-        $finalUrl = $urlInput;
-        $finalIsExternal = $is_external;
-
-        if ($item_type === 'custom') {
-            $finalLabel = $labelInput ?: 'Custom Link';
-            $finalUrl = $urlInput ?: '#';
-        } elseif ($item_type === 'category' && $entity_id) {
-            $category = Category::find($entity_id);
+        $itemsToAdd = [];
+        if (!empty($data['item_ids'])) {
+            $labels = is_array($data['label']) ? $data['label'] : [$data['label']];
+            $slugs = is_array($data['slug']) ? $data['slug'] : [$data['slug']];
+            $urls = is_array($data['url']) ? $data['url'] : [$data['url']];
+            $orders = is_array($data['order']) ? $data['order'] : [$data['order']];
+            foreach ($data['item_ids'] as $idx => $entity_id) {
+                $itemsToAdd[] = [
+                    'item_id' => $entity_id,
+                    'label' => $labels[$idx] ?? null,
+                    'slug' => $slugs[$idx] ?? null,
+                    'url' => $urls[$idx] ?? null,
+                    'order' => $orders[$idx] ?? null,
+                ];
+            }
+        } elseif (!empty($data['item_id'])) {
+            $itemsToAdd[] = [
+                'item_id' => $data['item_id'],
+                'label' => $data['label'] ?? null,
+                'slug' => $data['slug'] ?? null,
+                'url' => $data['url'] ?? null,
+                'order' => $data['order'] ?? null,
+            ];
+        } else if ($item_type === 'custom') {
+            $itemsToAdd[] = [
+                'item_id' => null,
+                'label' => $data['label'] ?? 'Custom Link',
+                'slug' => $data['slug'] ?? \Str::slug($data['label'] ?? 'Custom Link'),
+                'url' => $data['url'] ?? '#',
+                'order' => $data['order'] ?? 0,
+            ];
+        } else if ($item_type === 'category' && !empty($data['item_id'])) {
+            $category = Category::find($data['item_id']);
             if ($category) {
-                $finalLabel = $labelInput ?: $category->name;
-                $finalUrl = $urlInput ?: '/categories/' . $category->slug;
-                $finalIsExternal = false;
+                $itemsToAdd[] = [
+                    'item_id' => $category->id,
+                    'label' => $data['label'] ?? $category->name,
+                    'slug' => $data['slug'] ?? $category->slug,
+                    'url' => $data['url'] ?? '/categories/' . $category->slug,
+                    'order' => $data['order'] ?? 0,
+                ];
             } else {
                 return back()->with('error', 'Category not found.');
             }
-        } elseif ($entity_id === null && $item_type !== 'custom') {
-             return back()->with('error', 'Item ID is required for type ' . $item_type);
+        } else {
+            return back()->with('error', 'Item ID is required for type ' . $item_type);
         }
 
-        // Generate unique slug for the item
-        $slugInputBase = $finalLabel ?? 'item';
-        $slug = \Str::slug($slugInputBase);
-        $originalSlug = $slug;
-        $i = 1;
-        while ($menu->items()->where('slug', $slug)->exists()) {
-            $slug = $originalSlug . '-' . $i++;
-        }
+        foreach ($itemsToAdd as $item) {
+            $finalLabel = $item['label'] ?? 'Item';
+            $finalSlug = $item['slug'] ?? \Str::slug($finalLabel);
+            $finalUrl = $item['url'] ?? '#';
+            $finalOrder = $item['order'] ?? 0;
 
-        $menu->items()->create([
-            'label' => $finalLabel,
-            'slug' => $slug,
-            'url' => $finalUrl,
-            'order' => $data['order'] ?? 0,
-            'target' => $target,
-            'is_external' => $finalIsExternal,
-            'item_id' => ($item_type === 'custom') ? null : $entity_id,
-            'item_type' => $item_type,
-        ]);
+            // Ensure unique slug within this menu
+            $originalSlug = $finalSlug;
+            $slug = $finalSlug;
+            $i = 1;
+            while ($menu->items()->where('slug', $slug)->exists()) {
+                $slug = $originalSlug . '-' . $i++;
+            }
+
+            $menu->items()->create([
+                'label' => $finalLabel,
+                'slug' => $slug,
+                'url' => $finalUrl,
+                'order' => $finalOrder,
+                'target' => $target,
+                'is_external' => $is_external,
+                'item_id' => $item['item_id'],
+                'item_type' => $item_type,
+                'parent_id' => $parent_id,
+            ]);
+        }
         return redirect()->route('admin.appearance.menus');
     }
 

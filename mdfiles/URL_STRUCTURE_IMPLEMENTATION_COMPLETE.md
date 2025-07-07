@@ -63,7 +63,7 @@ $url = $urlService->generatePostUrl($post);
 $url = $urlService->generatePageUrl($page);
 
 // Generate URL for dynamic content
-$url = $urlService->generateDynamicContentUrl($content, $contentType);
+$url = $urlService->generateContentManagerUrl($content, $contentType);
 ```
 
 ### In Models (using HasFrontendUrl trait)

@@ -34,7 +34,7 @@ class MediaSetting extends Model
     /**
      * Set setting value by key.
      */
-    public static function set(string $key, $value, string $description = null, string $group = 'general'): self
+    public static function set(string $key, $value, ?string $description = null, string $group = 'general'): self
     {
         return static::updateOrCreate(
             ['key' => $key],
@@ -139,5 +139,47 @@ class MediaSetting extends Model
     public static function shouldGenerateThumbnails(): bool
     {
         return (bool) static::get('generate_thumbnails', true);
+    }
+
+    /**
+     * Check if video previews should be generated.
+     */
+    public static function shouldGenerateVideoPreviews(): bool
+    {
+        return (bool) static::get('generate_video_previews', true);
+    }
+
+    /**
+     * Check if video metadata should be extracted.
+     */
+    public static function shouldExtractVideoMetadata(): bool
+    {
+        return (bool) static::get('extract_video_metadata', true);
+    }
+
+    /**
+     * Get video preview time offset.
+     */
+    public static function getVideoPreviewTimeOffset(): string
+    {
+        return static::get('video_preview_time_offset', '00:00:05');
+    }
+
+    /**
+     * Get video preview quality.
+     */
+    public static function getVideoPreviewQuality(): int
+    {
+        return (int) static::get('video_preview_quality', 2);
+    }
+
+    /**
+     * Get allowed video file types.
+     */
+    public static function getAllowedVideoTypes(): array
+    {
+        return static::get('allowed_video_types', [
+            'mp4', 'avi', 'mov', 'wmv', 'flv', 'webm', 'mkv', 'm4v', '3gp', 'ogv'
+        ]);
     }
 }

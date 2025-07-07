@@ -75,9 +75,9 @@ class PageBuilderData extends Model
     /**
      * Get builder data for dynamic content.
      */
-    public static function forDynamicContent(int $dynamicContentId)
+    public static function forContentManager(int $dynamicContentId)
     {
-        return static::forContent('dynamic-content', $dynamicContentId)->first();
+        return static::forContent('content-manager', $dynamicContentId)->first();
     }
 
     /**

@@ -89,8 +89,8 @@ export default function ContentTypesShow({ contentType, auth }: Props) {
   return (
     <AppLayout breadcrumbs={breadcrumbs} auth={auth}>
       <Head title={contentType.name} />
-
-      <div className="space-y-6">
+      
+      <div className="space-y-6 ">
         {/* Header */}
         <div className="flex justify-between items-start">
           <div>
@@ -113,22 +113,16 @@ export default function ContentTypesShow({ contentType, auth }: Props) {
           </div>
           <div className="flex gap-2">
             <Button asChild>
-              <Link href={route('admin.dynamic-content.index', contentType.id)}>
+              <Link href={route('admin.content-types.api', contentType.api_id)}>
                 <Database className="h-4 w-4 mr-2" />
                 Manage Content
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link href={route('admin.content-types.edit', contentType.id)}>
-                <Edit className="h-4 w-4 mr-2" />
-                Edit Type
               </Link>
             </Button>
           </div>
         </div>
 
         {/* Overview Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center justify-between">

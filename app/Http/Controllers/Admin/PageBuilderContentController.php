@@ -20,7 +20,7 @@ class PageBuilderContentController extends Controller
      */
     public function index(Request $request, ContentType $contentType): Response
     {
-        $fields = $contentType->contentTypeFields()->orderBy('order')->get();
+        $fields = $contentType->contentTypeFields()->with('contentType')->get();
         $perPage = min($request->get('per_page', 10), 100);
         $search = $request->get('search', '');
         $page = $request->get('page', 1);
@@ -71,7 +71,7 @@ class PageBuilderContentController extends Controller
             ],
             'fields' => $fields->map(function ($field) {
                 return [
-                    'id' => $field->id,
+                    'id' => (string) $field->id,
                     'name' => $field->name,
                     'api_id' => $field->api_id,
                     'type' => $field->type,
@@ -107,7 +107,7 @@ class PageBuilderContentController extends Controller
      */
     public function create(ContentType $contentType): Response
     {
-        $fields = $contentType->contentTypeFields()->orderBy('order')->get();
+        $fields = $contentType->contentTypeFields()->with('contentType')->get();
 
         return Inertia::render('Admin/PageBuilderContent/Create', [
             'contentType' => [
@@ -121,7 +121,7 @@ class PageBuilderContentController extends Controller
             ],
             'fields' => $fields->map(function ($field) {
                 return [
-                    'id' => $field->id,
+                    'id' => (string) $field->id,
                     'name' => $field->name,
                     'api_id' => $field->api_id,
                     'type' => $field->type,
@@ -141,7 +141,7 @@ class PageBuilderContentController extends Controller
      */
     public function store(Request $request, ContentType $contentType)
     {
-        $fields = $contentType->contentTypeFields;
+        $fields = $contentType->contentTypeFields()->with('contentType')->get();
         $rules = ['status' => 'required|in:draft,published'];
         
         // Build validation rules from fields
@@ -200,7 +200,7 @@ class PageBuilderContentController extends Controller
             ->where('content_id', $id)
             ->firstOrFail();
 
-        $fields = $contentType->contentTypeFields()->orderBy('order')->get();
+        $fields = $contentType->contentTypeFields()->with('contentType')->get();
 
         return Inertia::render('Admin/PageBuilderContent/Show', [
             'contentType' => [
@@ -214,7 +214,7 @@ class PageBuilderContentController extends Controller
             ],
             'fields' => $fields->map(function ($field) {
                 return [
-                    'id' => $field->id,
+                    'id' => (string) $field->id,
                     'name' => $field->name,
                     'api_id' => $field->api_id,
                     'type' => $field->type,
@@ -237,7 +237,7 @@ class PageBuilderContentController extends Controller
             ->where('content_id', $id)
             ->firstOrFail();
 
-        $fields = $contentType->contentTypeFields()->orderBy('order')->get();
+        $fields = $contentType->contentTypeFields()->with('contentType')->get();
 
         return Inertia::render('Admin/PageBuilderContent/Edit', [
             'contentType' => [
@@ -251,7 +251,7 @@ class PageBuilderContentController extends Controller
             ],
             'fields' => $fields->map(function ($field) {
                 return [
-                    'id' => $field->id,
+                    'id' => (string) $field->id,
                     'name' => $field->name,
                     'api_id' => $field->api_id,
                     'type' => $field->type,
@@ -276,7 +276,7 @@ class PageBuilderContentController extends Controller
             ->where('content_id', $id)
             ->firstOrFail();
 
-        $fields = $contentType->contentTypeFields;
+        $fields = $contentType->contentTypeFields()->with('contentType')->get();
         $rules = ['status' => 'required|in:draft,published'];
         
         // Build validation rules from fields

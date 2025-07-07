@@ -10,7 +10,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { useDropzone } from 'react-dropzone';
 import {
   Upload,
   Search,
@@ -26,12 +25,21 @@ import {
   Video,
   Folder,
   ChevronRight,
-  Home
+  Home,
+  FileText,
+  FileImage,
+  FileVideo,
+  File as FileIcon,
+  CheckSquare,
+  Square,
 } from 'lucide-react';
-import toastr from '@/toastr';
+import { toast } from 'sonner';
 import MediaDetailModal from '@/components/Media/MediaDetailModal';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
+import ImagePreview from '@/components/ui/ImagePreview';
+import FileUploader from '@/components/ui/FileUploader';
+import Spinner from '@/components/ui/Spinner';
 
 interface MediaItem {
   id: number;
@@ -72,6 +80,13 @@ interface MediaLibraryProps {
     last_page: number;
     per_page: number;
     total: number;
+    from: number;
+    to: number;
+    links: {
+      url?: string;
+      label: string;
+      active: boolean;
+    }[];
   };
   folders: MediaFolder[];
   currentFolder?: MediaFolder;
@@ -90,8 +105,33 @@ interface MediaLibraryProps {
   };
 }
 
+function getFileType(mimeType: string) {
+  if (mimeType === 'image/svg+xml') return 'svg';
+  if (mimeType.startsWith('image/')) return 'image';
+  if (mimeType.startsWith('video/')) return 'video';
+  if (mimeType === 'application/pdf') return 'pdf';
+  if (mimeType.startsWith('application/')) return 'document';
+  return 'other';
+}
+
+function getFileTypeColor(mimeType: string) {
+  if (mimeType === 'image/svg+xml') return 'bg-yellow-100 text-yellow-800';
+  if (mimeType.startsWith('image/')) return 'bg-green-100 text-green-800';
+  if (mimeType.startsWith('video/')) return 'bg-blue-100 text-blue-800';
+  if (mimeType === 'application/pdf') return 'bg-red-100 text-red-800';
+  return 'bg-gray-100 text-gray-800';
+}
+
+function getFileIcon(mimeType: string) {
+  if (mimeType === 'image/svg+xml') return <FileImage className="h-4 w-4 text-yellow-600" />;
+  if (mimeType.startsWith('image/')) return <ImageIcon className="h-4 w-4" />;
+  if (mimeType.startsWith('video/')) return <Video className="h-4 w-4" />;
+  if (mimeType === 'application/pdf') return <FileText className="h-4 w-4 text-red-600" />;
+  return <FileIcon className="h-4 w-4" />;
+}
+
 export default function MediaLibrary({
-  media = { data: [], current_page: 1, last_page: 1, per_page: 20, total: 0 },
+  media = { data: [], current_page: 1, last_page: 1, per_page: 20, total: 0, from: 1, to: 20, links: [] },
   folders = [],
   currentFolder,
   folderBreadcrumbs = [],
@@ -103,69 +143,64 @@ export default function MediaLibrary({
   const [showUploadDialog, setShowUploadDialog] = useState(false);
   const [showFolderDialog, setShowFolderDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'media' | 'folder', id: number } | null>(null);
-  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const [searchQuery, setSearchQuery] = useState(filters.search || '');
   const [typeFilter, setTypeFilter] = useState(filters.type || '');
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [fileTypeFilter, setFileTypeFilter] = useState<string>('all');
+  // Local media list for instant UI updates
+  const [mediaList, setMediaList] = useState<MediaItem[]>(media.data);
+  const [searching, setSearching] = useState(false);
+  const debounceTimeout = React.useRef<NodeJS.Timeout | null>(null);
 
-  // Handle file upload
-  const onDrop = useCallback((acceptedFiles: File[]) => {
-    for (const file of acceptedFiles) {
-      const formData = new FormData();
-      formData.append('file', file);
-      if (currentFolder) {
-        formData.append('folder_id', currentFolder.id.toString());
-      }
-      setUploadProgress(prev => ({ ...prev, [file.name]: 0 }));
-      router.post(route('admin.media.store'), formData, {
-        forceFormData: true,
-        onSuccess: () => {
-          setUploadProgress(prev => ({ ...prev, [file.name]: 100 }));
-          setTimeout(() => {
-            setUploadProgress(prev => {
-              const newProgress = { ...prev };
-              delete newProgress[file.name];
-              return newProgress;
-            });
-          }, 2000);
-          toastr.success('File uploaded successfully!');
-          router.reload();
-        },
-        onError: (errors) => {
-          setTimeout(() => {
-            setUploadProgress(prev => {
-              const newProgress = { ...prev };
-              delete newProgress[file.name];
-              return newProgress;
-            });
-          }, 2000);
-          console.error('Upload failed:', errors);
-        },
-      });
+  // Keep mediaList in sync with props on navigation/filter change
+  React.useEffect(() => {
+    setMediaList(media.data);
+  }, [media.data]);
+
+  // Debounced search effect
+  React.useEffect(() => {
+    if (debounceTimeout.current) {
+      clearTimeout(debounceTimeout.current);
     }
-    setShowUploadDialog(false);
-  }, [currentFolder]);
+    if (searchQuery === (filters.search || '')) return; // Only search if changed
+    setSearching(true);
+    debounceTimeout.current = setTimeout(() => {
+      handleSearch();
+      setSearching(false);
+    }, 400);
+    return () => {
+      if (debounceTimeout.current) {
+        clearTimeout(debounceTimeout.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery]);
 
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop,
-    accept: {
-      'image/*': ['.jpeg', '.jpg', '.png', '.gif', '.webp', '.svg'],
-      'video/*': ['.mp4', '.mov', '.avi', '.webm'],
-      'application/pdf': ['.pdf'],
-      'text/*': ['.txt', '.md'],
-      'application/msword': ['.doc'],
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
-    },
-    maxSize: 20 * 1024 * 1024, // 20MB
-  });
+  // Client-side filtered files
+  const filteredFiles = fileTypeFilter === 'all'
+    ? mediaList
+    : mediaList.filter(item => {
+        const type = getFileType(item.mime_type);
+        if (fileTypeFilter === 'image') return type === 'image' || type === 'svg';
+        return type === fileTypeFilter;
+      });
+
+  // Check if all filtered files are selected
+  const allFilteredFilesSelected = filteredFiles.length > 0 && 
+    filteredFiles.every(item => selectedItems.includes(item.id));
+
+  // Check if some filtered files are selected
+  const someFilteredFilesSelected = filteredFiles.some(item => selectedItems.includes(item.id));
 
   const handleSearch = () => {
     router.get(route('admin.media.index'), {
       search: searchQuery,
       type: typeFilter,
       folder: currentFolder?.id,
+      page: 1,
     }, { preserveState: true });
   };
 
@@ -174,7 +209,58 @@ export default function MediaLibrary({
       folder: folderId,
       search: searchQuery,
       type: typeFilter,
+      page: 1,
     });
+  };
+
+  // Handle select all toggle
+  const handleSelectAll = () => {
+    if (allFilteredFilesSelected) {
+      // Deselect all filtered files
+      setSelectedItems(selectedItems.filter(id => 
+        !filteredFiles.some(file => file.id === id)
+      ));
+    } else {
+      // Select all filtered files
+      const filteredFileIds = filteredFiles.map(file => file.id);
+      const newSelectedItems = [...selectedItems];
+      filteredFileIds.forEach(id => {
+        if (!newSelectedItems.includes(id)) {
+          newSelectedItems.push(id);
+        }
+      });
+      setSelectedItems(newSelectedItems);
+    }
+  };
+
+  // Handle bulk delete
+  const handleBulkDelete = async () => {
+    if (selectedItems.length === 0) return;
+
+    let deletedCount = 0;
+    let failedCount = 0;
+    let failedFiles: number[] = [];
+    for (const id of selectedItems) {
+      try {
+        await axios.delete(route('admin.media.destroy', id));
+        // Remove from selectedItems and mediaList immediately
+        setSelectedItems(prev => prev.filter(itemId => itemId !== id));
+        setMediaList(prev => prev.filter(item => item.id !== id));
+        deletedCount++;
+      } catch (error) {
+        failedCount++;
+        failedFiles.push(id);
+      }
+    }
+    setShowBulkDeleteDialog(false);
+    if (deletedCount > 0) {
+      toast.success(`${deletedCount} file(s) deleted successfully!`);
+    }
+    if (failedCount > 0) {
+      toast.error(`${failedCount} file(s) failed to delete.`);
+    }
+    // Optionally reload to refresh the list (for pagination, etc.)
+    router.reload({ only: ['media'] });
   };
 
   const breadcrumbs = [
@@ -192,15 +278,108 @@ export default function MediaLibrary({
   const handleUpdateMedia = async (id: number, data: Partial<Pick<MediaItem, 'name' | 'alt' | 'title' | 'caption'>>, done?: () => void) => {
     try {
       await axios.put(route('admin.media.update', id), data);
-      toastr.success('Media updated successfully!');
+      toast.success('Media updated successfully!');
       setIsModalOpen(false);
       if (done) done();
       router.reload();
     } catch (error: any) {
-      toastr.error('Failed to update media.');
+      toast.error('Failed to update media.');
       if (done) done();
     }
   };
+
+  const handleClearSearch = () => {
+    setSearchQuery('');
+    setSearching(true);
+    setTimeout(() => {
+      handleSearch();
+      setSearching(false);
+    }, 10);
+  };
+
+  // Folders row (if any)
+  const foldersRow = folders.length > 0 && (
+    <div className={viewMode === 'grid'
+      ? 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6'
+      : 'space-y-2 mb-6'}>
+      <AnimatePresence>
+        {folders.map((folder, idx) => (
+          <motion.div
+            key={`folder-${folder.id}`}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            transition={{ duration: 0.3, delay: idx * 0.06 }}
+          >
+            <Card
+              className="cursor-pointer hover:shadow-2xl transition-shadow rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white/90 dark:bg-neutral-900/90 backdrop-blur py-0"
+              onClick={() => handleFolderNavigation(folder.id)}
+            >
+              <CardContent className="p-4">
+                <div className="flex items-center space-x-3">
+                  <Folder className="h-8 w-8 text-blue-500" />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-normal truncate text-primary">{folder.name}</p>
+                    <p className="text-xs text-gray-500">{folder.media_count} files</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+
+  // Files row (if any)
+  const filesRow = filteredFiles.length > 0 && (
+    <div className={viewMode === 'grid'
+      ? 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4'
+      : 'space-y-2'}>
+      <AnimatePresence>
+        {filteredFiles.map((item, idx) => (
+          <motion.div
+            key={`file-${item.id}`}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, delay: idx * 0.06 }}
+          >
+            <ImagePreview
+              image={item}
+              selected={selectedItems.includes(item.id)}
+              onSelect={checked => {
+                if (checked) {
+                  setSelectedItems([...selectedItems, item.id]);
+                } else {
+                  setSelectedItems(selectedItems.filter(id => id !== item.id));
+                }
+              }}
+              dropdownOptions={[
+                {
+                  label: 'Download',
+                  icon: <Download className="h-4 w-4" />,
+                  onClick: () => window.open(item.url, '_blank'),
+                },
+                {
+                  label: 'Delete',
+                  icon: <Trash2 className="h-4 w-4" />,
+                  onClick: () => {
+                    setDeleteTarget({ type: 'media', id: item.id });
+                    setShowDeleteDialog(true);
+                  },
+                  className: 'text-red-600',
+                },
+              ]}
+              onClick={() => {
+                setSelectedMedia(item);
+                setIsModalOpen(true);
+              }}
+            />
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
 
   return (
     <AppLayout auth={auth as any} breadcrumbs={breadcrumbs}>
@@ -258,47 +437,168 @@ export default function MediaLibrary({
                 <DialogHeader>
                   <DialogTitle>Upload Files</DialogTitle>
                 </DialogHeader>
-                <div
-                  {...getRootProps()}
-                  className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
-                    isDragActive ? 'border-blue-500 bg-blue-50' : 'border-gray-300 hover:border-gray-400'
-                  }`}
-                >
-                  <input {...getInputProps()} />
-                  <Upload className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-                  {isDragActive ? (
-                    <p className="text-lg">Drop files here...</p>
-                  ) : (
-                    <div>
-                      <p className="text-lg mb-2">Drag & drop files here, or click to browse</p>
-                      <p className="text-sm text-gray-500">
-                        Support for images, videos, documents up to 20MB
-                      </p>
-                    </div>
-                  )}
-                </div>
-                {Object.keys(uploadProgress).length > 0 && (
-                  <div className="space-y-2">
-                    {Object.entries(uploadProgress).map(([fileName, progress]) => (
-                      <div key={fileName} className="space-y-1">
-                        <div className="flex justify-between text-sm">
-                          <span>{fileName}</span>
-                          <span>{progress}%</span>
-                        </div>
-                        <div className="w-full bg-gray-200 rounded-full h-2">
-                          <div
-                            className="bg-blue-600 h-2 rounded-full transition-all"
-                            style={{ width: `${progress}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <FileUploader
+                  uploadUrl={route('admin.media.store')}
+                  folderId={currentFolder?.id}
+                  maxSize={20 * 1024 * 1024}
+                  onComplete={() => {
+                    toast.success('File(s) uploaded successfully!');
+                  }}
+                  onFileUploaded={() => {
+                    router.reload({ only: ['media'] });
+                  }}
+                />
               </DialogContent>
             </Dialog>
           </div>
         </motion.div>
+
+        {/* Selection Bar - Shows when items are selected */}
+        <AnimatePresence>
+          {selectedItems.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-medium text-blue-900 dark:text-blue-100">
+                    {selectedItems.length} file{selectedItems.length !== 1 ? 's' : ''} selected
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedItems([])}
+                    className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200"
+                  >
+                    Clear selection
+                  </Button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => window.open(selectedItems.map(id => {
+                      const item = media.data.find(m => m.id === id);
+                      return item?.url;
+                    }).filter(Boolean).join('\n'), '_blank')}
+                    disabled={selectedItems.length === 0}
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    Download Selected
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setShowBulkDeleteDialog(true)}
+                    disabled={selectedItems.length === 0}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete Selected
+                  </Button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Search, Filters, File Type, and Select All Row */}
+        <div className="flex items-center gap-4 mt-2 flex-wrap">
+          <div className="flex-1 max-w-md min-w-[200px]">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none z-10" />
+              <Input
+                placeholder="Search media files..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10 pr-10"
+                autoComplete="off"
+              />
+              {searchQuery && !searching && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 z-20"
+                  aria-label="Clear search"
+                >
+                  <svg width="18" height="18" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M6 6L14 14M6 14L14 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
+                </button>
+              )}
+              {searching && (
+                <Spinner />
+              )}
+            </div>
+          </div>
+
+          {/* Type Filter */}
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="px-3 py-2 border border-gray-300 rounded-md text-sm min-w-[120px]"
+          >
+            <option value="">All types</option>
+            <option value="image">Images</option>
+            <option value="video">Videos</option>
+            <option value="application">Documents</option>
+          </select>
+
+          {/* File Type Filter */}
+          <label htmlFor="file-type-filter" className="text-sm font-medium text-gray-700 dark:text-gray-300 ml-2">File Type:</label>
+          <select
+            id="file-type-filter"
+            value={fileTypeFilter}
+            onChange={e => {
+              setFileTypeFilter(e.target.value);
+              setSelectedItems([]);
+            }}
+            className="px-3 py-2 border border-gray-300 rounded-md text-sm min-w-[120px] dark:bg-gray-800 dark:text-gray-100"
+          >
+            <option value="all">All</option>
+            <option value="image">Images (incl. SVG)</option>
+            <option value="video">Videos</option>
+            <option value="pdf">PDFs</option>
+            <option value="svg">SVGs</option>
+            <option value="document">Documents</option>
+            <option value="other">Other</option>
+          </select>
+
+          <Button variant="outline" onClick={handleSearch}>
+            <Filter className="h-4 w-4 mr-2" />
+            Apply
+          </Button>
+
+          {/* Select All Section - Only show when there are files */}
+          {filteredFiles.length > 0 && (
+            <div className="flex items-center gap-3 ml-4 pl-4 border-l border-gray-200 dark:border-gray-700">
+              <button
+                onClick={handleSelectAll}
+                className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100"
+              >
+                {allFilteredFilesSelected ? (
+                  <CheckSquare className="h-4 w-4 text-blue-600" />
+                ) : someFilteredFilesSelected ? (
+                  <div className="h-4 w-4 border-2 border-blue-600 rounded bg-blue-600 relative">
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div className="w-2 h-0.5 bg-white"></div>
+                    </div>
+                  </div>
+                ) : (
+                  <Square className="h-4 w-4 text-gray-400" />
+                )}
+                {allFilteredFilesSelected ? 'Deselect All' : 'Select All'}
+              </button>
+              {someFilteredFilesSelected && (
+                <span className="text-sm text-gray-500">
+                  {filteredFiles.filter(item => selectedItems.includes(item.id)).length} of {filteredFiles.length} selected
+                </span>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Breadcrumbs */}
         <nav className="flex items-center space-x-2 text-sm text-gray-500">
@@ -324,237 +624,107 @@ export default function MediaLibrary({
             </React.Fragment>
           ))}
         </nav>
-
-        {/* Search and Filters */}
-        <div className="flex items-center gap-4">
-          <div className="flex-1 max-w-md">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
-                placeholder="Search media files..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
-                className="pl-10"
-              />
-            </div>
-          </div>
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="px-3 py-2 border border-gray-300 rounded-md text-sm"
-          >
-            <option value="">All types</option>
-            <option value="image">Images</option>
-            <option value="video">Videos</option>
-            <option value="application">Documents</option>
-          </select>
-          <Button variant="outline" onClick={handleSearch}>
-            <Filter className="h-4 w-4 mr-2" />
-            Apply
-          </Button>
-        </div>
       </motion.div>
 
       <div className="space-y-8 mt-2">
-        {/* Folders */}
-        {folders.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.15 }}
-            className="rounded-2xl bg-white/80 dark:bg-neutral-900/80 backdrop-blur shadow-xl border border-neutral-200 dark:border-neutral-800 p-6"
-          >
-            <h3 className="text-lg font-semibold mb-4 text-primary">Folders</h3>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
-              <AnimatePresence>
-                {folders.map((folder, idx) => (
-                  <motion.div
-                    key={folder.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 20 }}
-                    transition={{ duration: 0.3, delay: idx * 0.07 }}
-                  >
-                    <Card
-                      className="cursor-pointer hover:shadow-2xl transition-shadow rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white/90 dark:bg-neutral-900/90 backdrop-blur"
-                      onClick={() => handleFolderNavigation(folder.id)}
-                    >
-                      <CardContent className="p-4">
-                        <div className="flex items-center space-x-3">
-                          <Folder className="h-8 w-8 text-blue-500" />
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium truncate text-primary">{folder.name}</p>
-                            <p className="text-xs text-gray-500">{folder.media_count} files</p>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-            </div>
-            <Separator className="my-6" />
-          </motion.div>
-        )}
-
-        {/* Media Files */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className="rounded-2xl bg-white/80 dark:bg-neutral-900/80 backdrop-blur shadow-xl border border-neutral-200 dark:border-neutral-800 p-6"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-primary">
-              Files ({media.total} {media.total === 1 ? 'item' : 'items'})
-            </h3>
-            {selectedItems.length > 0 && (
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-500">
-                  {selectedItems.length} selected
-                </span>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  className="rounded-full shadow"
-                  onClick={() => {
-                    setDeleteTarget({ type: 'media', id: selectedItems[0] });
-                    setShowDeleteDialog(true);
-                  }}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete
-                </Button>
-              </div>
-            )}
+        {foldersRow}
+        {filesRow}
+        {(!foldersRow && !filesRow) && (
+          <div className="text-center py-12 col-span-full">
+            <ImageIcon className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">No files or folders found</h3>
+            <p className="text-gray-500 mb-4">
+              {filters.search || filters.type
+                ? 'Try adjusting your search or filters'
+                : 'Upload your first file or create a folder to get started'}
+            </p>
+            <Button onClick={() => setShowUploadDialog(true)} className="rounded-full shadow">
+              <Upload className="h-4 w-4 mr-2" />
+              Upload Files
+            </Button>
           </div>
-
-          {media.data.length === 0 ? (
-            <div className="text-center py-12">
-              <ImageIcon className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">No files found</h3>
-              <p className="text-gray-500 mb-4">
-                {filters.search || filters.type
-                  ? 'Try adjusting your search or filters'
-                  : 'Upload your first file to get started'}
-              </p>
-              <Button onClick={() => setShowUploadDialog(true)} className="rounded-full shadow">
-                <Upload className="h-4 w-4 mr-2" />
-                Upload Files
-              </Button>
-            </div>
-          ) : (
-            <div className={viewMode === 'grid'
-              ? 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4'
-              : 'space-y-2'
-            }>
-              <AnimatePresence>
-                {media.data.map((item, idx) => (
-                  <motion.div
-                    key={item.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 20 }}
-                    transition={{ duration: 0.3, delay: idx * 0.06 }}
-                  >
-                    <Card
-                      className={`group cursor-pointer hover:shadow-2xl transition-all rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white/90 dark:bg-neutral-900/90 backdrop-blur ${selectedItems.includes(item.id) ? 'ring-2 ring-blue-500' : ''}`}
-                      onClick={() => handleMediaClick(item)}
-                    >
-                      <CardContent className="p-0">
-                        <div className="aspect-square relative">
-                          {item.mime_type.startsWith('image/') ? (
-                            <img
-                              src={item.url}
-                              alt={item.alt || item.name}
-                              className="w-full h-full object-cover rounded-t-2xl"
-                              loading="lazy"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-gray-100 rounded-t-2xl">
-                              {getFileIcon(item.mime_type)}
-                            </div>
-                          )}
-
-                          {/* Overlay */}
-                          <div className="absolute inset-0 bg-black opacity-0 group-hover:opacity-50 transition-opacity rounded-t-2xl">
-                            <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button variant="secondary" size="sm">
-                                    <MoreHorizontal className="h-4 w-4" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent>
-                                  <DropdownMenuItem onClick={() => window.open(item.url, '_blank')}>
-                                    <Download className="h-4 w-4 mr-2" />
-                                    Download
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDelete(); }} className="text-red-600">
-                                    <Trash2 className="h-4 w-4 mr-2" />
-                                    Delete
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </div>
-                            <div className="absolute top-2 left-2">
-                              <input
-                                type="checkbox"
-                                checked={selectedItems.includes(item.id)}
-                                onChange={(e) => {
-                                  if (e.target.checked) {
-                                    setSelectedItems([...selectedItems, item.id]);
-                                  } else {
-                                    setSelectedItems(selectedItems.filter(id => id !== item.id));
-                                  }
-                                }}
-                                className="rounded border-gray-300"
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="p-3">
-                          <p className="font-medium text-sm truncate text-primary" title={item.name}>
-                            {item.name}
-                          </p>
-                          <div className="flex items-center justify-between mt-2">
-                            <Badge variant="secondary" className={`text-xs ${getFileTypeColor(item.mime_type)}`}>{item.mime_type.split('/')[1]?.toUpperCase()}</Badge>
-                            <span className="text-xs text-gray-500">{item.size_readable}</span>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-            </div>
-          )}
-
-          {/* Pagination */}
-          {media.last_page > 1 && (
-            <div className="flex justify-center mt-8">
-              <div className="flex items-center space-x-2">
-                {Array.from({ length: media.last_page }, (_, i) => i + 1).map((page) => (
-                  <Button
-                    key={page}
-                    variant={page === media.current_page ? 'default' : 'outline'}
-                    size="sm"
-                    className="rounded-full"
-                    onClick={() => router.get(route('admin.media.index'), {
-                      ...filters,
-                      page,
-                    })}
-                  >
-                    {page}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          )}
-        </motion.div>
+        )}
       </div>
+
+      {/* Pagination */}
+      {media.last_page > 1 && (
+        <div className="flex items-center justify-between mt-8 px-4">
+          <div className="text-sm text-gray-700 dark:text-gray-300">
+            Showing {media.from} to {media.to} of {media.total} results
+          </div>
+          <div className="flex items-center space-x-2">
+            {/* Previous Page */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (media.current_page > 1) {
+                  router.get(route('admin.media.index'), {
+                    page: media.current_page - 1,
+                    search: searchQuery,
+                    type: typeFilter,
+                    folder: currentFolder?.id,
+                  }, { preserveState: true });
+                }
+              }}
+              disabled={media.current_page === 1}
+            >
+              Previous
+            </Button>
+
+            {/* Page Numbers */}
+            <div className="flex items-center space-x-1">
+              {media.links.slice(1, -1).map((link, index) => (
+                <Button
+                  key={index}
+                  variant={link.active ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => {
+                    if (link.url) {
+                      const url = new URL(link.url);
+                      const page = url.searchParams.get('page') || '1';
+                      router.get(route('admin.media.index'), {
+                        page: parseInt(page),
+                        search: searchQuery,
+                        type: typeFilter,
+                        folder: currentFolder?.id,
+                      }, { preserveState: true });
+                    }
+                  }}
+                  disabled={!link.url}
+                  className="min-w-[40px]"
+                >
+                  {link.label}
+                </Button>
+              ))}
+            </div>
+
+            {/* Next Page */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (media.current_page < media.last_page) {
+                  router.get(route('admin.media.index'), {
+                    page: media.current_page + 1,
+                    search: searchQuery,
+                    type: typeFilter,
+                    folder: currentFolder?.id,
+                  }, { preserveState: true });
+                }
+              }}
+              disabled={media.current_page === media.last_page}
+            >
+              Next
+            </Button>
+          </div>
+          
+          {/* Page Info */}
+          <div className="text-sm text-gray-500 dark:text-gray-400">
+            Page {media.current_page} of {media.last_page}
+          </div>
+        </div>
+      )}
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
@@ -575,10 +745,10 @@ export default function MediaLibrary({
                   if (deleteTarget.type === 'media') {
                     try {
                       await axios.delete(route('admin.media.destroy', deleteTarget.id));
-                      toastr.success('Media deleted successfully!');
+                      toast.success('Media deleted successfully!');
                       router.reload();
                     } catch (error) {
-                      toastr.error('Failed to delete media.');
+                      toast.error('Failed to delete media.');
                     }
                   } else {
                     router.delete(route('admin.media.deleteFolder', deleteTarget.id));
@@ -590,6 +760,27 @@ export default function MediaLibrary({
               className="bg-red-600 hover:bg-red-700"
             >
               Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <AlertDialog open={showBulkDeleteDialog} onOpenChange={setShowBulkDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Multiple Files</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete {selectedItems.length} selected file{selectedItems.length !== 1 ? 's' : ''}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleBulkDelete}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              Delete {selectedItems.length} File{selectedItems.length !== 1 ? 's' : ''}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -624,20 +815,6 @@ function MediaItem({
   onDelete,
   onMediaClick
 }: MediaItemProps) {
-
-  const getFileIcon = (mimeType: string) => {
-    if (mimeType.startsWith('image/')) return <ImageIcon className="h-4 w-4" />;
-    if (mimeType.startsWith('video/')) return <Video className="h-4 w-4" />;
-    return <File className="h-4 w-4" />;
-  };
-
-  const getFileTypeColor = (mimeType: string) => {
-    if (mimeType.startsWith('image/')) return 'bg-green-100 text-green-800';
-    if (mimeType.startsWith('video/')) return 'bg-blue-100 text-blue-800';
-    if (mimeType.includes('pdf')) return 'bg-red-100 text-red-800';
-    return 'bg-gray-100 text-gray-800';
-  };
-
   if (viewMode === 'grid') {
     return (
       <Card className={`group cursor-pointer hover:shadow-md transition-all ${
@@ -646,61 +823,51 @@ function MediaItem({
         onClick={() => onMediaClick(item)}
       >
         <CardContent className="p-0">
-          <div className="aspect-square relative">
+          <div className="relative aspect-square w-full h-full">
             {item.mime_type.startsWith('image/') ? (
               <img
                 src={item.url}
                 alt={item.alt || item.name}
-                className="w-full h-full object-cover rounded-t-lg"
+                className="w-full h-full object-cover rounded-2xl"
                 loading="lazy"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center bg-gray-100 rounded-t-lg">
+              <div className="w-full h-full flex items-center justify-center bg-gray-100 rounded-2xl">
                 {getFileIcon(item.mime_type)}
               </div>
             )}
 
             {/* Overlay */}
-            <div className="absolute inset-0 bg-black opacity-0 group-hover:opacity-50 transition-opacity rounded-t-lg">
-              <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="secondary" size="sm">
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    <DropdownMenuItem onClick={() => window.open(item.url, '_blank')}>
-                      <Download className="h-4 w-4 mr-2" />
-                      Download
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDelete(); }} className="text-red-600">
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+            <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+              <div className="flex justify-between p-2">
+                <div className="pointer-events-auto">
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={(e) => onSelect(e.target.checked)}
+                    className="rounded border-gray-300"
+                  />
+                </div>
+                <div className="pointer-events-auto">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="secondary" size="sm">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      <DropdownMenuItem onClick={() => window.open(item.url, '_blank')}>
+                        <Download className="h-4 w-4 mr-2" />
+                        Download
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDelete(); }} className="text-red-600">
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </div>
-              <div className="absolute top-2 left-2">
-                <input
-                  type="checkbox"
-                  checked={isSelected}
-                  onChange={(e) => onSelect(e.target.checked)}
-                  className="rounded border-gray-300"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="p-3">
-            <p className="font-medium text-sm truncate" title={item.name}>
-              {item.name}
-            </p>
-            <div className="flex items-center justify-between mt-2">
-              <Badge variant="secondary" className={`text-xs ${getFileTypeColor(item.mime_type)}`}>
-                {item.mime_type.split('/')[1]?.toUpperCase()}
-              </Badge>
-              <span className="text-xs text-gray-500">{item.size_readable}</span>
             </div>
           </div>
         </CardContent>
@@ -807,15 +974,15 @@ function CreateFolderForm({
       const result = response.data;
 
       if (result.success) {
-        toastr.success('Folder created successfully!');
+        toast.success('Folder created successfully!');
         onSuccess();
         router.reload();
       } else {
-        toastr.error('Failed to create folder.');
+        toast.error('Failed to create folder.');
         console.error('Failed to create folder:', result.errors);
       }
     } catch (error) {
-      toastr.error('Error creating folder.');
+      toast.error('Error creating folder.');
       console.error('Error creating folder:', error);
     }
   };

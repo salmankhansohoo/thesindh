@@ -25,7 +25,7 @@ trait HasFrontendUrl
             default:
                 // For dynamic content types
                 if (method_exists($this, 'contentType')) {
-                    return $urlService->generateDynamicContentUrl($this, $this->contentType);
+                    return $urlService->generateContentManagerUrl($this, $this->contentType);
                 }
 
                 // Fallback to basic slug-based URL

@@ -26,28 +26,35 @@ class AddMenuItemRequest extends FormRequest
         $type = $this->input('type');
 
         $rules = [
-            'type' => 'required|string|in:page,post,category,custom',
+            'type' => 'required|string', // allow any string
             // item_ids is required if type is not 'custom', must be an array, and have at least one item.
             'item_ids' => [
                 Rule::requiredIf(fn () => $type !== 'custom'),
-                'nullable', // Nullable because it's not needed for 'custom'
+                'nullable',
                 'array',
             ],
-            // Each item in item_ids must be an integer.
             'item_ids.*' => [
-                'integer',
+                'numeric', // Accepts both integer and string numbers
             ],
+            // Accept label as string or array for batch add
             'label' => [
-                Rule::requiredIf(fn () => $type === 'custom'),
+                'sometimes',
                 'nullable',
-                'string',
-                'max:255'
+                function ($attribute, $value, $fail) {
+                    if (!is_null($value) && !is_string($value) && !is_array($value)) {
+                        $fail('The ' . $attribute . ' must be a string or array.');
+                    }
+                },
             ],
+            // Accept url as string or array for batch add
             'url' => [
-                Rule::requiredIf(fn () => $type === 'custom'),
+                'sometimes',
                 'nullable',
-                'string',
-                'max:2048'
+                function ($attribute, $value, $fail) {
+                    if (!is_null($value) && !is_string($value) && !is_array($value)) {
+                        $fail('The ' . $attribute . ' must be a string or array.');
+                    }
+                },
             ],
             'target' => 'nullable|string|max:50|in:_self,_blank,_parent,_top',
             'is_external' => 'nullable|boolean',
@@ -57,13 +64,10 @@ class AddMenuItemRequest extends FormRequest
                 'nullable',
                 'integer',
                 Rule::exists('navigation_items', 'id')->where(function ($query) use ($menu) {
-                    if ($menu) { // Ensure $menu is not null
+                    if ($menu) {
                         $query->where('navigation_menu_id', $menu->id);
                     } else {
-                        // If $menu is null (e.g. route model binding failed or not applicable),
-                        // this parent_id check might need to be reconsidered or always fail.
-                        // For now, let's make it fail if menu context is missing.
-                        $query->whereRaw('1 = 0'); // Effectively makes the rule fail
+                        $query->whereRaw('1 = 0');
                     }
                 }),
             ],

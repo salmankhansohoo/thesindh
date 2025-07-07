@@ -77,7 +77,7 @@ class Category extends Model implements Auditable
     public function content()
     {
         return $this->morphToMany(
-            DynamicContent::class,
+            ContentManager::class,
             'categorizable',
             'content_categories',
             'category_id',
@@ -91,7 +91,7 @@ class Category extends Model implements Auditable
     public function contentByType($contentType)
     {
         return $this->morphToMany(
-            DynamicContent::class,
+            ContentManager::class,
             'categorizable',
             'content_categories',
             'category_id',

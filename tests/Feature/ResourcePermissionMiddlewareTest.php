@@ -15,7 +15,14 @@ class ResourcePermissionMiddlewareTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Create a basic admin user for foreign key constraints
+        $adminUser = \App\Models\User::factory()->create(['id' => 1]);
+
         $this->artisan('db:seed', ['--class' => 'RolePermissionSeeder']);
+
+        // Ensure the default content types exist for testing
+        $this->artisan('db:seed', ['--class' => 'DefaultContentTypesSeeder']);
     }
 
     public function test_resource_permission_middleware_allows_authorized_user()
@@ -26,7 +33,7 @@ class ResourcePermissionMiddlewareTest extends TestCase
 
         // Editor role should have view-posts permission
         $this->actingAs($user)
-            ->get('/admin/posts')
+            ->get(route('admin.content-manager.index', 'posts'))
             ->assertStatus(200);
     }
 
@@ -36,7 +43,7 @@ class ResourcePermissionMiddlewareTest extends TestCase
         // User with no roles/permissions
 
         $this->actingAs($user)
-            ->get('/admin/posts')
+            ->get(route('admin.content-manager.index', 'posts'))
             ->assertStatus(403);
     }
 
@@ -54,7 +61,7 @@ class ResourcePermissionMiddlewareTest extends TestCase
                 'name' => 'Test Folder',
                 'parent_id' => null,
             ])
-            ->assertRedirect(); // Success redirect, not 403
+            ->assertStatus(200); // JsonResponse returns 200, not redirect
     }
 
     public function test_resource_controller_base_class_works()
@@ -80,7 +87,7 @@ class ResourcePermissionMiddlewareTest extends TestCase
 
         // Should be able to access create action
         $this->actingAs($user)
-            ->get('/admin/posts/create')
+            ->get(route('admin.content-manager.create', 'posts'))
             ->assertStatus(200);
     }
 
@@ -92,7 +99,7 @@ class ResourcePermissionMiddlewareTest extends TestCase
 
         // Super admin should access any resource
         $this->actingAs($user)
-            ->get('/admin/posts')
+            ->get(route('admin.content-manager.index', 'posts'))
             ->assertStatus(200);
 
         $this->actingAs($user)
@@ -100,7 +107,7 @@ class ResourcePermissionMiddlewareTest extends TestCase
             ->assertStatus(200);
 
         $this->actingAs($user)
-            ->get('/admin/pages')
+            ->get(route('admin.content-manager.index', 'pages'))
             ->assertStatus(200);
     }
 }

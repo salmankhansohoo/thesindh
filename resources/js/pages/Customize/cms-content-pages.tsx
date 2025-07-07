@@ -14,7 +14,7 @@ interface CanvasElement {
   isSelected: boolean;
 }
 
-interface DynamicContentProps {
+interface ContentManagerProps {
   entry: {
     id: number;
     title?: string;
@@ -37,7 +37,7 @@ interface DynamicContentProps {
   };
 }
 
-export default function CustomizeDynamicContent({ entry, contentType, builderData }: DynamicContentProps) {
+export default function CustomizeContentManager({ entry, contentType, builderData }: ContentManagerProps) {
   const [elements, setElements] = useState<CanvasElement[]>([]);
   const [selectedElementId, setSelectedElementId] = useState<string | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);

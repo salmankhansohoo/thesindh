@@ -24,7 +24,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-type MenuItem = { id: number; label: string; url: string; order: number };
+type MenuItem = { id: number; label: string; url: string; order: number; parent_id?: number | null };
 type Menu = {
     id: number;
     name: string;
@@ -50,10 +50,9 @@ function slugify(str: string) {
 export default function Menus() {
     const page = usePage();
     const menus: Menu[] = (page.props.menus as Menu[]) || [];
-    // Use data from props
-    const pages: PageItem[] = (page.props.pages as PageItem[]) || [];
-    const posts: PostItem[] = (page.props.posts as PostItem[]) || [];
+    const contentTypes = (page.props.contentTypes as any[]) || [];
     const categories: CategoryItem[] = (page.props.categories as CategoryItem[]) || [];
+    console.log('Content Types:', contentTypes);
 
     const [editing, setEditing] = useState<Menu | null>(null);
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -142,7 +141,7 @@ export default function Menus() {
         setDialogOpen(true);
     }
 
-    const customLinks = []; // Keep customLinks if it's meant to be client-side only or handled differently
+    const customLinks: { id: number; title: string }[] = [];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -167,14 +166,24 @@ export default function Menus() {
                         selectedMenu={selectedMenu}
                     />
                     <div className="flex flex-col md:flex-row gap-6 w-full">
-                        <AddMenuItems
-                            pages={pages}
-                            posts={posts}
-                            customLinks={customLinks}
-                            categories={categories}
-                            selectedMenu={selectedMenu}
-                        />
-                        <MenuStructure selectedMenu={selectedMenu} />
+                        <div className="w-full md:w-[30%] max-w-xs">
+                            <div className="bg-white dark:bg-muted rounded-md shadow border border-gray-200 dark:border-neutral-700 p-2 h-full sticky top-4">
+                                <div className="mb-2 sticky top-0 z-10 bg-white dark:bg-muted pt-1 pb-1 -mx-2 px-2 rounded-t-md border-b border-gray-100 dark:border-neutral-800">
+                                    <h2 className="text-base font-semibold tracking-tight">Add Menu Items</h2>
+                                </div>
+                                <AddMenuItems
+                                    contentTypes={contentTypes}
+                                    customLinks={customLinks}
+                                    categories={categories}
+                                    selectedMenu={selectedMenu}
+                                />
+                            </div>
+                        </div>
+                        <div className="w-full md:w-[70%]">
+                            <div className="bg-white dark:bg-muted rounded-md shadow border border-gray-200 dark:border-neutral-700 p-2 h-full">
+                                <MenuStructure selectedMenu={selectedMenu} />
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

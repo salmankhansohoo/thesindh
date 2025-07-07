@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { Head } from '@inertiajs/react';
-import { 
-  ArrowLeft, 
-  Save, 
-  Eye, 
-  Settings, 
-  Grid3X3, 
-  Type, 
-  Image, 
-  Video, 
-  Layout, 
+import {
+  ArrowLeft,
+  Save,
+  Eye,
+  Settings,
+  Grid3X3,
+  Type,
+  Image,
+  Video,
+  Layout,
   Palette,
   Layers,
   Code2,
@@ -23,8 +23,21 @@ import {
   X
 } from 'lucide-react';
 import { Link } from '@inertiajs/react';
-import ElementsPanel from '@/components/page-builder-components/left-side/ElementsPanel';
-import SettingsPanel from '@/components/page-builder-components/right-side/SettingsPanel';
+import ElementsPanelAdvanced from '@/components/page-builder-components/ElementsPanelAdvanced';
+import ElementorSettingsPanel from '@/components/page-builder-components/ElementorSettingsPanel';
+
+interface CanvasElement {
+  id: string;
+  type: string;
+  elementType: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  content: Record<string, any>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  settings: Record<string, any>;
+  children?: CanvasElement[];
+  isVisible: boolean;
+  isSelected: boolean;
+}
 
 interface PageBuilderLayoutProps {
   children: React.ReactNode;
@@ -39,8 +52,11 @@ interface PageBuilderLayoutProps {
   showSettingsButton?: boolean;
   hasUnsavedChanges?: boolean;
   selectedElementId?: string;
-  elements?: any[];
-  onElementSettingsChange?: (elementId: string, settings: any) => void;
+  elements?: CanvasElement[];
+  onElementSettingsChange?: (elementId: string, settings: Record<string, unknown>) => void;
+  onElementContentChange?: (elementId: string, content: Record<string, unknown>) => void;
+  onElementAdd?: (elementType: string, elementData: Record<string, unknown>) => void;
+  productFeaturesEnabled?: boolean;
 }
 
 export default function PageBuilderLayout({
@@ -49,24 +65,25 @@ export default function PageBuilderLayout({
   backUrl,
   onSave,
   onPreview,
-  onSettings,
   isSaving = false,
   showSaveButton = true,
   showPreviewButton = true,
-  showSettingsButton = false,
   hasUnsavedChanges = false,
   selectedElementId,
   elements = [],
   onElementSettingsChange,
+  onElementContentChange,
+  onElementAdd,
+  productFeaturesEnabled = false,
 }: PageBuilderLayoutProps) {
-  const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(true);
-  const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(true);
+  const [isRightSidebarOpen] = useState(true);
+  const [isLeftSidebarOpen] = useState(true);
   const [deviceMode, setDeviceMode] = useState('desktop');
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [selectedElement, setSelectedElement] = useState<any>(null);
+  const [selectedElement, setSelectedElement] = useState<CanvasElement | null>(null);
   const [leftSidebarWidth, setLeftSidebarWidth] = useState(280);
   const [rightSidebarWidth, setRightSidebarWidth] = useState(320);
-  const [sectionAddHandler, setSectionAddHandler] = useState<((section: any) => void) | null>(null);
+  const [sectionAddHandler] = useState<((section: Record<string, unknown>) => void) | null>(null);
   const [showSectionsModal, setShowSectionsModal] = useState(false);
 
   // Section templates
@@ -130,14 +147,14 @@ export default function PageBuilderLayout({
     if (typeof window !== 'undefined') {
       const savedLeftWidth = localStorage.getItem('page-builder-left-sidebar-width');
       const savedRightWidth = localStorage.getItem('page-builder-right-sidebar-width');
-      
+
       if (savedLeftWidth) {
         const width = parseInt(savedLeftWidth, 10);
         if (width >= 200 && width <= 400) {
           setLeftSidebarWidth(width);
         }
       }
-      
+
       if (savedRightWidth) {
         const width = parseInt(savedRightWidth, 10);
         if (width >= 300 && width <= 600) {
@@ -163,7 +180,7 @@ export default function PageBuilderLayout({
   };
 
   // Find the selected element from the elements array
-  const findSelectedElement = (elements: any[], elementId: string): any => {
+  const findSelectedElement = React.useCallback((elements: CanvasElement[], elementId: string): CanvasElement | null => {
     for (const element of elements) {
       if (element.id === elementId) {
         return element;
@@ -174,7 +191,7 @@ export default function PageBuilderLayout({
       }
     }
     return null;
-  };
+  }, []);
 
   // Update selected element when selectedElementId or elements change
   React.useEffect(() => {
@@ -184,23 +201,23 @@ export default function PageBuilderLayout({
     } else {
       setSelectedElement(null);
     }
-  }, [selectedElementId, elements]);
+  }, [selectedElementId, elements, findSelectedElement]);
 
-  const handleElementSelect = (elementId: string) => {
-    console.log('Element selected in layout:', elementId);
-    // Find the element in the elements array
-    const foundElement = findSelectedElement(elements, elementId);
-    setSelectedElement(foundElement);
-  };
-
-  const handleSettingsChange = (elementId: string, settings: any) => {
+  const handleSettingsChange = (elementId: string, settings: Record<string, unknown>) => {
     console.log('Settings changed in layout:', elementId, settings);
     if (onElementSettingsChange) {
       onElementSettingsChange(elementId, settings);
     }
   };
 
-  const handleSectionSelect = (section: any) => {
+  const handleContentChange = (elementId: string, content: Record<string, unknown>) => {
+    console.log('Content changed in layout:', elementId, content);
+    if (onElementContentChange) {
+      onElementContentChange(elementId, content);
+    }
+  };
+
+  const handleSectionSelect = (section: Record<string, unknown>) => {
     if (sectionAddHandler) {
       sectionAddHandler(section);
     }
@@ -210,7 +227,7 @@ export default function PageBuilderLayout({
   // Pass the section add handler to children
   const childrenWithProps = React.Children.map(children, child => {
     if (React.isValidElement(child)) {
-      return React.cloneElement(child, { onSectionAdd: setSectionAddHandler } as any);
+      return React.cloneElement(child, { onSectionAdd: handleSectionSelect } as Record<string, unknown>);
     }
     return child;
   });
@@ -218,7 +235,7 @@ export default function PageBuilderLayout({
   return (
     <div className="h-screen flex flex-col bg-gray-50 dark:bg-neutral-900 overflow-hidden">
       <Head title={title} />
-      
+
       {/* Top Header */}
       <header className="bg-white dark:bg-neutral-800 border-b border-gray-200 dark:border-neutral-700 h-14 flex-shrink-0">
         <div className="flex items-center justify-between h-full px-4">
@@ -280,18 +297,33 @@ export default function PageBuilderLayout({
             </button>
           </div>
 
-          {/* Right side - Action buttons */}
+          {/* Right side - Action buttons and status */}
           <div className="flex items-center space-x-2">
+            {/* Elements count */}
+            <div className="text-xs text-gray-500 dark:text-gray-400 px-2 py-1 bg-gray-100 dark:bg-neutral-800 rounded">
+              {elements.length} elements
+            </div>
+
+            {/* Status indicators */}
             {hasUnsavedChanges && (
               <div className="flex items-center space-x-2 px-3 py-1 bg-yellow-100 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded text-xs text-yellow-700 dark:text-yellow-300">
                 <div className="w-2 h-2 bg-yellow-500 rounded-full animate-pulse"></div>
                 <span>Unsaved changes</span>
               </div>
             )}
+
+            {isSaving && (
+              <div className="flex items-center space-x-2 px-3 py-1 bg-blue-100 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded text-xs text-blue-700 dark:text-blue-300">
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-spin"></div>
+                <span>Saving...</span>
+              </div>
+            )}
+
             {showPreviewButton && (
               <button
                 onClick={onPreview}
                 className="flex items-center space-x-2 px-3 py-1.5 text-sm border border-gray-300 dark:border-neutral-600 rounded hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors"
+                title="Preview page (opens in new tab)"
               >
                 <Eye className="h-4 w-4" />
                 <span>Preview</span>
@@ -302,6 +334,7 @@ export default function PageBuilderLayout({
                 onClick={onSave}
                 disabled={isSaving}
                 className="flex items-center space-x-2 px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                title="Save page (Ctrl+S / Cmd+S)"
               >
                 <Save className="h-4 w-4" />
                 <span>{isSaving ? 'Saving...' : 'Save'}</span>
@@ -315,10 +348,18 @@ export default function PageBuilderLayout({
       <div className="flex-1 flex overflow-hidden">
         {/* Left Sidebar - Elements */}
         {isLeftSidebarOpen && (
-          <ElementsPanel 
-            onElementSelect={handleElementSelect}
+          <ElementsPanelAdvanced
             width={leftSidebarWidth}
             onWidthChange={handleLeftSidebarResize}
+            productFeaturesEnabled={productFeaturesEnabled}
+            onElementAdd={(elementType, elementData) => {
+              if (onElementAdd) {
+                onElementAdd(elementType, elementData as Record<string, unknown>);
+              }
+            }}
+            onElementDragStart={(elementType, elementData) => {
+              console.log('Element drag started:', elementType, elementData);
+            }}
           />
         )}
 
@@ -326,8 +367,8 @@ export default function PageBuilderLayout({
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="flex-1 overflow-auto p-4">
             <div className={`min-h-full mx-auto transition-all duration-300 ${
-              deviceMode === 'mobile' ? 'max-w-sm' : 
-              deviceMode === 'tablet' ? 'max-w-2xl' : 
+              deviceMode === 'mobile' ? 'max-w-sm' :
+              deviceMode === 'tablet' ? 'max-w-2xl' :
               'max-w-none'
             }`}>
               {childrenWithProps}
@@ -337,9 +378,10 @@ export default function PageBuilderLayout({
 
         {/* Right Sidebar - Settings */}
         {isRightSidebarOpen && (
-          <SettingsPanel 
-            selectedElement={selectedElement}
+          <ElementorSettingsPanel
+            selectedElement={selectedElement || undefined}
             onSettingsChange={handleSettingsChange}
+            onContentChange={handleContentChange}
             width={rightSidebarWidth}
             onWidthChange={handleRightSidebarResize}
           />

@@ -49,19 +49,28 @@ function DialogContent({
   children,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+  // If fullscreen, remove max-w and max-h constraints
+  const isFullscreen = className?.includes('w-screen') && className?.includes('h-screen');
+  // Only apply default max-w if not already present
+  const hasCustomMaxW = className && /max-w-\w+/.test(className);
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "bg-white dark:bg-neutral-900 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-8 shadow-2xl duration-200 sm:max-w-2xl backdrop-blur-xl",
+          isFullscreen
+            ? "bg-white dark:bg-neutral-900 fixed top-0 left-0 z-50 grid w-screen h-screen translate-x-0 translate-y-0 gap-4 rounded-none border border-neutral-200 dark:border-neutral-800 p-0 shadow-2xl duration-200 backdrop-blur-xl"
+            : [
+                "bg-white dark:bg-neutral-900 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full translate-x-[-50%] translate-y-[-50%] gap-4 rounded-md border border-neutral-200 dark:border-neutral-800 p-8 shadow-2xl duration-200 backdrop-blur-xl",
+                !hasCustomMaxW && "max-w-[calc(100%-2rem)] sm:max-w-2xl"
+              ],
           className
         )}
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-5 right-5 rounded-full opacity-80 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none bg-white/80 dark:bg-neutral-800/80 shadow border border-neutral-200 dark:border-neutral-700 p-2">
+        <DialogPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-5 right-5 rounded-full opacity-80 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none bg-white/80 dark:bg-neutral-800/80 shadow border border-neutral-200 dark:border-neutral-700 p-2 cursor-pointer">
           <XIcon className="h-6 w-6 text-neutral-500" />
           <span className="sr-only">Close</span>
         </DialogPrimitive.Close>

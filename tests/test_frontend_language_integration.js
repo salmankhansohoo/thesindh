@@ -92,7 +92,7 @@ const mockLanguageData = {
         updated_at: "2024-01-01T00:00:00Z"
     },
     translations: {
-        welcome: "Welcome to Jeay Sindh",
+        welcome: "Welcome to Next Gen CMS",
         welcome_message: "Explore our rich cultural heritage and language diversity.",
         languages: "Available Languages",
         current_language: "Current Language",

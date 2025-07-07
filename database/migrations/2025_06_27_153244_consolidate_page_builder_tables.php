@@ -179,13 +179,13 @@ return new class extends Migration
             foreach ($dynamicContents as $dynamicContent) {
                 // Check if we already have builder data for this dynamic content
                 $existingBuilder = DB::table('page_builder_data')
-                    ->where('content_type', 'dynamic-content')
+                    ->where('content_type', 'content-manager')
                     ->where('content_id', $dynamicContent->id)
                     ->first();
 
                 if (!$existingBuilder) {
                     DB::table('page_builder_data')->insert([
-                        'content_type' => 'dynamic-content',
+                        'content_type' => 'content-manager',
                         'content_id' => $dynamicContent->id,
                         'title' => null,
                         'slug' => null,

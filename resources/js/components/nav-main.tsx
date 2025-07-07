@@ -173,7 +173,11 @@ function RenderNavItem({
     const { state: sidebarState, isMobile } = useSidebar();
     const isEffectivelyCollapsed = sidebarState === 'collapsed' && !isMobile;
 
-    const isLinkActive = normalizedItemHref === normalizedCurrentUrl && normalizedItemHref !== '#';
+    const isLinkActive = (
+      normalizedItemHref === normalizedCurrentUrl && normalizedItemHref !== '#'
+    ) || (
+      normalizedItemHref && normalizedCurrentUrl.startsWith(normalizedItemHref) && normalizedItemHref !== '/' && normalizedItemHref !== '#'
+    );
     // Filter children to only include visible items for permission-based navigation
     const visibleChildren = item.children?.filter(child => child.isVisible !== false) || [];
     const hasChildren = visibleChildren.length > 0;
@@ -330,7 +334,7 @@ function RenderNavItem({
                                 className="opacity-100 visible transition-transform duration-200 group-hover:scale-110 !w-[18px] !h-[18px] !min-w-[18px] !min-h-[18px] !max-w-[18px] !max-h-[18px]" 
                             />
                         )}
-                        <span className={cn("ml-2 text-sm", pathPrefix ? "font-normal" : "font-semibold")}>{item.title}</span>
+                        <span className={cn("ml-2 text-xs", pathPrefix ? "font-normal" : "font-normal")}>{item.title}</span>
                     </span>
                     {hasChildren && !isEffectivelyCollapsed && (
                         <span>

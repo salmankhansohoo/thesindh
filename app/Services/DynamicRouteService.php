@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Inertia\Inertia;
 use App\Models\ContentType;
 use App\Models\GlobalSetting;
 use Illuminate\Support\Facades\Route;
@@ -75,20 +76,20 @@ class DynamicRouteService
             
             // Collection type - show individual entries
             if ($contentType->kind === 'collection') {
-                $pattern = $this->getDynamicContentRoutePattern($contentType);
+                $pattern = $this->getContentManagerRoutePattern($contentType);
                 Route::get($pattern, function($identifier) use ($contentType) {
-                    return app(\App\Http\Controllers\Frontend\FrontendController::class)->showDynamicContent($contentType->api_id, $identifier);
+                    return app(\App\Http\Controllers\Frontend\FrontendController::class)->showContentManager($contentType->api_id, $identifier);
                 })->name("content.{$contentType->api_id}.show");
                 
                 // Collection listing page
-                Route::get("/{$frontendSlug}", [\App\Http\Controllers\Frontend\FrontendController::class, 'showDynamicContentListing'])
+                Route::get("/{$frontendSlug}", [\App\Http\Controllers\Frontend\FrontendController::class, 'showContentManagerListing'])
                     ->name("content.{$contentType->api_id}.index");
             }
             
             // Single type - only show the single entry
             if ($contentType->kind === 'single') {
                 Route::get("/{$frontendSlug}", function() use ($contentType) {
-                    return app(\App\Http\Controllers\Frontend\FrontendController::class)->showDynamicContent($contentType->api_id, null);
+                    return app(\App\Http\Controllers\Frontend\FrontendController::class)->showContentManager($contentType->api_id, null);
                 })->name("content.{$contentType->api_id}.show");
             }
         }
@@ -135,7 +136,7 @@ class DynamicRouteService
     /**
      * Get the route pattern for dynamic content
      */
-    protected function getDynamicContentRoutePattern(ContentType $contentType): string
+    protected function getContentManagerRoutePattern(ContentType $contentType): string
     {
         $pattern = $contentType->url_pattern ?: "/{$contentType->getFrontendSlug()}/{identifier}";
         

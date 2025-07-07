@@ -22,6 +22,7 @@ class ContentTypeField extends Model implements Auditable
         'is_required',
         'is_unique',
         'is_translatable',
+        'is_default',
     ];
 
     protected $casts = [
@@ -30,6 +31,7 @@ class ContentTypeField extends Model implements Auditable
         'is_required' => 'boolean',
         'is_unique' => 'boolean',
         'is_translatable' => 'boolean',
+        'is_default' => 'boolean',
     ];
 
     /**
@@ -157,7 +159,7 @@ class ContentTypeField extends Model implements Auditable
     public function getTypeInfo(): array
     {
         $types = self::getAvailableTypes();
-        return $types[$this->type] ?? null;
+        return $types[$this->type] ?? [];
     }
 
     /**
@@ -251,9 +253,57 @@ class ContentTypeField extends Model implements Auditable
 
         // Add custom validations
         if (!empty($this->validations)) {
-            $rules = array_merge($rules, $this->validations);
+            if (is_string($this->validations)) {
+                // If validations is a string, explode it by | to get individual rules
+                $customRules = explode('|', $this->validations);
+                $rules = array_merge($rules, $customRules);
+            } elseif (is_array($this->validations)) {
+                // If validations is an array, each element might be a pipe-separated string
+                foreach ($this->validations as $validation) {
+                    if (is_string($validation)) {
+                        $customRules = explode('|', $validation);
+                        $rules = array_merge($rules, $customRules);
+                    } else {
+                        $rules[] = $validation;
+                    }
+                }
+            }
+        }
+
+        // Handle unique validation
+        if ($this->is_unique && $this->contentType && !empty($this->contentType->table_name)) {
+            $rules[] = 'unique:' . $this->contentType->table_name . ',' . $this->api_id;
         }
 
         return $rules;
+    }
+
+    /**
+     * Update the order of fields for a content type.
+     */
+    public static function updateFieldOrders(int $contentTypeId, array $fieldOrders): void
+    {
+        foreach ($fieldOrders as $apiId => $order) {
+            self::where('content_type_id', $contentTypeId)
+                ->where('api_id', $apiId)
+                ->update(['order' => $order]);
+        }
+    }
+
+    /**
+     * Reorder fields for a content type based on the provided field array.
+     */
+    public static function reorderFields(int $contentTypeId, array $fields): void
+    {
+        // Create a map of api_id to order
+        $orderMap = [];
+        foreach ($fields as $index => $field) {
+            $apiId = $field['api_id'];
+            $order = isset($field['order']) ? (int)$field['order'] : $index;
+            $orderMap[$apiId] = $order;
+        }
+
+        // Update the order for each field
+        self::updateFieldOrders($contentTypeId, $orderMap);
     }
 }

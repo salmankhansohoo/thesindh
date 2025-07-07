@@ -35,7 +35,7 @@ return new class extends Migration
 
         Schema::create('page_content_blocks', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('page_id')->constrained()->onDelete('cascade');
+            $table->unsignedBigInteger('page_id');
             $table->string('type')->default('html');
             $table->longText('content');
             $table->integer('order')->default(0);
@@ -44,7 +44,7 @@ return new class extends Migration
 
         Schema::create('post_content_blocks', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('post_id')->constrained()->onDelete('cascade');
+            $table->unsignedBigInteger('post_id');
             $table->string('type')->default('html');
             $table->longText('content');
             $table->integer('order')->default(0);

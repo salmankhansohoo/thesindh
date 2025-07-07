@@ -32,7 +32,7 @@ if (!function_exists('content_url')) {
     function content_url($content, $contentType): string
     {
         $urlService = app(\App\Services\UrlStructureService::class);
-        return $urlService->generateDynamicContentUrl($content, $contentType);
+        return $urlService->generateContentManagerUrl($content, $contentType);
     }
 }
 

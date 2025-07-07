@@ -6,7 +6,7 @@ import FontProvider from '@/components/Frontend/FontProvider';
 import PageBuilderRenderer from '@/components/PageBuilderRenderer';
 import { getTranslation } from '@/utils/translation';
 
-interface DynamicContentEntry {
+interface ContentManagerEntry {
   id: number;
   data: Record<string, unknown>;
   status: string;
@@ -60,18 +60,18 @@ interface FrontendSettings {
 
 interface Props {
   contentType: ContentType;
-  entry: DynamicContentEntry;
+  entry: ContentManagerEntry;
   url: string;
   isPreview?: boolean;
   pageBuilderData: any;
 }
 
-export default function DynamicContentView({ contentType, entry, url, isPreview = false, pageBuilderData }: Props) {
+export default function ContentManagerView({ contentType, entry, url, isPreview = false, pageBuilderData }: Props) {
   // Get frontend settings and language data from global page props
   const { frontendSettings, languages = [], currentLanguage, translations = {} } = usePage<SharedData>().props;
   
   // Helper function to get display value from entry data
-  const getDisplayValue = (entry: DynamicContentEntry): string => {
+  const getDisplayValue = (entry: ContentManagerEntry): string => {
     const data = entry?.data || entry;
     if (!data || typeof data !== 'object') return 'Untitled Entry';
     

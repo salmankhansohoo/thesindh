@@ -143,7 +143,7 @@ class RolePermissionSeeder extends Seeder
                 'permissions' => [
                     'access-admin', 'view-dashboard',
                     'view-users', 'create-users', 'edit-users', 'delete-users', // Added delete-users for Admin consistency
-                    'view-roles', 'create-roles', 'edit-roles', 'delete-roles', // Added delete-roles for Admin consistency
+                    'view-roles', 'create-roles', 'edit-roles', 'delete-roles', 'manage-roles', // Added manage-roles for Admin
                     'view-permissions', 'manage-permissions', // Added manage-permissions for Admin
                     'view-posts', 'create-posts', 'edit-posts', 'delete-posts', 'publish-posts',
                     'view-pages', 'create-pages', 'edit-pages', 'delete-pages', 'publish-pages',
@@ -230,7 +230,7 @@ class RolePermissionSeeder extends Seeder
         ];
 
         foreach ($roles as $roleData) {
-            $role = CmsRole::firstOrCreate(
+            $role = CmsRole::updateOrCreate(
                 ['slug' => $roleData['slug']], // Find by slug
                 [
                     'name' => $roleData['name'],

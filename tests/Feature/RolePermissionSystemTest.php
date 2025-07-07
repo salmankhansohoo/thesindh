@@ -109,7 +109,7 @@ class RolePermissionSystemTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
-            ->get('/admin/roles')
+            ->get('/admin/cms-roles')
             ->assertStatus(403); // Should be forbidden
     }
 
@@ -125,7 +125,7 @@ class RolePermissionSystemTest extends TestCase
 
         // Test that the user can access the route and gets past middleware/authorization
         // We're testing the backend logic, not the frontend rendering
-        $response = $this->actingAs($user)->get('/admin/roles');
+        $response = $this->actingAs($user)->get('/admin/cms-roles');
 
         // Check that we don't get authorization errors (403 Forbidden)
         // We might get 500 due to frontend asset issues, but that's not a permission problem

@@ -1,16 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  Plus, 
-  Eye, 
-  EyeOff, 
-  Copy, 
-  Trash2, 
+import {
+  Plus,
+  Eye,
+  EyeOff,
+  Copy,
+  Trash2,
   Settings,
   Move,
   GripVertical,
   Image as ImageIcon,
   Layers
 } from 'lucide-react';
+import ComponentRenderer from './renderers/ComponentRenderer';
 
 interface CanvasElement {
   id: string;
@@ -33,10 +34,10 @@ interface CanvasProps {
   onSectionAdd?: (section: any) => void;
 }
 
-export default function Canvas({ 
-  elements, 
-  onElementsChange, 
-  onElementSelect, 
+export default function Canvas({
+  elements,
+  onElementsChange,
+  onElementSelect,
   selectedElementId,
   contentType,
   contentId,
@@ -309,53 +310,34 @@ export default function Canvas({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    
-    // If we're dropping on a specific element (container/grid), don't handle here
-    if (dragOverElement) {
-      setDragOverElement(null);
-      return;
-    }
-    
+
     setDragOverElement(null);
 
     try {
       const data = JSON.parse(e.dataTransfer.getData('application/json'));
-      
-      if (data.type === 'element') {
-        // Handle section elements differently
-        if (data.elementType.startsWith('header-') || data.elementType.startsWith('footer-')) {
-          const sectionType = data.elementType.startsWith('header-') ? 'header' : 'footer';
-          const newElement: CanvasElement = {
-            id: `section_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-            type: 'element',
-            elementType: sectionType,
-            content: data.defaultContent || {},
-            settings: data.defaultSettings || {},
-            children: [],
-            isVisible: true,
-            isSelected: false
-          };
-          
-          // Add section to the appropriate area
-          onElementsChange([...elements, newElement]);
-          console.log('Added section element:', newElement);
-        } else {
-          // Handle regular elements
-          const newElement: CanvasElement = {
-            id: `element_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-            type: 'element',
-            elementType: data.elementType,
-            content: data.defaultContent || {},
-            settings: data.defaultSettings || {},
-            children: [],
-            isVisible: true,
-            isSelected: false
-          };
+      console.log('Drop data received:', data);
 
-          // Add to root level only if not dropping on a container
-          onElementsChange([...elements, newElement]);
-          console.log('Added element to root level:', newElement);
-        }
+      if (data) {
+        // Create new element from dropped data
+        const newElement: CanvasElement = {
+          id: `element_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          type: 'element',
+          elementType: data.type || data.elementType,
+          content: data.content || {},
+          settings: data.settings || {},
+          children: [],
+          isVisible: true,
+          isSelected: false
+        };
+
+        // Add to elements array
+        const updatedElements = [...elements, newElement];
+        onElementsChange(updatedElements);
+
+        // Select the newly added element
+        onElementSelect(newElement.id);
+
+        console.log('Added new element:', newElement);
       }
     } catch (error) {
       console.error('Error parsing drag data:', error);
@@ -464,9 +446,9 @@ export default function Canvas({
     e.preventDefault();
     e.stopPropagation();
     setDragOverElement(null);
-    
+
     console.log('Element drop handler called for:', elementId);
-    
+
     const element = findElement(elements, elementId);
     if (element && (element.elementType === 'container' || element.elementType === 'grid' || element.elementType === 'columns')) {
       try {
@@ -482,7 +464,7 @@ export default function Canvas({
             isVisible: true,
             isSelected: false
           };
-          
+
           const updatedElements = addElementToContainer(elements, elementId, newElement);
           onElementsChange(updatedElements);
           console.log('Added element to container:', elementId, newElement);
@@ -498,7 +480,7 @@ export default function Canvas({
   const renderElement = (element: CanvasElement, depth: number = 0): React.ReactNode => {
     const isSelected = selectedElementId === element.id;
     const isContainer = element.elementType === 'container' || element.elementType === 'grid' || element.elementType === 'columns';
-    
+
     const elementStyle = {
       ...element.settings,
       position: 'relative' as const,
@@ -600,7 +582,7 @@ export default function Canvas({
                 {element.children.map(child => renderElement(child, depth + 1))}
               </div>
             )}
-            
+
             {/* Always show drop zone indicator */}
             <div className="h-full flex items-center justify-center text-gray-400 min-h-[40px] border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-800/50">
               <div className="text-center">
@@ -685,112 +667,13 @@ export default function Canvas({
   };
 
   const renderElementContent = (element: CanvasElement): React.ReactNode => {
-    switch (element.elementType) {
-      case 'heading':
-        return (
-          <div style={{
-            fontSize: element.settings.fontSize || '2rem',
-            fontWeight: element.settings.fontWeight || 'bold',
-            color: element.settings.color || '#000000',
-            textAlign: element.settings.textAlign || 'left'
-          }}>
-            {element.content.text || 'Your Heading Here'}
-          </div>
-        );
-      
-      case 'text':
-        return (
-          <div style={{
-            fontSize: element.settings.fontSize || '1rem',
-            fontWeight: element.settings.fontWeight || 'normal',
-            color: element.settings.color || '#333333',
-            textAlign: element.settings.textAlign || 'left',
-            lineHeight: element.settings.lineHeight || 1.6
-          }}>
-            {element.content.text || 'Your paragraph text goes here...'}
-          </div>
-        );
-      
-      case 'image':
-        return (
-          <div style={{
-            width: element.settings.width || '100%',
-            height: element.settings.height || 'auto',
-            backgroundColor: '#f3f4f6',
-            border: '1px dashed #d1d5db',
-            borderRadius: element.settings.borderRadius || '4px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: '100px'
-          }}>
-            {element.content.src ? (
-              <img 
-                src={element.content.src} 
-                alt={element.content.alt || 'Image'} 
-                style={{
-                  maxWidth: '100%',
-                  height: 'auto',
-                  objectFit: element.settings.objectFit || 'cover'
-                }}
-              />
-            ) : (
-              <div className="text-center text-gray-500">
-                <ImageIcon className="h-8 w-8 mx-auto mb-2" />
-                <p className="text-sm">Image Placeholder</p>
-              </div>
-            )}
-          </div>
-        );
-      
-      case 'button':
-        return (
-          <button style={{
-            backgroundColor: element.settings.backgroundColor || '#3b82f6',
-            color: element.settings.color || '#ffffff',
-            padding: `${element.settings.padding?.top || 12}px ${element.settings.padding?.right || 24}px ${element.settings.padding?.bottom || 12}px ${element.settings.padding?.left || 24}px`,
-            borderRadius: element.settings.borderRadius || '6px',
-            fontSize: element.settings.fontSize || '1rem',
-            fontWeight: element.settings.fontWeight || 'medium',
-            border: 'none',
-            cursor: 'pointer'
-          }}>
-            {element.content.text || 'Click Me'}
-          </button>
-        );
-      
-      case 'spacer':
-        return (
-          <div style={{
-            height: element.settings.height || '50px',
-            width: element.settings.width || '100%',
-            backgroundColor: element.settings.backgroundColor || 'transparent'
-          }} />
-        );
-      
-      case 'divider':
-        return (
-          <div style={{
-            height: element.settings.height || '1px',
-            width: element.settings.width || '100%',
-            backgroundColor: element.settings.backgroundColor || '#e5e7eb'
-          }} />
-        );
-      
-      default:
-        return (
-          <div className="text-center text-gray-500 p-4">
-            <p className="text-sm">{element.elementType} Element</p>
-            <p className="text-xs">Configure in settings panel</p>
-          </div>
-        );
-    }
+    return <ComponentRenderer element={element} />;
   };
 
   return (
     <div className="canvas-container h-full flex flex-col">
       {/* Canvas Area */}
-      <div 
+      <div
         ref={canvasRef}
         className="canvas-area flex-1 bg-gray-50 dark:bg-neutral-900 overflow-auto"
         onDragOver={handleDragOver}
@@ -818,7 +701,7 @@ export default function Canvas({
                 {headerElements.map(element => renderElement(element))}
               </div>
             ) : (
-              <div 
+              <div
                 className="h-16 flex items-center justify-center text-gray-400 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg transition-all duration-200 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/10"
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -857,7 +740,7 @@ export default function Canvas({
                     Use the Elements panel on the left to add sections and elements to your page
                   </p>
                 </div>
-                
+
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-2xl">
                   <div className="p-4 bg-white dark:bg-neutral-800 rounded-lg border border-gray-200 dark:border-neutral-600">
                     <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -889,7 +772,7 @@ export default function Canvas({
                   {contentElements.map(element => renderElement(element))}
                 </div>
               ) : (
-                <div 
+                <div
                   className="h-32 flex items-center justify-center text-gray-400 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg transition-all duration-200 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/10"
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -926,7 +809,7 @@ export default function Canvas({
                 {footerElements.map(element => renderElement(element))}
               </div>
             ) : (
-              <div 
+              <div
                 className="h-16 flex items-center justify-center text-gray-400 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg transition-all duration-200 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/10"
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -951,4 +834,4 @@ export default function Canvas({
       </div>
     </div>
   );
-} 
+}

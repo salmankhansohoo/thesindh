@@ -30,6 +30,7 @@ class ContentType extends Model implements Auditable
         'options',
         'icon',
         'fields',
+        'container_settings',
         'is_translatable',
         'is_published',
         'is_api_enabled',
@@ -45,7 +46,6 @@ class ContentType extends Model implements Auditable
         'published_by',
         'deleted_at',
         'order',
-        'show_in_content_manager',
         'supports_categories',
         'supports_tags',
         'category_settings',
@@ -58,12 +58,12 @@ class ContentType extends Model implements Auditable
     protected $casts = [
         'options' => 'array',
         'fields' => 'array',
+        'container_settings' => 'array',
         'seo_settings' => 'array',
         'is_translatable' => 'boolean',
         'is_published' => 'boolean',
         'is_api_enabled' => 'boolean',
         'is_frontend_enabled' => 'boolean',
-        'show_in_content_manager' => 'boolean',
         'published_at' => 'datetime',
         'supports_categories' => 'boolean',
         'supports_tags' => 'boolean',
@@ -178,9 +178,9 @@ class ContentType extends Model implements Auditable
     /**
      * Get the dynamic contents for this content type.
      */
-    public function dynamicContents(): HasMany
+    public function contentManagers(): HasMany
     {
-        return $this->hasMany(DynamicContent::class);
+        return $this->hasMany(ContentManager::class);
     }
 
     /**
@@ -188,7 +188,7 @@ class ContentType extends Model implements Auditable
      */
     public function entries(): HasMany
     {
-        return $this->hasMany(DynamicContent::class);
+        return $this->hasMany(ContentManager::class);
     }
 
     /**
@@ -284,22 +284,100 @@ class ContentType extends Model implements Auditable
             return;
         }
 
-        Schema::table($this->table_name, function ($table) {
-            // Add slug column if it doesn't exist
-            if (!Schema::hasColumn($this->table_name, 'slug')) {
-                $table->string('slug')->nullable()->unique()->after('title');
-                $table->index('slug');
-            }
+        $fields = $this->fields ?? [];
+        $fieldApiIds = array_column($fields, 'api_id');
 
-            // Add custom fields if they don't exist
-            $fields = $this->fields ?? [];
-            foreach ($fields as $fieldData) {
-                $api_id = $fieldData['api_id'] ?? null;
-                if ($api_id && !Schema::hasColumn($this->table_name, $api_id)) {
-                    $this->addFieldToTableFromArray($table, $fieldData);
+        // 1. Drop columns that are no longer in the fields array
+        $existingColumns = Schema::getColumnListing($this->table_name);
+        $systemColumns = [
+            'id', 'slug', 'status', 'seo_settings', 'created_by', 'updated_by', 'published_at', 'published_by', 'created_at', 'updated_at', 'deleted_at'
+        ];
+        foreach ($existingColumns as $col) {
+            if (!in_array($col, $fieldApiIds) && !in_array($col, $systemColumns)) {
+                Schema::table($this->table_name, function ($table) use ($col) {
+                    $table->dropColumn($col);
+                });
+            }
+        }
+
+        // 2. Add new columns in the correct order, and reorder existing columns if needed (MySQL only)
+        $lastColumn = null;
+        foreach ($fields as $fieldData) {
+            $api_id = $fieldData['api_id'];
+            if (!Schema::hasColumn($this->table_name, $api_id)) {
+                // Add new column after $lastColumn
+                Schema::table($this->table_name, function ($table) use ($fieldData, $lastColumn) {
+                    $this->addFieldToTableFromArray($table, $fieldData, $lastColumn);
+                });
+            } else {
+                // Reorder existing column if needed (MySQL only)
+                if (env('DB_CONNECTION') === 'mysql' && $lastColumn) {
+                    $type = $fieldData['type'];
+                    $options = $fieldData['options'] ?? [];
+                    $is_required = $fieldData['is_required'] ?? false;
+                    $is_unique = $fieldData['is_unique'] ?? false;
+                    $sqlType = $this->getMySQLColumnType($type, $options);
+                    $nullable = $is_required ? 'NOT NULL' : 'NULL';
+                    $unique = $is_unique ? 'UNIQUE' : '';
+                    $default = isset($options['default']) ? (is_string($options['default']) ? "DEFAULT '" . addslashes($options['default']) . "'" : "DEFAULT " . $options['default']) : '';
+                    $after = $lastColumn ? "AFTER `$lastColumn`" : '';
+                    $sql = "ALTER TABLE `{$this->table_name}` MODIFY COLUMN `{$api_id}` {$sqlType} {$nullable} {$unique} {$default} {$after}";
+                    DB::statement($sql);
                 }
             }
-        });
+            $lastColumn = $api_id;
+        }
+    }
+
+    // Helper to get MySQL column type string for reordering
+    private function getMySQLColumnType($type, $options = [])
+    {
+        switch ($type) {
+            case 'text':
+            case 'string':
+                $maxLength = $options['max_length'] ?? 255;
+                return "varchar($maxLength)";
+            case 'textarea':
+            case 'longtext':
+                return "text";
+            case 'richtext':
+            case 'markdown':
+                return "longtext";
+            case 'number':
+            case 'integer':
+                return "int";
+            case 'decimal':
+            case 'float':
+                $precision = $options['precision'] ?? 8;
+                $scale = $options['scale'] ?? 2;
+                return "decimal($precision,$scale)";
+            case 'boolean':
+                return "tinyint(1)";
+            case 'date':
+                return "date";
+            case 'datetime':
+                return "datetime";
+            case 'time':
+                return "time";
+            case 'json':
+                return "json";
+            case 'email':
+                return "varchar(255)";
+            case 'url':
+                return "varchar(2048)";
+            case 'media':
+                return "varchar(255)";
+            case 'relation':
+                return "bigint unsigned";
+            case 'slug':
+                return "varchar(255)";
+            case 'enumeration':
+                $values = $options['values'] ?? ['active', 'inactive'];
+                $enumVals = implode(",", array_map(function($v) { return "'".addslashes($v)."'"; }, $values));
+                return "enum($enumVals)";
+            default:
+                return "text";
+        }
     }
 
     /**
@@ -422,7 +500,7 @@ class ContentType extends Model implements Auditable
     /**
      * Add a field to the table based on field type from array data.
      */
-    private function addFieldToTableFromArray($table, array $fieldData): void
+    private function addFieldToTableFromArray($table, array $fieldData, $afterColumn = null): void
     {
         $column = null;
         $api_id = $fieldData['api_id'];
@@ -492,6 +570,14 @@ class ContentType extends Model implements Auditable
                 $column = $table->string($api_id); // Store media UUID/ID
                 break;
 
+            case 'image':
+                $column = $table->string($api_id); // Store image UUID/ID
+                break;
+
+            case 'gallery':
+                $column = $table->json($api_id); // Store array of media UUIDs/IDs
+                break;
+
             case 'relation':
                 $column = $table->unsignedBigInteger($api_id);
                 if (isset($options['target_table'])) {
@@ -527,6 +613,10 @@ class ContentType extends Model implements Auditable
 
             if (isset($options['default'])) {
                 $column->default($options['default']);
+            }
+
+            if ($afterColumn) {
+                $column->after($afterColumn);
             }
         }
     }
@@ -590,22 +680,36 @@ class ContentType extends Model implements Auditable
         $tagIds = $data['tag_ids'] ?? [];
         unset($data['category_ids'], $data['tag_ids']);
 
+        // Get the actual field names from content_type_fields
+        $fieldNames = $this->contentTypeFields()->pluck('api_id')->toArray();
+        
+        // System fields that should always be included
+        $systemFields = ['status', 'seo_settings', 'published_at', 'published_by', 'created_by', 'updated_by', 'created_at', 'updated_at', 'slug', 'featured_image'];
+        
+        // Filter data to only include defined fields and system fields
+        $filteredData = [];
+        foreach ($data as $key => $value) {
+            if (in_array($key, $fieldNames) || in_array($key, $systemFields)) {
+                $filteredData[$key] = $value;
+            }
+        }
+
         // Ensure seo_settings is a JSON string with only meta_title, meta_description, meta_keywords
-        $seo = isset($data['seo_settings']) && is_array($data['seo_settings']) ? $data['seo_settings'] : [];
+        $seo = isset($filteredData['seo_settings']) && is_array($filteredData['seo_settings']) ? $filteredData['seo_settings'] : [];
         $seo_settings = [
-            'meta_title' => $seo['meta_title'] ?? ($data['title'] ?? ''),
+            'meta_title' => $seo['meta_title'] ?? ($filteredData['title'] ?? ''),
             'meta_description' => $seo['meta_description'] ?? '',
             'meta_keywords' => $seo['meta_keywords'] ?? '',
         ];
-        $data['seo_settings'] = json_encode($seo_settings);
+        $filteredData['seo_settings'] = json_encode($seo_settings);
 
         // Add tracking data
-        $data['created_by'] = Auth::id();
-        $data['updated_by'] = Auth::id();
-        $data['created_at'] = now();
-        $data['updated_at'] = now();
+        $filteredData['created_by'] = Auth::id();
+        $filteredData['updated_by'] = Auth::id();
+        $filteredData['created_at'] = now();
+        $filteredData['updated_at'] = now();
 
-        $entryId = DB::table($this->table_name)->insertGetId($data);
+        $entryId = DB::table($this->table_name)->insertGetId($filteredData);
 
         // Handle categories and tags for collections
         if ($this->isCollection() && $entryId) {
@@ -630,20 +734,34 @@ class ContentType extends Model implements Auditable
         $tagIds = $data['tag_ids'] ?? null;
         unset($data['category_ids'], $data['tag_ids']);
 
+        // Get the actual field names from content_type_fields
+        $fieldNames = $this->contentTypeFields()->pluck('api_id')->toArray();
+        
+        // System fields that should always be included
+        $systemFields = ['status', 'seo_settings', 'published_at', 'published_by', 'updated_by', 'updated_at', 'slug', 'featured_image'];
+        
+        // Filter data to only include defined fields and system fields
+        $filteredData = [];
+        foreach ($data as $key => $value) {
+            if (in_array($key, $fieldNames) || in_array($key, $systemFields)) {
+                $filteredData[$key] = $value;
+            }
+        }
+
         // Ensure seo_settings is a JSON string with only meta_title, meta_description, meta_keywords
-        $seo = isset($data['seo_settings']) && is_array($data['seo_settings']) ? $data['seo_settings'] : [];
+        $seo = isset($filteredData['seo_settings']) && is_array($filteredData['seo_settings']) ? $filteredData['seo_settings'] : [];
         $seo_settings = [
-            'meta_title' => $seo['meta_title'] ?? ($data['title'] ?? ''),
+            'meta_title' => $seo['meta_title'] ?? ($filteredData['title'] ?? ''),
             'meta_description' => $seo['meta_description'] ?? '',
             'meta_keywords' => $seo['meta_keywords'] ?? '',
         ];
-        $data['seo_settings'] = json_encode($seo_settings);
+        $filteredData['seo_settings'] = json_encode($seo_settings);
 
         // Add tracking data
-        $data['updated_by'] = Auth::id();
-        $data['updated_at'] = now();
+        $filteredData['updated_by'] = Auth::id();
+        $filteredData['updated_at'] = now();
 
-        $updated = DB::table($this->table_name)->where('id', $id)->update($data);
+        $updated = DB::table($this->table_name)->where('id', $id)->update($filteredData);
 
         // Handle categories and tags for collections
         if ($this->isCollection() && $updated) {
@@ -786,7 +904,19 @@ class ContentType extends Model implements Auditable
             'shared_categories' => false,
         ];
 
-        return array_merge($defaults, $this->category_settings ?? []);
+        $settings = $this->category_settings;
+        
+        // Handle case where settings might be stored as JSON string
+        if (is_string($settings)) {
+            $settings = json_decode($settings, true) ?: [];
+        }
+        
+        // Ensure settings is an array
+        if (!is_array($settings)) {
+            $settings = [];
+        }
+
+        return array_merge($defaults, $settings);
     }
 
     /**
@@ -801,7 +931,19 @@ class ContentType extends Model implements Auditable
             'shared_tags' => false,
         ];
 
-        return array_merge($defaults, $this->tag_settings ?? []);
+        $settings = $this->tag_settings;
+        
+        // Handle case where settings might be stored as JSON string
+        if (is_string($settings)) {
+            $settings = json_decode($settings, true) ?: [];
+        }
+        
+        // Ensure settings is an array
+        if (!is_array($settings)) {
+            $settings = [];
+        }
+
+        return array_merge($defaults, $settings);
     }
 
     /**
@@ -826,7 +968,19 @@ class ContentType extends Model implements Auditable
             'per_page' => 10,
         ];
 
-        return array_merge($defaults, $this->filter_settings ?? []);
+        $settings = $this->filter_settings;
+        
+        // Handle case where settings might be stored as JSON string
+        if (is_string($settings)) {
+            $settings = json_decode($settings, true) ?: [];
+        }
+        
+        // Ensure settings is an array
+        if (!is_array($settings)) {
+            $settings = [];
+        }
+
+        return array_merge($defaults, $settings);
     }
 
     /**
@@ -843,7 +997,19 @@ class ContentType extends Model implements Auditable
             'related_limit' => 5,
         ];
 
-        return array_merge($defaults, $this->collection_settings ?? []);
+        $settings = $this->collection_settings;
+        
+        // Handle case where settings might be stored as JSON string
+        if (is_string($settings)) {
+            $settings = json_decode($settings, true) ?: [];
+        }
+        
+        // Ensure settings is an array
+        if (!is_array($settings)) {
+            $settings = [];
+        }
+
+        return array_merge($defaults, $settings);
     }
 
     /**
@@ -873,13 +1039,13 @@ class ContentType extends Model implements Auditable
         if (isset($filters['category_id'])) {
             $query->join('content_categories', $this->table_name . '.id', '=', 'content_categories.categorizable_id')
                   ->where('content_categories.category_id', $filters['category_id'])
-                  ->where('content_categories.categorizable_type', DynamicContent::class);
+                  ->where('content_categories.categorizable_type', ContentManager::class);
         }
 
         if (isset($filters['tag_id'])) {
             $query->join('content_tags', $this->table_name . '.id', '=', 'content_tags.taggable_id')
                   ->where('content_tags.tag_id', $filters['tag_id'])
-                  ->where('content_tags.taggable_type', DynamicContent::class);
+                  ->where('content_tags.taggable_type', ContentManager::class);
         }
 
         // Apply sorting
@@ -926,7 +1092,7 @@ class ContentType extends Model implements Auditable
                         $subQuery->select(DB::raw(1))
                                 ->from('content_categories')
                                 ->whereColumn('content_categories.categorizable_id', $this->table_name . '.id')
-                                ->where('content_categories.categorizable_type', DynamicContent::class)
+                                ->where('content_categories.categorizable_type', ContentManager::class)
                                 ->whereIn('content_categories.category_id', $categoryIds);
                     });
                 }
@@ -936,7 +1102,7 @@ class ContentType extends Model implements Auditable
                         $subQuery->select(DB::raw(1))
                                 ->from('content_tags')
                                 ->whereColumn('content_tags.taggable_id', $this->table_name . '.id')
-                                ->where('content_tags.taggable_type', DynamicContent::class)
+                                ->where('content_tags.taggable_type', ContentManager::class)
                                 ->whereIn('content_tags.tag_id', $tagIds);
                     });
                 }
@@ -958,7 +1124,7 @@ class ContentType extends Model implements Auditable
         $query = $this->getEntriesQuery()
             ->join('content_categories', $this->table_name . '.id', '=', 'content_categories.categorizable_id')
             ->where('content_categories.category_id', $categoryId)
-            ->where('content_categories.categorizable_type', DynamicContent::class);
+            ->where('content_categories.categorizable_type', ContentManager::class);
 
         // Apply additional filters
         if (isset($filters['status'])) {
@@ -989,7 +1155,7 @@ class ContentType extends Model implements Auditable
         $query = $this->getEntriesQuery()
             ->join('content_tags', $this->table_name . '.id', '=', 'content_tags.taggable_id')
             ->where('content_tags.tag_id', $tagId)
-            ->where('content_tags.taggable_type', DynamicContent::class);
+            ->where('content_tags.taggable_type', ContentManager::class);
 
         // Apply additional filters
         if (isset($filters['status'])) {
@@ -1020,7 +1186,7 @@ class ContentType extends Model implements Auditable
         // Delete existing category relationships
         DB::table('content_categories')
             ->where('categorizable_id', $entryId)
-            ->where('categorizable_type', DynamicContent::class)
+            ->where('categorizable_type', ContentManager::class)
             ->where('content_type', $this->api_id)
             ->delete();
 
@@ -1030,7 +1196,7 @@ class ContentType extends Model implements Auditable
             foreach ($categoryIds as $categoryId) {
                 $categoryData[] = [
                     'category_id' => $categoryId,
-                    'categorizable_type' => DynamicContent::class,
+                    'categorizable_type' => ContentManager::class,
                     'categorizable_id' => $entryId,
                     'content_type' => $this->api_id,
                     'created_at' => now(),
@@ -1053,7 +1219,7 @@ class ContentType extends Model implements Auditable
         // Delete existing tag relationships
         DB::table('content_tags')
             ->where('taggable_id', $entryId)
-            ->where('taggable_type', DynamicContent::class)
+            ->where('taggable_type', ContentManager::class)
             ->where('content_type', $this->api_id)
             ->delete();
 
@@ -1063,7 +1229,7 @@ class ContentType extends Model implements Auditable
             foreach ($tagIds as $tagId) {
                 $tagData[] = [
                     'tag_id' => $tagId,
-                    'taggable_type' => DynamicContent::class,
+                    'taggable_type' => ContentManager::class,
                     'taggable_id' => $entryId,
                     'content_type' => $this->api_id,
                     'created_at' => now(),
@@ -1086,7 +1252,7 @@ class ContentType extends Model implements Auditable
         return DB::table('categories')
             ->join('content_categories', 'categories.id', '=', 'content_categories.category_id')
             ->where('content_categories.categorizable_id', $entryId)
-            ->where('content_categories.categorizable_type', DynamicContent::class)
+            ->where('content_categories.categorizable_type', ContentManager::class)
             ->where('content_categories.content_type', $this->api_id)
             ->select('categories.*')
             ->get();
@@ -1104,9 +1270,36 @@ class ContentType extends Model implements Auditable
         return DB::table('tags')
             ->join('content_tags', 'tags.id', '=', 'content_tags.tag_id')
             ->where('content_tags.taggable_id', $entryId)
-            ->where('content_tags.taggable_type', DynamicContent::class)
+            ->where('content_tags.taggable_type', ContentManager::class)
             ->where('content_tags.content_type', $this->api_id)
             ->select('tags.*')
             ->get();
+    }
+
+    /**
+     * Update field orders for this content type.
+     */
+    public function updateFieldOrders(array $fields): void
+    {
+        // First, delete all existing fields
+        $this->contentTypeFields()->delete();
+        
+        // Then create all fields with the correct order
+        foreach ($fields as $index => $fieldData) {
+            $order = isset($fieldData['order']) ? (int)$fieldData['order'] : $index;
+            
+            ContentTypeField::create([
+                'content_type_id' => $this->id,
+                'name' => $fieldData['name'],
+                'api_id' => $fieldData['api_id'],
+                'type' => $fieldData['type'],
+                'options' => $fieldData['options'] ?? [],
+                'validations' => $fieldData['validations'] ?? [],
+                'order' => $order,
+                'is_required' => $fieldData['is_required'] ?? false,
+                'is_unique' => $fieldData['is_unique'] ?? false,
+                'is_translatable' => $fieldData['is_translatable'] ?? false,
+            ]);
+        }
     }
 }

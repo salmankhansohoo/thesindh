@@ -52,7 +52,7 @@ class UrlStructureService
     /**
      * Generate URL for dynamic content based on content type settings
      */
-    public function generateDynamicContentUrl($content, ContentType $contentType): string
+    public function generateContentManagerUrl($content, ContentType $contentType): string
     {
         $pattern = $contentType->url_pattern ?: "/{$contentType->getFrontendSlug()}/{slug}";
         return $this->processPattern($pattern, $content, 'dynamic');

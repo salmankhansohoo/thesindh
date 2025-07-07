@@ -316,7 +316,7 @@ class ContentApiController extends Controller
                     'kind' => $type->kind,
                     'singular_name' => $type->singular_name,
                     'plural_name' => $type->plural_name,
-                    'route' => route('admin.dynamic-content.index', ['content_type' => $type->api_id]),
+                    'route' => route('admin.content-manager.index', ['content_type' => $type->api_id]),
                 ];
             }),
         ]);

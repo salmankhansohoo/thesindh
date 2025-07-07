@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Media;
 use App\Models\MediaFolder;
 use App\Models\MediaSetting;
+use App\Jobs\ProcessMediaUpload;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -48,7 +49,7 @@ class MediaController extends Controller
             $query->where('mime_type', 'like', "{$type}/%");
         }
 
-        $media = $query->orderBy('created_at', 'desc')->paginate(20);
+        $media = $query->orderBy('created_at', 'desc')->paginate(24);
         $folders = MediaFolder::getTree($folderId);
         $currentFolder = $folderId ? MediaFolder::find($folderId) : null;
 
@@ -84,7 +85,8 @@ class MediaController extends Controller
     public function store(Request $request): JsonResponse|RedirectResponse
     {
         $validator = Validator::make($request->all(), [
-            'file' => 'required|file|max:20480', // 20MB max
+            'media' => 'required|array',
+            'media.*' => 'file|max:20480', // 20MB max per file
             'folder_id' => 'nullable|exists:media_folders,id',
             'alt' => 'nullable|string|max:255',
             'title' => 'nullable|string|max:255',
@@ -98,92 +100,89 @@ class MediaController extends Controller
             ], 422);
         }
 
-        $file = $request->file('file');
+        // Backend file type validation
+        $allowedExtensions = MediaSetting::getAllowedFileTypes(); // e.g., ['jpg', 'jpeg', 'png', 'svg', ...]
+        $disallowedFiles = [];
+        foreach ($request->file('media') as $file) {
+            $ext = strtolower($file->getClientOriginalExtension());
+            if (!in_array($ext, $allowedExtensions)) {
+                $disallowedFiles[] = $file->getClientOriginalName();
+            }
+        }
+        if (!empty($disallowedFiles)) {
+            return response()->json([
+                'success' => false,
+                'errors' => [
+                    'media' => ['File type not allowed: ' . implode(', ', $disallowedFiles)],
+                ],
+            ], 422);
+        }
+
         $settings = array_merge(
             MediaSetting::getUploadSettings(),
             MediaSetting::getOptimizationSettings()
         );
 
-        try {
-            // Generate unique filename
-            $originalName = $file->getClientOriginalName();
-            $extension = $file->getClientOriginalExtension();
-            $name = pathinfo($originalName, PATHINFO_FILENAME);
-            $fileName = Str::slug($name) . '_' . time() . '.' . $extension;
+        $uploadedMedia = [];
 
-            // Store file
-            $path = $file->storeAs('media', $fileName, 'public');
+        foreach ($request->file('media') as $file) {
+            try {
+                // Generate unique filename
+                $originalName = $file->getClientOriginalName();
+                $extension = $file->getClientOriginalExtension();
+                $name = pathinfo($originalName, PATHINFO_FILENAME);
+                $fileName = Str::slug($name) . '_' . time() . '_' . uniqid() . '.' . $extension;
 
-            // Get file info
-            $size = $file->getSize();
-            $mimeType = $file->getMimeType();
-            $width = null;
-            $height = null;
+                // Store file in media/{year}/{month}/{day}/
+                $today = now();
+                $folderPath = 'media/' . $today->format('Y/m/d');
+                $path = $file->storeAs($folderPath, $fileName, 'public');
 
-            // Process image if it's an image
-            if (str_starts_with($mimeType, 'image/')) {
-                $manager = new ImageManager(new Driver());
-                $image = $manager->read($file->getRealPath());
-                $width = $image->width();
-                $height = $image->height();
+                // Get file info
+                $size = $file->getSize();
+                $mimeType = $file->getMimeType();
 
-                // Apply settings
-                if ($settings['auto_orientation']) {
-                    // Note: Auto-orientation requires EXIF data
-                    // Intervention Image 3.x handles this automatically when reading
-                }
+                // Create media record
+                $media = Media::create([
+                    'uuid' => Str::uuid(),
+                    'name' => $name,
+                    'file_name' => $fileName,
+                    'original_name' => $originalName,
+                    'path' => $path,
+                    'mime_type' => $mimeType,
+                    'extension' => $extension,
+                    'size' => $size,
+                    'storage_disk' => 'public',
+                    'width' => null, // Will be set by background job
+                    'height' => null, // Will be set by background job
+                    'folder_id' => $request->folder_id,
+                    'alt' => $request->alt,
+                    'title' => $request->title,
+                    'caption' => $request->caption,
+                    'custom_properties' => [],
+                    'generated_conversions' => [],
+                ]);
 
-                if ($settings['size_optimization']) {
-                    $image->save(storage_path('app/public/' . $path), $settings['image_quality']);
-                }
+                // Dispatch background job for file processing (optimization, thumbnails, etc.)
+                ProcessMediaUpload::dispatch($media->id, $path, $mimeType);
 
-                // Generate thumbnails if enabled
-                if ($settings['generate_thumbnails']) {
-                    $this->generateThumbnails($path, $image, $settings['thumbnail_sizes']);
-                }
+                $uploadedMedia[] = $media->load('folder');
+            } catch (\Exception $e) {
+                // Optionally, collect errors per file
+                continue;
             }
-
-            // Create media record
-            $media = Media::create([
-                'uuid' => Str::uuid(),
-                'name' => $name,
-                'file_name' => $fileName,
-                'original_name' => $originalName,
-                'path' => $path,
-                'mime_type' => $mimeType,
-                'extension' => $extension,
-                'size' => $size,
-                'storage_disk' => 'public',
-                'width' => $width,
-                'height' => $height,
-                'folder_id' => $request->folder_id,
-                'alt' => $request->alt,
-                'title' => $request->title,
-                'caption' => $request->caption,
-                'custom_properties' => [],
-                'generated_conversions' => [],
-            ]);
-
-            // If this is an Inertia request, redirect instead of returning JSON
-            if ($request->hasHeader('X-Inertia')) {
-                return redirect()->route('admin.media.index')->with('success', 'File uploaded!');
-            }
-
-            // Otherwise, return JSON (for API, etc)
-            return response()->json([
-                'success' => true,
-                'media' => $media->load('folder'),
-            ]);
-
-        } catch (\Exception $e) {
-            if ($request->hasHeader('X-Inertia')) {
-                return redirect()->route('admin.media.index')->with('error', 'Failed to upload file: ' . $e->getMessage());
-            }
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to upload file: ' . $e->getMessage(),
-            ], 500);
         }
+
+        // If this is an Inertia request, redirect instead of returning JSON
+        if ($request->hasHeader('X-Inertia')) {
+            return redirect()->route('admin.media.index')->with('success', 'Files uploaded!');
+        }
+
+        // Otherwise, return JSON (for API, etc)
+        return response()->json([
+            'success' => true,
+            'media' => $uploadedMedia,
+        ]);
     }
 
     /**
@@ -423,15 +422,23 @@ class MediaController extends Controller
                     'id' => $item->id,
                     'name' => $item->name,
                     'original_name' => $item->original_name,
-                    'url' => Storage::disk('public')->url($item->path),
+                    'file_name' => $item->file_name,
+                    'url' => $item->url,
+                    'preview_url' => $item->preview_url,
                     'mime_type' => $item->mime_type,
                     'size' => $item->size,
+                    'size_readable' => $item->size_readable,
+                    'width' => $item->width,
+                    'height' => $item->height,
                     'alt' => $item->alt,
+                    'title' => $item->title,
+                    'caption' => $item->caption,
                     'folder' => $item->folder ? [
                         'id' => $item->folder->id,
                         'name' => $item->folder->name,
                     ] : null,
-                    'thumbnails' => $item->thumbnails,
+                    'thumbnails' => $item->generated_conversions,
+                    'custom_properties' => $item->custom_properties,
                     'created_at' => $item->created_at,
                 ];
             }),
@@ -559,15 +566,23 @@ class MediaController extends Controller
                 'id' => $media->id,
                 'name' => $media->name,
                 'original_name' => $media->original_name,
-                'url' => Storage::disk('public')->url($media->path),
+                'file_name' => $media->file_name,
+                'url' => $media->url,
+                'preview_url' => $media->preview_url,
                 'mime_type' => $media->mime_type,
                 'size' => $media->size,
+                'size_readable' => $media->size_readable,
+                'width' => $media->width,
+                'height' => $media->height,
                 'alt' => $media->alt,
+                'title' => $media->title,
+                'caption' => $media->caption,
                 'folder' => $media->folder ? [
                     'id' => $media->folder->id,
                     'name' => $media->folder->name,
                 ] : null,
-                'thumbnails' => $media->thumbnails,
+                'thumbnails' => $media->generated_conversions,
+                'custom_properties' => $media->custom_properties,
                 'created_at' => $media->created_at,
                 'updated_at' => $media->updated_at,
             ]

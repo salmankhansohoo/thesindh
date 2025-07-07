@@ -351,7 +351,7 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
                     initial={{ opacity: 0, y: -20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5 }}
-                    className="flex items-center justify-between sticky top-0 z-20 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md py-4 px-2 rounded-b-2xl shadow-md mb-2"
+                    className="flex items-center justify-between sticky top-0 z-20 dark:bg-neutral-900/80 backdrop-blur-md py-4 px-2 mb-2"
                 >
                     <div>
                         <h1 className="text-lg md:text-2xl font-bold text-gray-900">{t('font_management', 'Font Management')}</h1>

@@ -30,7 +30,7 @@ class PageBuilderController extends Controller
             'settings' => 'nullable|array',
             'status' => 'nullable|string|in:draft,published',
         ]);
-        
+
         $data['created_by'] = auth()->id();
         return PageBuilderData::create($data);
     }
@@ -45,7 +45,7 @@ class PageBuilderController extends Controller
             'settings' => 'nullable|array',
             'status' => 'nullable|string|in:draft,published',
         ]);
-        
+
         $data['updated_by'] = auth()->id();
         $builderData->update($data);
         return $builderData;
@@ -59,13 +59,13 @@ class PageBuilderController extends Controller
     }
 
     // Customize methods for dynamic content only
-    public function customizeDynamicContent($contentType, $id)
+    public function customizeContentManager($contentType, $id)
     {
         // Try to find the actual dynamic content entry, but don't fail if it doesn't exist
-        $dynamicContent = \App\Models\DynamicContent::where('content_type_id', $contentType->id)
+        $dynamicContent = \App\Models\ContentManager::where('content_type_id', $contentType->id)
             ->where('id', $id)
             ->first();
-        
+
         // Find the page builder entry or create a new one if it doesn't exist
         $pageBuilderData = PageBuilderData::where('content_type', $contentType->api_id)
             ->where('content_id', $id)
@@ -74,7 +74,7 @@ class PageBuilderController extends Controller
         if (!$pageBuilderData) {
             // Create a new page builder entry for this content
             $pageBuilderData = PageBuilderData::create([
-                'model_type' => 'App\\Models\\DynamicContent',
+                'model_type' => 'App\\Models\\ContentManager',
                 'model_id' => $id,
                 'content_type' => $contentType->api_id,
                 'content_id' => $id,
@@ -120,14 +120,14 @@ class PageBuilderController extends Controller
         ]);
     }
 
-    public function createDynamicContent($contentType)
+    public function createContentManager($contentType)
     {
         // Find the content type first
         $contentTypeModel = \App\Models\ContentType::where('api_id', $contentType)->firstOrFail();
-        
+
         // Create a new page builder entry
         $pageBuilderData = PageBuilderData::create([
-            'model_type' => 'App\\Models\\DynamicContent',
+            'model_type' => 'App\\Models\\ContentManager',
             'model_id' => time() + rand(1000, 9999),
             'content_type' => $contentType,
             'content_id' => time() + rand(1000, 9999),
@@ -150,7 +150,7 @@ class PageBuilderController extends Controller
         ]);
     }
 
-    public function saveDynamicContent(Request $request, $contentType, $id)
+    public function saveContentManager(Request $request, $contentType, $id)
     {
         $request->validate([
             'elements' => 'required|string',
@@ -165,12 +165,12 @@ class PageBuilderController extends Controller
 
         if (!$pageBuilderData) {
             // Try to find dynamic content, but don't fail if it doesn't exist
-            $dynamicContent = \App\Models\DynamicContent::where('content_type_id', $contentType->id)
+            $dynamicContent = \App\Models\ContentManager::where('content_type_id', $contentType->id)
                 ->where('id', $id)
                 ->first();
-                
+
             $pageBuilderData = PageBuilderData::create([
-                'model_type' => 'App\\Models\\DynamicContent',
+                'model_type' => 'App\\Models\\ContentManager',
                 'model_id' => $id,
                 'content_type' => $contentType->api_id,
                 'content_id' => $id,
@@ -199,4 +199,4 @@ class PageBuilderController extends Controller
 
         return response()->json(['success' => true, 'message' => 'Page builder data saved successfully']);
     }
-} 
+}

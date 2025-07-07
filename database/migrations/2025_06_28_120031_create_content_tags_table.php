@@ -19,9 +19,6 @@ return new class extends Migration
             $table->string('content_type')->nullable(); // Store the content type for filtering
             $table->timestamps();
 
-            // Foreign key constraints
-            $table->foreign('tag_id')->references('id')->on('tags')->onDelete('cascade');
-            
             // Indexes for performance
             $table->index(['taggable_type', 'taggable_id']);
             $table->index(['content_type', 'tag_id']);

@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Language;
 use App\Models\TranslatableContent;
-use App\Models\Post;
-use App\Models\Page;
 use App\Models\Category;
 use App\Models\Tag;
 use App\Models\Font;
@@ -29,14 +27,6 @@ class TranslationController extends Controller
 
         // Calculate comprehensive translation progress
         $modelStats = [
-            'posts' => [
-                'total' => Post::count(),
-                'translated' => Post::whereHas('translations')->count(),
-            ],
-            'pages' => [
-                'total' => Page::count(),
-                'translated' => Page::whereHas('translations')->count(),
-            ],
             'categories' => [
                 'total' => Category::count(),
                 'translated' => Category::whereHas('translations')->count(),
@@ -463,8 +453,6 @@ class TranslationController extends Controller
     private function getModelClass(string $model): ?string
     {
         $models = [
-            'posts' => Post::class,
-            'pages' => Page::class,
             'categories' => Category::class,
             'tags' => Tag::class,
         ];

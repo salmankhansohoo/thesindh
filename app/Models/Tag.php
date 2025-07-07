@@ -68,7 +68,7 @@ class Tag extends Model implements Auditable
     public function content()
     {
         return $this->morphToMany(
-            DynamicContent::class,
+            ContentManager::class,
             'taggable',
             'content_tags',
             'tag_id',
@@ -82,7 +82,7 @@ class Tag extends Model implements Auditable
     public function contentByType($contentType)
     {
         return $this->morphToMany(
-            DynamicContent::class,
+            ContentManager::class,
             'taggable',
             'content_tags',
             'tag_id',

@@ -10,7 +10,7 @@ use App\Traits\HasPermissionChecking;
 use App\Models\User;
 use App\Models\Media;
 use App\Models\ContentType;
-use App\Models\DynamicContent;
+use App\Models\ContentManager;
 use OwenIt\Auditing\Models\Audit;
 use App\Models\LoginHistory;
 
@@ -60,7 +60,7 @@ class DashboardController extends Controller
         }
         $recentLogins = $loginQuery->limit(5)->get();
 
-        $dynamicContentsCount = ContentType::all()->sum(function ($ct) {
+        $ContentManagersCount = ContentType::all()->sum(function ($ct) {
             if (\Schema::hasTable($ct->table_name)) {
                 return \DB::table($ct->table_name)->whereNull('deleted_at')->count();
             }
@@ -85,7 +85,7 @@ class DashboardController extends Controller
             'users' => User::count(),
             'media' => Media::count(),
             'content_types' => ContentType::count(),
-            'dynamic_contents' => $dynamicContentsCount,
+            'dynamic_contents' => $ContentManagersCount,
             'pages' => $pagesCount,
             'posts' => $postsCount,
         ];
@@ -93,18 +93,18 @@ class DashboardController extends Controller
         $recentContentTypes = ContentType::latest('created_at')->limit(5)->get();
         $recentMedia = Media::latest('created_at')->limit(5)->get();
         // For dynamic contents, sum from all tables (showing just the latest from the first available for now)
-        $recentDynamicContents = [];
+        $recentContentManagers = [];
         foreach (ContentType::all() as $ct) {
             if (\Schema::hasTable($ct->table_name)) {
                 $row = \DB::table($ct->table_name)->orderByDesc('created_at')->limit(1)->first();
-                if ($row) $recentDynamicContents[] = [
+                if ($row) $recentContentManagers[] = [
                     'content_type_id' => $ct->id,
                     'content_type_name' => $ct->name,
                     'content_type_api_id' => $ct->api_id,
                     'record' => $row
                 ];
             }
-            if (count($recentDynamicContents) >= 5) break;
+            if (count($recentContentManagers) >= 5) break;
         }
 
         return Inertia::render('Admin/Dashboard/Index', [
@@ -113,7 +113,7 @@ class DashboardController extends Controller
             'recentLogins' => $recentLogins,
             'canSeeMore' => $isSuperAdmin,
             'recentContentTypes' => $recentContentTypes,
-            'recentDynamicContents' => $recentDynamicContents,
+            'recentContentManagers' => $recentContentManagers,
             'recentMedia' => $recentMedia,
             'userName' => $user->name,
         ]);

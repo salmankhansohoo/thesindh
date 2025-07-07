@@ -21,7 +21,14 @@ return new class extends Migration
             $table->string('flag_icon')->nullable(); // Path to flag image
             $table->boolean('is_rtl')->default(false);
             $table->boolean('is_active')->default(true);
+            $table->boolean('is_admin_active')->default(true);
+            $table->boolean('is_frontend_active')->default(false);
             $table->boolean('is_default')->default(false);
+            $table->boolean('is_admin_default')->default(false);
+            $table->boolean('is_frontend_default')->default(false);
+            $table->string('frontend_font_family')->nullable();
+            $table->string('frontend_body_font_family')->nullable();
+            $table->string('frontend_heading_font_family')->nullable();
             $table->integer('sort_order')->default(0);
             $table->json('meta')->nullable(); // Additional language metadata
             $table->unsignedBigInteger('created_by')->nullable();

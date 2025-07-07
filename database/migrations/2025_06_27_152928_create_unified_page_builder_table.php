@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('page_builder_data', function (Blueprint $table) {
             $table->id();
-            $table->string('content_type'); // 'page', 'post', 'dynamic-content'
-            $table->unsignedBigInteger('content_id'); // ID of the page/post/dynamic-content
+            $table->string('content_type'); // 'page', 'post', 'content-manager'
+            $table->unsignedBigInteger('content_id'); // ID of the page/post/content-manager
             $table->string('title')->nullable(); // Builder title
             $table->string('slug')->nullable(); // Builder slug
             $table->json('content')->nullable(); // Builder content/blocks

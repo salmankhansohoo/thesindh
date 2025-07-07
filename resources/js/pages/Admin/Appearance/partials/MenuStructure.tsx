@@ -714,7 +714,7 @@ export default function MenuStructure({ selectedMenu }: { selectedMenu: Menu | n
     if (!selectedMenu) return null;
 
     return (
-        <div className="w-full md:w-[70%] border rounded-md p-4 bg-background">
+        <div className="w-full border rounded-md p-4 bg-background">
             {selectedMenu ? (
                 <Card className="border">
                     <CardHeader>

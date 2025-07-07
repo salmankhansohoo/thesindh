@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             GlobalSettingSeeder::class, // Ensure this line is present and uncommented
             MediaFolderSeeder::class, // Added MediaFolderSeeder
             FontSeeder::class, // Added FontSeeder for importing local fonts
+            DefaultContentTypesSeeder::class, // Default Pages and Posts content types
             // BhurgriFontPackSeeder::class, // Bhurgri.com font pack - run separately when needed
             // UserSeeder::class, // Commented out - replaced by UsersSeeder
             // NavigationMenuSeeder::class, // Example: Keep others commented if not ready

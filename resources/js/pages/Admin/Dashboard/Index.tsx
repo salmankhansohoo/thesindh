@@ -16,14 +16,12 @@ import React from 'react';
 import { CountUp } from '@/lib/CountUp';
 
 interface DashboardProps {
-    stats: Record<'users' | 'posts' | 'pages' | 'media' | 'categories' | 'content_types' | 'dynamic_contents', number>;
+    stats: Record<'users' | 'media' | 'content_types' | 'dynamic_contents' | 'pages' | 'posts', number>;
     recentAudits: any[];
     recentLogins: any[];
     canSeeMore: boolean;
-    recentPosts: any[];
-    recentPages: any[];
     recentContentTypes: any[];
-    recentDynamicContents: any[];
+    recentContentManagers: any[];
     recentMedia: any[];
     auth: { user: { name: string } };
 }
@@ -37,32 +35,11 @@ const statCards = [
         color: 'text-blue-600',
     },
     {
-        icon: FileText,
-        iconBg: 'from-green-400 to-green-600',
-        label: 'Posts',
-        statKey: 'posts',
-        color: 'text-green-600',
-    },
-    {
-        icon: Book,
-        iconBg: 'from-indigo-400 to-indigo-600',
-        label: 'Pages',
-        statKey: 'pages',
-        color: 'text-indigo-600',
-    },
-    {
         icon: Image,
         iconBg: 'from-purple-400 to-purple-600',
         label: 'Media',
         statKey: 'media',
         color: 'text-purple-600',
-    },
-    {
-        icon: Folder,
-        iconBg: 'from-yellow-400 to-yellow-600',
-        label: 'Categories',
-        statKey: 'categories',
-        color: 'text-yellow-600',
     },
     {
         icon: Layers,
@@ -77,6 +54,20 @@ const statCards = [
         label: 'Dynamic Contents',
         statKey: 'dynamic_contents',
         color: 'text-orange-600',
+    },
+    {
+        icon: Book,
+        iconBg: 'from-green-400 to-green-600',
+        label: 'Pages',
+        statKey: 'pages',
+        color: 'text-green-600',
+    },
+    {
+        icon: FileText,
+        iconBg: 'from-yellow-400 to-yellow-600',
+        label: 'Posts',
+        statKey: 'posts',
+        color: 'text-yellow-600',
     },
 ];
 
@@ -126,7 +117,22 @@ const slideUp = {
     visible: { opacity: 1, y: 0, transition: { duration: 0.6 } },
 };
 
-export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMore, recentPosts, recentPages, recentContentTypes, recentDynamicContents, recentMedia, auth }: DashboardProps) {
+const statSeries = [
+    { key: 'users', label: 'Users', color: '#3b82f6' },
+    { key: 'media', label: 'Media', color: '#a21caf' },
+    { key: 'content_types', label: 'Content Types', color: '#ec4899' },
+    { key: 'dynamic_contents', label: 'Dynamic Contents', color: '#10b981' },
+    { key: 'pages', label: 'Pages', color: '#22c55e' },
+    { key: 'posts', label: 'Posts', color: '#facc15' },
+];
+
+// Helper to map key to label
+const statKeyToLabel = (key: string) => {
+    const found = statSeries.find(s => s.key === key);
+    return found ? found.label : key;
+};
+
+export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMore, recentContentTypes, recentContentManagers, recentMedia, auth }: DashboardProps) {
     const { t } = useTranslation();
     const breadcrumbs: BreadcrumbItem[] = [
         {
@@ -134,6 +140,9 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
             href: '/dashboard',
         },
     ];
+
+    // Use auth.user.name for welcome
+    const firstName = auth?.user?.name?.split(' ')[0] || '';
 
     // Multi-series monthly stats chart state
     const [monthlyStats, setMonthlyStats] = useState<{ months: string[]; series: Record<string, number[]> } | null>(null);
@@ -145,26 +154,8 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
             .finally(() => setLoadingStats(false));
     }, []);
 
-    // Colors for each stat series
-    const statSeries = [
-        { key: 'users', label: 'Users', color: '#3b82f6' },
-        { key: 'posts', label: 'Posts', color: '#22c55e' },
-        { key: 'pages', label: 'Pages', color: '#6366f1' },
-        { key: 'media', label: 'Media', color: '#a21caf' },
-        { key: 'categories', label: 'Categories', color: '#fbbf24' },
-        { key: 'content_types', label: 'Content Types', color: '#ec4899' },
-        { key: 'dynamic_contents', label: 'Dynamic Contents', color: '#10b981' },
-    ];
-
-    // Helper to map key to label
-    const statKeyToLabel = (key: string) => {
-        const found = statSeries.find(s => s.key === key);
-        return found ? found.label : key;
-    };
-
     // Chart type toggle state
     const [chartType, setChartType] = useState<'bar' | 'line'>('bar');
-
     // State for visible series (all visible by default)
     const [visibleSeries, setVisibleSeries] = useState<string[]>(statSeries.map(s => s.key));
     const toggleSeries = (key: string) => {
@@ -172,7 +163,6 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
             prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]
         );
     };
-
     // Custom legend component
     const CustomLegend = () => (
         <div className="flex flex-wrap gap-3 mt-2">
@@ -189,9 +179,6 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
             ))}
         </div>
     );
-
-    // Use auth.user.name for welcome
-    const firstName = auth?.user?.name?.split(' ')[0] || '';
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -215,9 +202,6 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                             <DropdownMenuContent align="end" className="rounded-xl shadow-xl p-2 min-w-[220px]">
                                 <DropdownMenuItem asChild>
                                     <Link href={route('admin.users.create')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.create_user', 'Create User')}</Link>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                    <Link href={route('admin.posts.create')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.create_post', 'Create Post')}</Link>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem asChild>
                                     <Link href={route('admin.media.index')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.upload_media', 'Upload Media')}</Link>
@@ -358,19 +342,6 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                         )}
                     </div>
                 </motion.div>
-                {/* Recent Records Section */}
-                <motion.div
-                    className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-2"
-                    variants={sectionFadeIn}
-                    initial="hidden"
-                    animate="visible"
-                >
-                    <RecentList title="Recent Posts" items={recentPosts} type="post" />
-                    <RecentList title="Recent Pages" items={recentPages} type="page" />
-                    <RecentList title="Recent Media" items={recentMedia} type="media" />
-                    <RecentList title="Recent Content Types" items={recentContentTypes} type="content_type" />
-                    <RecentList title="Recent Dynamic Contents" items={recentDynamicContents} type="dynamic_content" />
-                </motion.div>
                 {/* Services List Section */}
                 <motion.div
                     className="rounded-2xl bg-white/60 dark:bg-neutral-900/80 backdrop-blur shadow-xl p-6 flex flex-col gap-4 mt-2"
@@ -471,75 +442,5 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                 </motion.div>
             </div>
         </AppLayout>
-    );
-}
-
-function RecentList({ title, items, type }: { title: string; items: any[]; type: string }) {
-    // Map type to route
-    const seeMoreRoutes: Record<string, string> = {
-        post: route('admin.posts.index'),
-        page: route('admin.pages.index'),
-        media: route('admin.media.index'),
-        content_type: route('admin.content-types.index'),
-        dynamic_content: route('admin.dynamic-content.index', { contentType: '' }), // You may want to link to a general dynamic content list or landing page
-    };
-    const seeMoreLabel = 'See More';
-    if (type === 'dynamic_content') {
-        return (
-            <div className="rounded-2xl bg-white/60 dark:bg-neutral-900/80 backdrop-blur shadow-xl p-4 flex flex-col h-full">
-                <div className="font-bold text-primary mb-2">Recent Dynamic Contents</div>
-                <ul className="divide-y divide-gray-200 dark:divide-neutral-800 flex-1">
-                    {items && items.length > 0 ? items.map((item, idx) => (
-                        <li key={item.record?.id || idx} className="py-2 flex flex-col gap-0.5">
-                            <span className="font-semibold text-gray-900 dark:text-white text-sm truncate">
-                                {item.record?.title || item.record?.name || item.record?.original_name || item.record?.slug || 'Untitled'}
-                            </span>
-                            <span className="text-xs text-gray-500 dark:text-gray-600">
-                                {item.record?.created_at ? new Date(item.record.created_at).toLocaleString() : ''}
-                            </span>
-                            <span className="text-xs font-semibold">
-                                <Link
-                                    href={route('admin.dynamic-content.index', { contentType: item.content_type_api_id })}
-                                    className="text-primary hover:underline"
-                                >
-                                    {item.content_type_name}
-                                </Link>
-                            </span>
-                        </li>
-                    )) : (
-                        <li className="text-xs text-gray-400 dark:text-gray-600 italic py-2">No records found.</li>
-                    )}
-                </ul>
-                <div className="flex justify-end mt-2">
-                    <span className="text-primary text-sm font-semibold flex items-center gap-1 opacity-60 cursor-not-allowed">
-                        See More <span aria-hidden>→</span>
-                    </span>
-                </div>
-            </div>
-        );
-    }
-    return (
-        <div className="rounded-2xl bg-white/60 dark:bg-neutral-900/80 backdrop-blur shadow-xl p-4 flex flex-col h-full">
-            <div className="font-bold text-primary mb-2">Recent {title}</div>
-            <ul className="divide-y divide-gray-200 dark:divide-neutral-800 flex-1">
-                {items && items.length > 0 ? items.map((item, idx) => (
-                    <li key={item.id || idx} className="py-2 flex flex-col gap-0.5">
-                        <span className="font-semibold text-gray-900 dark:text-white text-sm truncate">
-                            {item.title || item.name || item.original_name || item.slug || 'Untitled'}
-                        </span>
-                        <span className="text-xs text-gray-500 dark:text-gray-600">
-                            {item.created_at ? new Date(item.created_at).toLocaleString() : ''}
-                        </span>
-                    </li>
-                )) : (
-                    <li className="text-xs text-gray-400 dark:text-gray-600 italic py-2">No records found.</li>
-                )}
-            </ul>
-            <div className="flex justify-end mt-2">
-                <Link href={seeMoreRoutes[type] || '#'} className="text-primary text-sm font-semibold flex items-center gap-1 hover:underline">
-                    See More <span aria-hidden>→</span>
-                </Link>
-            </div>
-        </div>
     );
 }

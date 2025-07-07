@@ -98,7 +98,7 @@ function testTypeScriptIntegration() {
     
     // Simulate the SharedData interface
     const pageProps = {
-        name: 'Jeay Sindh',
+        name: 'Next Gen CMS',
         quote: { message: 'Test', author: 'Test' },
         auth: { user: { id: 1, name: 'Test User' } },
         ziggy: { location: '/admin/dashboard' },

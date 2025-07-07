@@ -19,8 +19,10 @@ return new class extends Migration
             $table->boolean('granted')->default(true); // true = granted, false = denied (override)
             $table->timestamp('assigned_at')->useCurrent();
             $table->timestamp('expires_at')->nullable();
+            $table->unsignedBigInteger('assigned_by')->nullable();
             $table->timestamps();
 
+            $table->foreign('assigned_by')->references('id')->on('users')->onDelete('set null');
             $table->unique(['user_id', 'permission_id', 'team_id']);
         });
     }

@@ -130,8 +130,8 @@ GET /portfolio/project  → Portfolio entry: project
 - `GET /blog/{identifier}` → `FrontendController@showPost`
 
 ### Dynamic Content Routes
-- `GET /{frontend_slug}` → `FrontendController@showDynamicContentCollection`
-- `GET /{frontend_slug}/{identifier}` → `FrontendController@showDynamicContent`
+- `GET /{frontend_slug}` → `FrontendController@showContentManagerCollection`
+- `GET /{frontend_slug}/{identifier}` → `FrontendController@showContentManager`
 
 ### Route Names
 - `home` - Home page
@@ -147,14 +147,14 @@ GET /portfolio/project  → Portfolio entry: project
 - `Frontend/Home.tsx` - Home page
 - `Frontend/Page.tsx` - Individual page display
 - `Frontend/Post.tsx` - Individual post display
-- `Frontend/DynamicContent.tsx` - Dynamic content display
-- `Frontend/DynamicContentCollection.tsx` - Content collection listing
+- `Frontend/ContentManager.tsx` - Dynamic content display
+- `Frontend/ContentManagerCollection.tsx` - Content collection listing
 - `Frontend/Blog.tsx` - Blog listing
 - `Frontend/404.tsx` - 404 error page
 
 ### View Data Structure
 ```typescript
-// Page/Post/DynamicContent views
+// Page/Post/ContentManager views
 interface Props {
   page?: Page;
   post?: Post;

@@ -25,7 +25,7 @@ class GlobalSettingSeeder extends Seeder
         GlobalSetting::setSetting('default_storage_disk', 'public');
         
         // Site appearance settings
-        GlobalSetting::setSetting('site_name', 'Jeay Sindh');
+        GlobalSetting::setSetting('site_name', 'Next Gen CMS');
         GlobalSetting::setSetting('site_description', 'A Next Gen CMS');
         GlobalSetting::setSetting('site_logo', '');
         GlobalSetting::setSetting('site_favicon', '');
@@ -36,7 +36,7 @@ class GlobalSettingSeeder extends Seeder
         GlobalSetting::setSetting('auto_dark_mode', 'true');
         
         // SEO settings
-        GlobalSetting::setSetting('default_meta_title', 'Jeay Sindh - A Next Gen CMS');
+        GlobalSetting::setSetting('default_meta_title', 'Next Gen CMS - A Next Gen CMS');
         GlobalSetting::setSetting('default_meta_description', 'A modern content management system with advanced features');
         GlobalSetting::setSetting('default_meta_keywords', 'cms, content management, website builder');
         GlobalSetting::setSetting('google_analytics_id', '');

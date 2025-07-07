@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { MediaItem } from '@/pages/Admin/Media/Index';
-import Modal from '@/components/ui/Modal'; // Assuming this is the path to your Modal component
-import toastr from '@/toastr'; // Ensure toastr is imported if not already, or use your preferred toast library
+import Modal from '@/components/ui/modal'; // Assuming this is the path to your Modal component
+import { toast } from 'sonner';
+import CustomVideoPlayer from '@/components/ui/CustomVideoPlayer';
 
 // Define a type for the keys of editable fields
 type EditableMediaFieldKeys = 'name' | 'alt' | 'title' | 'caption';
@@ -12,6 +12,29 @@ interface EditableFieldsState {
     alt: string;
     title: string;
     caption: string;
+}
+
+interface MediaItem {
+  id: number;
+  name: string;
+  original_name: string;
+  file_name: string;
+  mime_type: string;
+  size: number;
+  size_readable: string;
+  url: string;
+  width?: number;
+  height?: number;
+  alt?: string;
+  title?: string;
+  caption?: string;
+  created_at: string;
+  folder?: any;
+  preview_url?: string;
+  extension?: string;
+  storage_disk?: string;
+  updated_at?: string;
+  custom_properties?: any;
 }
 
 interface MediaDetailModalProps {
@@ -61,10 +84,10 @@ const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
         if (mediaItem.url) {
             navigator.clipboard.writeText(mediaItem.url)
                 .then(() => {
-                    toastr.success('URL copied to clipboard!');
+                    toast.success('URL copied to clipboard!');
                 })
                 .catch(err => {
-                    toastr.error('Failed to copy URL.');
+                    toast.error('Failed to copy URL.');
                     console.error('Failed to copy URL: ', err);
                 });
         }
@@ -80,16 +103,15 @@ const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
         if (mediaItem) {
             if (typeof onUpdate === 'function') {
                 setIsSaving(true);
-                onUpdate(mediaItem.id, editableFields, () => {
-                    setIsSaving(false);
-                    // If the parent (Index.tsx) doesn't close the modal automatically on success,
-                    // and you want it to close, you could call onClose() here.
-                    // However, typically Inertia redirects/refreshes will cause the parent to get new props,
-                    // and the modal closure is handled there or by the parent list view.
-                });
+                onUpdate(mediaItem.id, editableFields);
+                setIsSaving(false);
+                // If the parent (Index.tsx) doesn't close the modal automatically on success,
+                // and you want it to close, you could call onClose() here.
+                // However, typically Inertia redirects/refreshes will cause the parent to get new props,
+                // and the modal closure is handled there or by the parent list view.
             } else {
                 console.error('[MediaDetailModal] CRITICAL: onUpdate is NOT a function inside handleSaveChanges just before call. Value:', onUpdate);
-                toastr.error('Error: Could not save changes. Update handler is missing or invalid.');
+                toast.error('Error: Could not save changes. Update handler is missing or invalid.');
                 setIsSaving(false);
             }
         }
@@ -101,7 +123,16 @@ const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 h-full flex-grow">
                     {/* Column 1: Preview */}
                     <div className="md:col-span-1 flex flex-col items-center justify-center p-4 bg-gray-50 dark:bg-gray-700 rounded-lg overflow-y-auto">
-                        {mediaItem.mime_type === 'application/pdf' && mediaItem.url ? (
+                        {mediaItem.mime_type && mediaItem.mime_type.startsWith('video/') && mediaItem.url ? (
+                            <div className="w-full max-w-2xl">
+                                <CustomVideoPlayer
+                                    src={mediaItem.url}
+                                    poster={mediaItem.preview_url}
+                                    title={mediaItem.name}
+                                    className="w-full min-h-[320px] max-h-[60vh]"
+                                />
+                            </div>
+                        ) : mediaItem.mime_type === 'application/pdf' && mediaItem.url ? (
                             <iframe
                                 src={mediaItem.url}
                                 title={mediaItem.name}
@@ -120,7 +151,7 @@ const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
                                 <span className="text-sm text-gray-500 dark:text-gray-400">{mediaItem.extension?.toUpperCase()} File</span>
                             </div>
                         )}
-                         {mediaItem.mime_type && mediaItem.mime_type.startsWith('image/') && (mediaItem.width && mediaItem.height) && (
+                        {mediaItem.mime_type && mediaItem.mime_type.startsWith('image/') && (mediaItem.width && mediaItem.height) && (
                             <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
                                 Dimensions: {mediaItem.width} x {mediaItem.height} px
                             </p>
@@ -171,8 +202,8 @@ const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
                                     isPath={true}
                                     onCopyButtonClick={handleCopyUrl} // Pass the copy handler
                                 />
-                                <DetailItem label="Uploaded At" value={new Date(mediaItem.created_at).toLocaleString()} />
-                                <DetailItem label="Last Modified" value={new Date(mediaItem.updated_at).toLocaleString()} />
+                                <DetailItem label="Uploaded At" value={new Date(mediaItem.created_at || '').toLocaleString()} />
+                                <DetailItem label="Last Modified" value={new Date(mediaItem.updated_at || '').toLocaleString()} />
                             </div>
                         </div>
 

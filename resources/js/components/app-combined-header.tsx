@@ -242,9 +242,9 @@ function AppCombinedHeader({ breadcrumbs = [] }: AppCombinedHeaderProps) {
                                 >
                                     <Button variant="ghost" className="size-9 rounded-full p-0 hover:bg-white/20 dark:hover:bg-neutral-700/20 transition-all duration-200">
                                         <Avatar className="size-7 overflow-hidden rounded-full ring-2 ring-white/20 dark:ring-neutral-600/20">
-                                            <AvatarImage src={auth.user.avatar} alt={auth.user.name} />
+                                            <AvatarImage src={auth.user?.avatar} alt={auth.user?.name} />
                                             <AvatarFallback className="rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-white font-semibold text-xs">
-                                                {getInitials(auth.user.name)}
+                                                {getInitials(auth.user?.name)}
                                             </AvatarFallback>
                                         </Avatar>
                                     </Button>

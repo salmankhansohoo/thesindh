@@ -26,7 +26,7 @@ $post = Post::where('slug', 'welcome-to-jeay-sindh')->first();
 
 if (!$post) {
     $post = Post::create([
-        'title' => 'Welcome to Jeay Sindh',
+        'title' => 'Welcome to Next Gen CMS',
         'content' => 'This is a sample post about the beautiful culture and heritage of Sindh.',
         'slug' => 'welcome-to-jeay-sindh-' . time(),
         'excerpt' => 'Learn about Sindhi culture and heritage',

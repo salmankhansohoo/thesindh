@@ -18,8 +18,10 @@ return new class extends Migration
             $table->foreignId('team_id')->nullable()->constrained()->onDelete('cascade');
             $table->timestamp('assigned_at')->useCurrent();
             $table->timestamp('expires_at')->nullable();
+            $table->unsignedBigInteger('assigned_by')->nullable();
             $table->timestamps();
 
+            $table->foreign('assigned_by')->references('id')->on('users')->onDelete('set null');
             $table->unique(['user_id', 'role_id', 'team_id']);
         });
     }

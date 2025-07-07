@@ -37,7 +37,7 @@ export function AppSidebar() {
     const { hasPermission, canAccess } = usePermissions();
     const { t } = useTranslation();
     const page = usePage();
-    const [dynamicContentTypes, setDynamicContentTypes] = React.useState<Array<{
+    const [dynamicContentTypes, setContentManagerTypes] = React.useState<Array<{
         id: number;
         name: string;
         api_id: string;
@@ -48,6 +48,8 @@ export function AppSidebar() {
         order: number;
         show_in_content_manager: boolean;
         is_api_enabled: boolean;
+        supports_categories: boolean;
+        supports_tags: boolean;
     }>>([]);
     const [isLoading, setIsLoading] = React.useState(false);
 
@@ -73,7 +75,8 @@ export function AppSidebar() {
             try {
                 await ContentTypeService.loadContentTypes();
                 const contentTypes = ContentTypeService.getContentTypes();
-                setDynamicContentTypes(contentTypes);
+                console.log('Content types loaded:', contentTypes.length, 'types'); // Simple debug
+                setContentManagerTypes(contentTypes);
             } catch (error) {
                 console.error('Failed to load content types:', error);
             } finally {
@@ -116,14 +119,6 @@ export function AppSidebar() {
             .filter(item => item.isVisible);
     }
 
-    // Separate content types based on visibility setting and sort by order
-    const contentManagerContentTypes = dynamicContentTypes
-      .filter(ct => ct.show_in_content_manager)
-      .sort((a, b) => (a.order || 0) - (b.order || 0));
-    const topLevelContentTypes = dynamicContentTypes
-      .filter(ct => !ct.show_in_content_manager)
-      .sort((a, b) => (a.order || 0) - (b.order || 0));
-
     const mainNavItems: NavItem[] = filterNavItems([
         // Dashboard - requires access-admin
         {
@@ -141,36 +136,13 @@ export function AppSidebar() {
             isVisible: hasPermission('access-admin'),
         },
 
-        // Content Manager Section (Strapi-style) - only for content types with show_in_content_manager = true
-        ...(contentManagerContentTypes.length > 0 ? [{
+        // Content Manager (single item, no dynamic children)
+        {
             title: 'Content Manager',
-            href: '#',
+            href: route('admin.content-manager.index'),
             icon: Database,
             isVisible: hasPermission('access-admin'),
-            children: [
-                ...(isLoading ? [
-                    {
-                        title: 'Loading...',
-                        href: '#',
-                        icon: Layers3,
-                        isVisible: true,
-                    }
-                ] : contentManagerContentTypes.map(contentType => ({
-                    title: contentType.plural_name || contentType.name,
-                    href: route('admin.dynamic-content.index', { contentType: contentType.api_id }),
-                    icon: getContentTypeIcon(contentType),
-                    isVisible: hasPermission('access-admin'),
-                }))),
-            ],
-        }] : []),
-
-        // Top-level content types (outside Content Manager)
-        ...(topLevelContentTypes.length > 0 ? topLevelContentTypes.map(contentType => ({
-            title: contentType.plural_name || contentType.name,
-            href: route('admin.dynamic-content.index', { contentType: contentType.api_id }),
-            icon: getContentTypeIcon(contentType),
-            isVisible: hasPermission('access-admin'),
-        })) : []),
+        },
 
         // Media Library - requires view-media
         {
@@ -181,38 +153,38 @@ export function AppSidebar() {
         },
 
         // Legacy Content (keeping existing structure)
-        {
-            title: t('navigation.pages', 'Pages'),
-            href: route('admin.pages.index'),
-            icon: FileText,
-            isVisible: hasPermission('view-pages'),
-        },
-        {
-            title: t('navigation.posts', 'Posts'),
-            href: '#',
-            icon: Newspaper,
-            isVisible: hasPermission('view-posts'),
-            children: [
-                {
-                    title: t('navigation.posts', 'All Posts'),
-                    href: route('admin.posts.index'),
-                    icon: Newspaper,
-                    isVisible: hasPermission('view-posts'),
-                },
-                {
-                    title: t('navigation.categories', 'Categories'),
-                    href: route('admin.categories.index'),
-                    icon: List,
-                    isVisible: hasPermission('view-categories'),
-                },
-                {
-                    title: t('navigation.tags', 'Tags'),
-                    href: route('admin.tags.index'),
-                    icon: TagIcon,
-                    isVisible: hasPermission('view-tags'),
-                },
-            ],
-        },
+        // {
+        //     title: t('navigation.pages', 'Pages'),
+        //     href: route('admin.pages.index'),
+        //     icon: FileText,
+        //     isVisible: hasPermission('view-pages'),
+        // },
+        // {
+        //     title: t('navigation.posts', 'Posts'),
+        //     href: '#',
+        //     icon: Newspaper,
+        //     isVisible: hasPermission('view-posts'),
+        //     children: [
+        //         {
+        //             title: t('navigation.posts', 'All Posts'),
+        //             href: route('admin.posts.index'),
+        //             icon: Newspaper,
+        //             isVisible: hasPermission('view-posts'),
+        //         },
+        //         {
+        //             title: t('navigation.categories', 'Categories'),
+        //             href: route('admin.categories.index'),
+        //             icon: List,
+        //             isVisible: hasPermission('view-categories'),
+        //         },
+        //         {
+        //             title: t('navigation.tags', 'Tags'),
+        //             href: route('admin.tags.index'),
+        //             icon: TagIcon,
+        //             isVisible: hasPermission('view-tags'),
+        //         },
+        //     ],
+        // },
 
         // Administration Section
         {
@@ -243,7 +215,7 @@ export function AppSidebar() {
                     title: t('navigation.permissions', 'Permissions'),
                     href: route('admin.permissions.index'),
                     icon: UserCheck,
-                    isVisible: canAccess(['manage-permissions', 'view-permissions']),
+                    isVisible: hasPermission('access-admin'),
                 },
             ],
         },
@@ -300,6 +272,12 @@ export function AppSidebar() {
                     href: route('admin.fonts.index'),
                     icon: Type,
                     isVisible: hasPermission('view-fonts'),
+                },
+                {
+                    title: 'Templates',
+                    href: route('admin.appearance.templates.index'),
+                    icon: Layout,
+                    isVisible: hasPermission('edit-settings'),
                 },
             ],
         },
@@ -364,37 +342,31 @@ export function AppSidebar() {
     };
 
     return (
-        <motion.div
-            initial={{ x: -40, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 120, damping: 18 }}
+        <Sidebar
+            collapsible="icon"
+            variant="inset"
+            className="group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)] group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center"
         >
-            <Sidebar
-                collapsible="icon"
-                variant="inset"
-                className="group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)] group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center"
-            >
-                <SidebarHeader className="pt-0 pb-2">
-                    <SidebarMenu>
-                        <SidebarMenuItem>
-                            <SidebarMenuButton size="lg" asChild>
-                                <Link href="/dashboard" prefetch>
-                                    <AppLogo />
-                                </Link>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    </SidebarMenu>
-                </SidebarHeader>
+            <SidebarHeader className="pt-0 pb-2">
+                <SidebarMenu>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton size="lg" asChild>
+                            <Link href="/dashboard" prefetch>
+                                <AppLogo />
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+            </SidebarHeader>
 
-                <SidebarContent className="pt-2 pb-4 group-data-[collapsible=icon]:w-12">
-                    <NavMain items={mainNavItems} />
-                </SidebarContent>
+            <SidebarContent className="pt-2 pb-4 group-data-[collapsible=icon]:w-12">
+                <NavMain items={mainNavItems} />
+            </SidebarContent>
 
-                <SidebarFooter className="pb-6">
-                    <NavSettings settingsNavItem={settingsNavItem} />
-                    {/* <NavUser /> */}
-                </SidebarFooter>
-            </Sidebar>
-        </motion.div>
+            <SidebarFooter className="pb-6">
+                <NavSettings settingsNavItem={settingsNavItem} />
+                {/* <NavUser /> */}
+            </SidebarFooter>
+        </Sidebar>
     );
 }

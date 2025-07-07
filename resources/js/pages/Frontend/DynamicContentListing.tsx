@@ -1,7 +1,7 @@
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 
-interface DynamicContentEntry {
+interface ContentManagerEntry {
   id: number;
   data: Record<string, unknown>;
   status: string;
@@ -31,13 +31,13 @@ interface PaginationMeta {
 
 interface Props {
   entries: {
-    data: DynamicContentEntry[];
+    data: ContentManagerEntry[];
   } & PaginationMeta;
   contentType: ContentType;
   url: string;
 }
 
-export default function DynamicContentListing({ entries, contentType, url }: Props) {
+export default function ContentManagerListing({ entries, contentType, url }: Props) {
   // Helper function to get display value from data
   const getDisplayValue = (data: Record<string, unknown>): string => {
     const possibleTitleFields = ['title', 'name', 'heading', 'subject'];

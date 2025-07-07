@@ -20,6 +20,7 @@ export default function NavigationIndex({ auth }: Props) {
         e.preventDefault();
         post('/admin/navigation');
     }
+    console.log('Menus:', menus);
 
     return (
         <AppLayout breadcrumbs={breadcrumbs} auth={auth}>

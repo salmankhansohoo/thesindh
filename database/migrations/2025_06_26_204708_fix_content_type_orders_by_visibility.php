@@ -10,38 +10,10 @@ return new class extends Migration
     /**
      * Run the migrations.
      */
-    public function up(): void
+    public function up()
     {
-        // Fix order values for content types with separate ordering for each visibility group
-        $statuses = ['published', 'draft'];
-        
-        foreach ($statuses as $status) {
-            // Fix order for content types that are IN Content Manager (show_in_content_manager = true)
-            $inContentManager = DB::table('content_types')
-                ->where('status', $status)
-                ->where('show_in_content_manager', true)
-                ->orderBy('created_at')
-                ->get();
-
-            foreach ($inContentManager as $index => $contentType) {
-                DB::table('content_types')
-                    ->where('id', $contentType->id)
-                    ->update(['order' => $index + 1]);
-            }
-
-            // Fix order for content types that are OUTSIDE Content Manager (show_in_content_manager = false)
-            $outsideContentManager = DB::table('content_types')
-                ->where('status', $status)
-                ->where('show_in_content_manager', false)
-                ->orderBy('created_at')
-                ->get();
-
-            foreach ($outsideContentManager as $index => $contentType) {
-                DB::table('content_types')
-                    ->where('id', $contentType->id)
-                    ->update(['order' => $index + 1]);
-            }
-        }
+        // This migration previously fixed content type orders by visibility and status.
+        // All logic has been removed as those columns no longer exist.
     }
 
     /**
@@ -51,5 +23,11 @@ return new class extends Migration
     {
         // Reset all order values to 0
         DB::table('content_types')->update(['order' => 0]);
+
+        Schema::table('content_types', function (Blueprint $table) {
+            if (Schema::hasColumn('content_types', 'show_in_content_manager')) {
+                $table->dropColumn('show_in_content_manager');
+            }
+        });
     }
 };

@@ -39,6 +39,8 @@ class ContentTypeService
                 'options' => $data['options'] ?? [],
                 'fields' => [],
                 'is_translatable' => $data['is_translatable'] ?? false,
+                'is_frontend_enabled' => $data['is_frontend_enabled'] ?? true,
+                'pagebuilder_enabled' => $data['pagebuilder_enabled'] ?? true,
                 'is_published' => $data['is_published'] ?? true,
                 'created_by' => Auth::id(),
                 'updated_by' => Auth::id(),
@@ -118,8 +120,8 @@ class ContentTypeService
             // Drop dynamic table
             $this->dropDynamicTable($contentType);
 
-            // Delete content type (cascades to fields and contents)
-            $contentType->delete();
+            // Delete content type permanently (cascades to fields and contents)
+            $contentType->forceDelete();
 
             DB::commit();
 

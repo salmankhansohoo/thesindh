@@ -20,6 +20,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
+import Spinner from '@/components/ui/Spinner';
 
 const AnimatedCheckbox: React.FC<React.ComponentProps<typeof Checkbox>> = (props) => (
   <Checkbox {...props} className={props.className}>
@@ -349,10 +350,19 @@ const TabbedTable = <RowType extends { id: number | string }>({
                       }
                     }}
                   />
-                  {isSearching && !useExternalSearch && (
-                    <div className="absolute right-3 top-2.5">
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
-                    </div>
+                  {isSearching ? (
+                    <Spinner />
+                  ) : (
+                    currentSearchValue && (
+                      <button
+                        type="button"
+                        onClick={() => setCurrentSearchValue('')}
+                        className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600 z-20"
+                        aria-label="Clear search"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )
                   )}
                 </div>
               </div>
@@ -491,7 +501,7 @@ const TabbedTable = <RowType extends { id: number | string }>({
                     <TableCell colSpan={columns.length + (selectable && hasRegularRows ? 1 : 0) + (rowActions && hasRegularRows ? 1 : 0)} className="h-16 text-center text-xs">
                       {isSearching ? (
                         <div className="flex items-center justify-center gap-2">
-                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                          <Spinner />
                           <span>Searching...</span>
                         </div>
                       ) : (
@@ -590,7 +600,7 @@ const TabbedTable = <RowType extends { id: number | string }>({
                 <div className="text-center text-xs text-muted-foreground py-8">
                   {isSearching ? (
                     <div className="flex items-center justify-center gap-2">
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                      <Spinner />
                       <span>Searching...</span>
                     </div>
                   ) : (

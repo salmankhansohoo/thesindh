@@ -36,8 +36,14 @@ class MenuItemsController extends Controller
             $query->orderBy('order', 'asc')->with('category');
         }, 'items.linkable'])->get();
 
+        // Fetch all content types and their published dynamic content entries
+        $contentTypes = \App\Models\ContentType::with(['ContentManagers' => function($q) {
+            $q->where('status', 'published')->orderBy('created_at', 'desc');
+        }])->get();
+
         return Inertia::render('Admin/Navigation/Index', [
-            'menus' => $menus
+            'menus' => $menus,
+            'contentTypes' => $contentTypes,
         ]);
     }
 
@@ -107,69 +113,69 @@ class MenuItemsController extends Controller
                 'item_type' => $type,
                 'parent_id' => $parentId,
                 'custom_classes' => $custom_classes,
-                'custom_html_id' => $custom_html_id,
             ]);
 
         } else {
-        // Handle other types (category) which expect item_ids
+            // Handle batch add for dynamic content, categories, etc.
             $item_ids = $data['item_ids'] ?? null;
             if (!is_array($item_ids) || empty($item_ids)) {
                 return redirect()->route('admin.appearance.menus')->with('error', 'No items selected to add for type ' . $type);
             }
 
-            // Optional base label from request, might be used if you want all added items to share a custom label
-            // instead of their entity's default. For now, we'll prioritize entity's label.
-            $baseLabelOverride = $data['label'] ?? null;
+            // Normalize to arrays for batch add
+            $labels = array_key_exists('label', $data)
+                ? (is_array($data['label']) ? $data['label'] : [$data['label']])
+                : [];
+            $slugs = array_key_exists('slug', $data)
+                ? (is_array($data['slug']) ? $data['slug'] : [$data['slug']])
+                : [];
+            $urls = array_key_exists('url', $data)
+                ? (is_array($data['url']) ? $data['url'] : [$data['url']])
+                : [];
+            $orders = array_key_exists('order', $data)
+                ? (is_array($data['order']) ? $data['order'] : [$data['order']])
+                : [];
 
-            foreach ($item_ids as $entityId) {
-                $label = $baseLabelOverride; // Start with override if provided
-                $url = null;
+            foreach ($item_ids as $idx => $entityId) {
+                $label = $labels[$idx] ?? null;
+                $slug = $slugs[$idx] ?? null;
+                $url = $urls[$idx] ?? null;
+                $order = $orders[$idx] ?? NavigationItem::getNextOrder($menu->id, $parentId);
                 $is_external = false; // Default for entity types
-                $item_type_for_db = $type; // Initialize item_type for DB with the input type
+                $item_type_for_db = $type;
 
-                if (($type === 'category' || $type === 'category_archive') && $entityId) { // Ensure category_archive is handled
-                    $category = Category::find($entityId);
-                    if ($category) {
-                        $label = $label ?: $category->name;
-                        $url = $url ?: '/categories/' . $category->slug; // Store path only
-                    } else {
-                        continue;
-                    }
-                } else {
-                    // Should not happen if type validation is correct and item_ids are for valid types
-                    Log::warning("Skipping item due to unhandled type or missing entityId for type: {$type}, entityId: {$entityId}");
-                    continue;
-                }
-
-                // If after entity lookup, label is still null (e.g. override was null and entity title was empty), provide a default.
+                // Fallbacks if label/slug/url are missing
                 if (empty($label)) {
                     $label = $type . '-' . $entityId;
                 }
-
-                $slugInput = $label ?? 'item-' . time() . '-' . \Str::random(4);
-                $slug = \Str::slug($slugInput);
-                $originalSlug = $slug;
-                $i = 1;
-                while (NavigationItem::where('slug', $slug)
-                    ->where('navigation_menu_id', $menu->id)
-                    ->exists()) {
-                    $slug = $originalSlug . '-' . $i++;
+                if (empty($slug)) {
+                    $slug = \Str::slug($label);
+                }
+                if (empty($url)) {
+                    $url = '/'.$type.'/'.$slug;
                 }
 
-                $order = NavigationItem::getNextOrder($menu->id, $parentId);
+                // Ensure unique slug within this menu
+                $originalSlug = $slug;
+                $uniqueSlug = $slug;
+                $i = 1;
+                while (NavigationItem::where('slug', $uniqueSlug)
+                    ->where('navigation_menu_id', $menu->id)
+                    ->exists()) {
+                    $uniqueSlug = $originalSlug . '-' . $i++;
+                }
 
                 $menu->items()->create([
                     'label' => $label,
-                    'slug' => $slug,
+                    'slug' => $uniqueSlug,
                     'url' => $url,
                     'order' => $order,
-                    'target' => $target, // Target applies to all items in this batch
+                    'target' => $target,
                     'is_external' => $is_external,
                     'item_id' => $entityId,
-                    'item_type' => $item_type_for_db, // Use the determined item_type for DB
-                    'parent_id' => $parentId, // All items in this batch get the same parent
-                    'custom_classes' => $custom_classes, // And same custom classes/ID
-                    'custom_html_id' => $custom_html_id,
+                    'item_type' => $item_type_for_db,
+                    'parent_id' => $parentId,
+                    'custom_classes' => $custom_classes,
                 ]);
             }
         }

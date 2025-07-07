@@ -9,8 +9,9 @@ class ContentTypeService {
     kind: string;
     icon?: string;
     order: number;
-    show_in_content_manager: boolean;
     is_api_enabled: boolean;
+    supports_categories: boolean;
+    supports_tags: boolean;
   }> = [];
 
   private constructor() {}
@@ -25,7 +26,14 @@ class ContentTypeService {
   public async loadContentTypes(): Promise<void> {
     try {
       const url = route('admin.content-types.navigation');
-      const response = await fetch(url);
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        credentials: 'same-origin',
+      });
 
       if (response.ok) {
         const result = await response.json();
@@ -57,8 +65,9 @@ class ContentTypeService {
     kind: string;
     icon?: string;
     order: number;
-    show_in_content_manager: boolean;
     is_api_enabled: boolean;
+    supports_categories: boolean;
+    supports_tags: boolean;
   }> {
     return this.contentTypes;
   }

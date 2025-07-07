@@ -20,11 +20,24 @@ return new class extends Migration
             $table->string('file_path')->nullable(); // For local/uploaded fonts
             $table->string('url')->nullable(); // For web fonts (Google Fonts, etc.)
             $table->json('font_files')->nullable(); // Multiple files for different weights/styles
+            $table->json('font_variants')->nullable();
+            $table->boolean('auto_convert_to_webfont')->default(false);
+            $table->json('conversion_options')->nullable();
+            $table->json('converted_files')->nullable();
+            $table->timestamp('last_converted_at')->nullable();
+            $table->enum('conversion_status', ['idle', 'queued', 'processing', 'completed', 'failed'])->default('idle');
+            $table->timestamp('conversion_started_at')->nullable();
+            $table->timestamp('conversion_completed_at')->nullable();
+            $table->text('conversion_error')->nullable();
             $table->json('css_properties')->nullable(); // CSS font properties
             $table->text('description')->nullable();
             $table->boolean('is_active')->default(true);
+            $table->boolean('is_rtl')->default(false);
+            $table->string('language')->nullable();
+            $table->enum('text_direction', ['ltr', 'rtl', 'auto'])->default('ltr');
             $table->integer('sort_order')->default(0);
             $table->string('preview_text')->default('The quick brown fox jumps over the lazy dog');
+            $table->string('sample_text_rtl')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();
             $table->timestamps();

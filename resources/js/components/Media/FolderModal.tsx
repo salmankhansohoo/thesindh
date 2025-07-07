@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useForm, router } from '@inertiajs/react';
-import Modal from '@/components/ui/Modal';
+import Modal from '@/components/ui/modal';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import InputError from '@/components/ui/InputError';
@@ -8,6 +8,7 @@ import PrimaryButton from '@/components/primary-button';
 import SecondaryButton from '@/components/secondary-button';
 import { MediaFolder } from '@/types';
 import Swal from 'sweetalert2';
+import { toast } from 'sonner';
 
 interface FolderModalProps {
     show: boolean;
@@ -92,7 +93,7 @@ const FolderModal: React.FC<FolderModalProps> = ({
                         if (message.includes('contains media items') || message.includes('contains sub-folders')) {
                             Swal.fire('Deletion Failed', message, 'error');
                         } else {
-                            toastr.error(message);
+                            toast.error(message);
                         }
                     }
                 });
