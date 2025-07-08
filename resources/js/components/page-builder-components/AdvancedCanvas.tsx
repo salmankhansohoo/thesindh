@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Eye,
   Copy,
@@ -113,7 +113,7 @@ export default function AdvancedCanvas({
         console.error('Error loading elements from localStorage:', error);
       }
     }
-  }, [storageKey]); // Remove onElementsChange from dependencies
+  }, [contentType, contentId, storageKey, onElementsChange]);
 
   // Save elements to localStorage whenever elements change
   useEffect(() => {
@@ -155,22 +155,19 @@ export default function AdvancedCanvas({
       const rect = canvasRef.current?.getBoundingClientRect();
       if (rect && rect.width > 0 && rect.height > 0) {
         const devicePixelRatio = window.devicePixelRatio || 1;
+        canvas.width = rect.width * devicePixelRatio;
+        canvas.height = rect.height * devicePixelRatio;
+        canvas.style.width = `${rect.width}px`;
+        canvas.style.height = `${rect.height}px`;
 
-        // Only update if size actually changed
-        const newWidth = rect.width * devicePixelRatio;
-        const newHeight = rect.height * devicePixelRatio;
-
-        if (canvas.width !== newWidth || canvas.height !== newHeight) {
-          canvas.width = newWidth;
-          canvas.height = newHeight;
-          canvas.style.width = `${rect.width}px`;
-          canvas.style.height = `${rect.height}px`;
-
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.scale(devicePixelRatio, devicePixelRatio);
-          }
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.scale(devicePixelRatio, devicePixelRatio);
         }
+
+        console.log('Canvas resized:', rect.width, 'x', rect.height, 'Device pixel ratio:', devicePixelRatio);
+      } else {
+        console.log('Canvas container not ready yet, rect:', rect);
       }
     };
 
@@ -179,29 +176,23 @@ export default function AdvancedCanvas({
       updateCanvasSize();
       // Try again after a short delay if still not sized
       setTimeout(updateCanvasSize, 100);
+      setTimeout(updateCanvasSize, 500);
     };
 
     initialResize();
 
-    // Listen for window resize with debouncing
-    let resizeTimeout: NodeJS.Timeout;
-    const debouncedResize = () => {
-      clearTimeout(resizeTimeout);
-      resizeTimeout = setTimeout(updateCanvasSize, 100);
-    };
-
-    window.addEventListener('resize', debouncedResize);
+    // Listen for window resize
+    window.addEventListener('resize', updateCanvasSize);
 
     // Use ResizeObserver to detect when the canvas container changes size
     let resizeObserver: ResizeObserver | null = null;
     if (canvasRef.current) {
-      resizeObserver = new ResizeObserver(debouncedResize);
+      resizeObserver = new ResizeObserver(updateCanvasSize);
       resizeObserver.observe(canvasRef.current);
     }
 
     return () => {
-      clearTimeout(resizeTimeout);
-      window.removeEventListener('resize', debouncedResize);
+      window.removeEventListener('resize', updateCanvasSize);
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
@@ -249,183 +240,183 @@ export default function AdvancedCanvas({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Draw grid and overlays - optimized to reduce frequent re-renders
+  // Draw grid and overlays
   useEffect(() => {
     const canvas = overlayCanvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!ctx || !canvas) return;
 
-    const draw = () => {
-      const drawGrid = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
-        // Draw main grid lines - very subtle and thin
-        ctx.strokeStyle = 'rgba(156, 163, 175, 0.1)';
-        ctx.lineWidth = 0.25;
+    const drawGrid = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
+      console.log('Drawing grid with dimensions:', width, height, 'Grid visible:', viewport.gridVisible, 'Zoom:', viewport.zoom);
 
-        const gridSize = GRID_SIZE * viewport.zoom;
-        const offsetX = viewport.pan.x % gridSize;
-        const offsetY = viewport.pan.y % gridSize;
+      // Draw main grid lines - very subtle and thin
+      ctx.strokeStyle = 'rgba(156, 163, 175, 0.1)';
+      ctx.lineWidth = 0.25;
 
-        ctx.beginPath();
-        for (let x = offsetX; x < width; x += gridSize) {
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x, height);
-        }
-        for (let y = offsetY; y < height; y += gridSize) {
-          ctx.moveTo(0, y);
-          ctx.lineTo(width, y);
-        }
-        ctx.stroke();
+      const gridSize = GRID_SIZE * viewport.zoom;
+      const offsetX = viewport.pan.x % gridSize;
+      const offsetY = viewport.pan.y % gridSize;
 
-        // Draw major grid lines every 5 units - slightly more visible but still subtle
-        ctx.strokeStyle = 'rgba(99, 102, 241, 0.15)';
+      console.log('Grid size:', gridSize, 'Offsets:', offsetX, offsetY);
+
+      ctx.beginPath();
+      for (let x = offsetX; x < width; x += gridSize) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+      }
+      for (let y = offsetY; y < height; y += gridSize) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+      }
+      ctx.stroke();
+
+      // Draw major grid lines every 5 units - slightly more visible but still subtle
+      ctx.strokeStyle = 'rgba(99, 102, 241, 0.15)';
+      ctx.lineWidth = 0.5;
+
+      const majorGridSize = gridSize * 5;
+      const majorOffsetX = (viewport.pan.x % majorGridSize);
+      const majorOffsetY = (viewport.pan.y % majorGridSize);
+
+      ctx.beginPath();
+      for (let x = majorOffsetX; x < width; x += majorGridSize) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+      }
+      for (let y = majorOffsetY; y < height; y += majorGridSize) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+      }
+      ctx.stroke();
+
+      // Draw center axes - very subtle
+      if (viewport.zoom >= 0.5) {
+        const centerX = width / 2 + viewport.pan.x;
+        const centerY = height / 2 + viewport.pan.y;
+
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.2)';
         ctx.lineWidth = 0.5;
-
-        const majorGridSize = gridSize * 5;
-        const majorOffsetX = (viewport.pan.x % majorGridSize);
-        const majorOffsetY = (viewport.pan.y % majorGridSize);
+        ctx.setLineDash([8, 8]);
 
         ctx.beginPath();
-        for (let x = majorOffsetX; x < width; x += majorGridSize) {
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x, height);
+        // Vertical center line
+        if (centerX >= 0 && centerX <= width) {
+          ctx.moveTo(centerX, 0);
+          ctx.lineTo(centerX, height);
         }
-        for (let y = majorOffsetY; y < height; y += majorGridSize) {
-          ctx.moveTo(0, y);
-          ctx.lineTo(width, y);
+        // Horizontal center line
+        if (centerY >= 0 && centerY <= height) {
+          ctx.moveTo(0, centerY);
+          ctx.lineTo(width, centerY);
         }
         ctx.stroke();
-
-        // Draw center axes - very subtle
-        if (viewport.zoom >= 0.5) {
-          const centerX = width / 2 + viewport.pan.x;
-          const centerY = height / 2 + viewport.pan.y;
-
-          ctx.strokeStyle = 'rgba(239, 68, 68, 0.2)';
-          ctx.lineWidth = 0.5;
-          ctx.setLineDash([8, 8]);
-
-          ctx.beginPath();
-          // Vertical center line
-          if (centerX >= 0 && centerX <= width) {
-            ctx.moveTo(centerX, 0);
-            ctx.lineTo(centerX, height);
-          }
-          // Horizontal center line
-          if (centerY >= 0 && centerY <= height) {
-            ctx.moveTo(0, centerY);
-            ctx.lineTo(width, centerY);
-          }
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
-      };
-
-      const drawSelectionBox = (ctx: CanvasRenderingContext2D) => {
-        const { start, end } = selectionBox;
-        ctx.strokeStyle = '#3b82f6';
-        ctx.fillStyle = 'rgba(59, 130, 246, 0.1)';
-        ctx.lineWidth = 1;
-
-        const x = Math.min(start.x, end.x);
-        const y = Math.min(start.y, end.y);
-        const width = Math.abs(end.x - start.x);
-        const height = Math.abs(end.y - start.y);
-
-        ctx.fillRect(x, y, width, height);
-        ctx.strokeRect(x, y, width, height);
-      };
-
-      const drawElementHighlight = (ctx: CanvasRenderingContext2D, element: CanvasElement) => {
-        if (!element.isVisible) return;
-
-        ctx.strokeStyle = '#3b82f6';
-        ctx.fillStyle = 'rgba(59, 130, 246, 0.1)';
-        ctx.lineWidth = 2;
-
-        const x = (element.position.x + viewport.pan.x) * viewport.zoom;
-        const y = (element.position.y + viewport.pan.y) * viewport.zoom;
-        const width = element.size.width * viewport.zoom;
-        const height = element.size.height * viewport.zoom;
-
-        // Selection highlight
-        ctx.fillRect(x - 2, y - 2, width + 4, height + 4);
-        ctx.strokeRect(x - 2, y - 2, width + 4, height + 4);
-
-        // Draw resize handles
-        drawResizeHandles(ctx, x, y, width, height);
-      };
-
-      const drawElementHover = (ctx: CanvasRenderingContext2D, element: CanvasElement) => {
-        if (!element.isVisible) return;
-
-        ctx.strokeStyle = '#10b981';
-        ctx.lineWidth = 1;
-
-        const x = (element.position.x + viewport.pan.x) * viewport.zoom;
-        const y = (element.position.y + viewport.pan.y) * viewport.zoom;
-        const width = element.size.width * viewport.zoom;
-        const height = element.size.height * viewport.zoom;
-
-        ctx.strokeRect(x, y, width, height);
-      };
-
-      const drawResizeHandles = (ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) => {
-        ctx.fillStyle = '#3b82f6';
-        const handleSize = 8;
-
-        // Corner handles
-        const handles = [
-          { x: x - handleSize/2, y: y - handleSize/2 }, // top-left
-          { x: x + width - handleSize/2, y: y - handleSize/2 }, // top-right
-          { x: x - handleSize/2, y: y + height - handleSize/2 }, // bottom-left
-          { x: x + width - handleSize/2, y: y + height - handleSize/2 }, // bottom-right
-          { x: x + width/2 - handleSize/2, y: y - handleSize/2 }, // top-middle
-          { x: x + width/2 - handleSize/2, y: y + height - handleSize/2 }, // bottom-middle
-          { x: x - handleSize/2, y: y + height/2 - handleSize/2 }, // left-middle
-          { x: x + width - handleSize/2, y: y + height/2 - handleSize/2 }, // right-middle
-        ];
-
-        handles.forEach(handle => {
-          ctx.fillRect(handle.x, handle.y, handleSize, handleSize);
-        });
-      };
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Get the actual canvas display dimensions
-      const canvasRect = canvasRef.current?.getBoundingClientRect();
-      const displayWidth = canvasRect?.width || canvas.width;
-      const displayHeight = canvasRect?.height || canvas.height;
-
-      // Draw grid
-      if (viewport.gridVisible) {
-        drawGrid(ctx, displayWidth, displayHeight);
+        ctx.setLineDash([]);
       }
+    };
 
-      // Draw selection box
-      if (selectionBox.active) {
-        drawSelectionBox(ctx);
-      }
+    const drawSelectionBox = (ctx: CanvasRenderingContext2D) => {
+      const { start, end } = selectionBox;
+      ctx.strokeStyle = '#3b82f6';
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.1)';
+      ctx.lineWidth = 1;
 
-      // Draw element highlights
-      selectedElements.forEach(element => {
-        drawElementHighlight(ctx, element);
+      const x = Math.min(start.x, end.x);
+      const y = Math.min(start.y, end.y);
+      const width = Math.abs(end.x - start.x);
+      const height = Math.abs(end.y - start.y);
+
+      ctx.fillRect(x, y, width, height);
+      ctx.strokeRect(x, y, width, height);
+    };
+
+    const drawElementHighlight = (ctx: CanvasRenderingContext2D, element: CanvasElement) => {
+      if (!element.isVisible) return;
+
+      ctx.strokeStyle = '#3b82f6';
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.1)';
+      ctx.lineWidth = 2;
+
+      const x = (element.position.x + viewport.pan.x) * viewport.zoom;
+      const y = (element.position.y + viewport.pan.y) * viewport.zoom;
+      const width = element.size.width * viewport.zoom;
+      const height = element.size.height * viewport.zoom;
+
+      // Selection highlight
+      ctx.fillRect(x - 2, y - 2, width + 4, height + 4);
+      ctx.strokeRect(x - 2, y - 2, width + 4, height + 4);
+
+      // Draw resize handles
+      drawResizeHandles(ctx, x, y, width, height);
+    };
+
+    const drawElementHover = (ctx: CanvasRenderingContext2D, element: CanvasElement) => {
+      if (!element.isVisible) return;
+
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 1;
+
+      const x = (element.position.x + viewport.pan.x) * viewport.zoom;
+      const y = (element.position.y + viewport.pan.y) * viewport.zoom;
+      const width = element.size.width * viewport.zoom;
+      const height = element.size.height * viewport.zoom;
+
+      ctx.strokeRect(x, y, width, height);
+    };
+
+    const drawResizeHandles = (ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) => {
+      ctx.fillStyle = '#3b82f6';
+      const handleSize = 8;
+
+      // Corner handles
+      const handles = [
+        { x: x - handleSize/2, y: y - handleSize/2 }, // top-left
+        { x: x + width - handleSize/2, y: y - handleSize/2 }, // top-right
+        { x: x - handleSize/2, y: y + height - handleSize/2 }, // bottom-left
+        { x: x + width - handleSize/2, y: y + height - handleSize/2 }, // bottom-right
+        { x: x + width/2 - handleSize/2, y: y - handleSize/2 }, // top-middle
+        { x: x + width/2 - handleSize/2, y: y + height - handleSize/2 }, // bottom-middle
+        { x: x - handleSize/2, y: y + height/2 - handleSize/2 }, // left-middle
+        { x: x + width - handleSize/2, y: y + height/2 - handleSize/2 }, // right-middle
+      ];
+
+      handles.forEach(handle => {
+        ctx.fillRect(handle.x, handle.y, handleSize, handleSize);
       });
+    };
 
-      if (hoveredElementId) {
-        const hoveredElement = Array.isArray(elements) ? elements.find(el => el.id === hoveredElementId) : null;
-        if (hoveredElement) {
-          drawElementHover(ctx, hoveredElement);
-        }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Get the actual canvas display dimensions
+    const canvasRect = canvasRef.current?.getBoundingClientRect();
+    const displayWidth = canvasRect?.width || canvas.width;
+    const displayHeight = canvasRect?.height || canvas.height;
+
+    console.log('Canvas drawing - Grid visible:', viewport.gridVisible, 'Canvas size:', displayWidth, 'x', displayHeight);
+
+    // Draw grid
+    if (viewport.gridVisible) {
+      console.log('About to draw grid...');
+      drawGrid(ctx, displayWidth, displayHeight);
+      console.log('Grid drawing completed');
+    }
+
+    // Draw selection box
+    if (selectionBox.active) {
+      drawSelectionBox(ctx);
+    }
+
+    // Draw element highlights
+    selectedElements.forEach(element => {
+      drawElementHighlight(ctx, element);
+    });
+
+    if (hoveredElementId) {
+      const hoveredElement = Array.isArray(elements) ? elements.find(el => el.id === hoveredElementId) : null;
+      if (hoveredElement) {
+        drawElementHover(ctx, hoveredElement);
       }
-    };
-
-    draw();
-
-    return () => {
-      // No cleanup needed for immediate draw
-    };
-  }, [viewport.gridVisible, viewport.zoom, viewport.pan.x, viewport.pan.y, selectionBox, selectedElements, hoveredElementId, elements]);
+    }
+  }, [viewport, selectionBox, selectedElements, hoveredElementId, elements]);
 
   const snapToGrid = (value: number): number => {
     if (!viewport.snapToGrid) return value;

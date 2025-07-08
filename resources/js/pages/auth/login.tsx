@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, Mail, Lock, ArrowRight, Sparkles } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
 import InputError from '@/components/input-error';
@@ -36,13 +36,31 @@ export default function Login({ status, canResetPassword }: LoginProps) {
     };
 
     return (
-        <AuthLayout title="Log in to your account" description="Enter your email and password below to log in">
+        <AuthLayout title="Welcome back" description="Sign in to continue your journey with us">
             <Head title="Log in" />
 
-            <form className="flex flex-col gap-6" onSubmit={submit}>
-                <div className="grid gap-6">
-                    <div className="grid gap-2">
-                        <Label htmlFor="email">Email address</Label>
+            {status && (
+                <div className="mb-6 p-4 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800/50 backdrop-blur-sm">
+                    <div className="flex items-center space-x-3">
+                        <div className="flex-shrink-0">
+                            <div className="w-6 h-6 bg-green-100 dark:bg-green-800/50 rounded-full flex items-center justify-center">
+                                <Sparkles className="w-3 h-3 text-green-600 dark:text-green-400" />
+                            </div>
+                        </div>
+                        <p className="text-sm font-medium text-green-800 dark:text-green-200">
+                            {status}
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            <form className="space-y-6" onSubmit={submit}>
+                <div className="space-y-5">
+                    {/* Email Field */}
+                    <div className="space-y-2">
+                        <Label htmlFor="email" className="text-sm font-semibold text-foreground/80">
+                            Email address
+                        </Label>
                         <Input
                             id="email"
                             type="email"
@@ -52,17 +70,26 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                             autoComplete="email"
                             value={data.email}
                             onChange={(e) => setData('email', e.target.value)}
-                            placeholder="email@example.com"
+                            placeholder="Enter your email"
+                            leftIcon={<Mail className="h-5 w-5" />}
+                            className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                         />
                         <InputError message={errors.email} />
                     </div>
 
-                    <div className="grid gap-2">
-                        <div className="flex items-center">
-                            <Label htmlFor="password">Password</Label>
+                    {/* Password Field */}
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                            <Label htmlFor="password" className="text-sm font-semibold text-foreground/80">
+                                Password
+                            </Label>
                             {canResetPassword && (
-                                <TextLink href={route('password.request')} className="ml-auto text-sm" tabIndex={5}>
-                                    Forgot password?
+                                <TextLink
+                                    href={route('password.request')}
+                                    className="text-sm text-primary hover:text-primary/80 font-medium transition-colors group"
+                                    tabIndex={5}
+                                >
+                                    <span className="group-hover:underline">Forgot password?</span>
                                 </TextLink>
                             )}
                         </div>
@@ -74,37 +101,73 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                             autoComplete="current-password"
                             value={data.password}
                             onChange={(e) => setData('password', e.target.value)}
-                            placeholder="Password"
+                            placeholder="Enter your password"
+                            leftIcon={<Lock className="h-5 w-5" />}
+                            className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                         />
                         <InputError message={errors.password} />
                     </div>
 
-                    <div className="flex items-center space-x-3">
+                    {/* Remember Me */}
+                    <div className="flex items-center space-x-3 py-2">
                         <Checkbox
                             id="remember"
                             name="remember"
                             checked={data.remember}
                             onClick={() => setData('remember', !data.remember)}
                             tabIndex={3}
+                            className="border-border/50 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                         />
-                        <Label htmlFor="remember">Remember me</Label>
+                        <Label htmlFor="remember" className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
+                            Remember me for 30 days
+                        </Label>
                     </div>
 
-                    <Button type="submit" className="mt-4 w-full" tabIndex={4} disabled={processing}>
-                        {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                        Log in
+                    {/* Login Button */}
+                    <Button
+                        type="submit"
+                        className="w-full h-12 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-primary-foreground font-semibold rounded-xl shadow-lg hover:shadow-xl hover:shadow-primary/25 transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98] group"
+                        tabIndex={4}
+                        disabled={processing}
+                    >
+                        {processing ? (
+                            <>
+                                <LoaderCircle className="h-5 w-5 animate-spin mr-2" />
+                                Signing you in...
+                            </>
+                        ) : (
+                            <>
+                                <span>Sign in</span>
+                                <ArrowRight className="h-5 w-5 ml-2 group-hover:translate-x-1 transition-transform duration-200" />
+                            </>
+                        )}
                     </Button>
                 </div>
 
-                <div className="text-muted-foreground text-center text-sm">
-                    Don't have an account?{' '}
-                    <TextLink href={route('register')} tabIndex={5}>
-                        Sign up
+                {/* Divider */}
+                <div className="relative py-3">
+                    <div className="absolute inset-0 flex items-center">
+                        <div className="w-full border-t border-gradient-to-r from-transparent via-border to-transparent"></div>
+                    </div>
+                    <div className="relative flex justify-center">
+                        <span className="bg-card px-4 text-sm text-muted-foreground">
+                            New to our platform?
+                        </span>
+                    </div>
+                </div>
+
+                {/* Sign up link */}
+                <div className="text-center">
+                    <TextLink
+                        href={route('register')}
+                        tabIndex={5}
+                        className="group inline-flex items-center justify-center w-full h-12 bg-secondary/50 hover:bg-secondary/80 text-secondary-foreground font-medium rounded-xl border border-border/50 hover:border-border transition-all duration-200 hover:shadow-md backdrop-blur-sm"
+                    >
+                        <span>Create new account</span>
+                        <Sparkles className="h-4 w-4 ml-2 group-hover:rotate-12 transition-transform duration-200" />
                     </TextLink>
                 </div>
             </form>
-
-            {status && <div className="mb-4 text-center text-sm font-medium text-green-600">{status}</div>}
         </AuthLayout>
     );
 }

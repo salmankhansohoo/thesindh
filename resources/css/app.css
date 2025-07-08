@@ -886,3 +886,92 @@ pre {
     /* Keep the rest of the button styles as before */
   }
 }
+
+/* Auth card animated border effects */
+@keyframes rotate {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+/* Auth Border Animation - Exact implementation like the reference */
+.auth-border-box,
+.auth-border-glow {
+  position: absolute;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  z-index: 10;
+  border-radius: 1.5rem; /* rounded-3xl */
+  opacity: 0.8; /* More visible but still elegant */
+  transition: opacity 0.6s ease;
+}
+
+.auth-border-glow {
+  overflow: hidden;
+  filter: blur(20px);
+  z-index: 9;
+}
+
+.auth-border-box::before,
+.auth-border-glow::before {
+  content: '';
+  z-index: -2;
+  text-align: center;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(0deg);
+  position: absolute;
+  width: 400px;
+  height: 1000px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-image: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 305deg,
+    oklch(0.8 0.25 120 / 0.05) 310deg,
+    oklch(0.8 0.25 120 / 0.1) 315deg,
+    oklch(0.75 0.22 180 / 0.15) 320deg,
+    oklch(0.7 0.2 240 / 0.2) 325deg,
+    oklch(0.67 0.19 282.44 / 0.25) 330deg,
+    oklch(0.67 0.19 282.44 / 0.25) 335deg,
+    oklch(0.67 0.19 282.44 / 0.25) 340deg,
+    oklch(0.67 0.19 282.44 / 0.25) 345deg,
+    oklch(0.7 0.2 320 / 0.2) 350deg,
+    oklch(0.75 0.22 350 / 0.15) 355deg,
+    oklch(0.8 0.25 30 / 0.1) 360deg,
+    oklch(0.8 0.25 60 / 0.05) 365deg,
+    transparent 370deg,
+    transparent 360deg
+  );
+  animation: rotate 9s linear infinite;
+}
+
+.auth-border-box::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 3px;
+  top: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  background: white;
+  border-radius: calc(1.5rem - 3px);
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .auth-border-glow::before,
+  .auth-border-box::before {
+    animation: none;
+  }
+
+  .auth-border-glow,
+  .auth-border-box {
+    transition: opacity 0.3s ease;
+  }
+}
