@@ -16,7 +16,7 @@ export const containerComponents: ComponentElement[] = [
     id: 'container',
     name: 'Container',
     icon: Container,
-    category: 'Structure',
+    category: 'Layout Containers',
     description: 'Main container for organizing content',
     isStructural: true,
     defaultContent: {
@@ -96,7 +96,7 @@ export const containerComponents: ComponentElement[] = [
     id: 'section',
     name: 'Section',
     icon: Layers,
-    category: 'Structure',
+    category: 'Layout Containers',
     description: 'Section within a container',
     isStructural: true,
     defaultContent: {
@@ -177,7 +177,7 @@ export const containerComponents: ComponentElement[] = [
     id: 'row',
     name: 'Row',
     icon: Rows,
-    category: 'Structure',
+    category: 'Layout Containers',
     description: 'Horizontal row layout',
     isStructural: true,
     defaultContent: {
@@ -217,7 +217,7 @@ export const containerComponents: ComponentElement[] = [
     id: 'column',
     name: 'Column',
     icon: Columns,
-    category: 'Structure',
+    category: 'Layout Containers',
     description: 'Column within a row',
     isStructural: true,
     defaultContent: {
@@ -255,7 +255,7 @@ export const containerComponents: ComponentElement[] = [
     id: 'grid-container',
     name: 'Grid Container',
     icon: Grid3X3,
-    category: 'Structure',
+    category: 'Grid Systems',
     description: 'CSS Grid layout container',
     isStructural: true,
     defaultContent: {
@@ -299,7 +299,7 @@ export const containerComponents: ComponentElement[] = [
     id: 'grid-item',
     name: 'Grid Item',
     icon: Square,
-    category: 'Structure',
+    category: 'Grid Systems',
     description: 'Item within a grid container',
     isStructural: true,
     defaultContent: {
@@ -335,7 +335,7 @@ export const containerComponents: ComponentElement[] = [
     id: 'flex-container',
     name: 'Flex Container',
     icon: Layout,
-    category: 'Structure',
+    category: 'Flex Layout',
     description: 'Flexbox layout container',
     isStructural: true,
     defaultContent: {
@@ -373,7 +373,7 @@ export const containerComponents: ComponentElement[] = [
     id: 'flex-item',
     name: 'Flex Item',
     icon: RectangleHorizontal,
-    category: 'Structure',
+    category: 'Flex Layout',
     description: 'Item within a flex container',
     isStructural: true,
     defaultContent: {
@@ -405,7 +405,7 @@ export const containerComponents: ComponentElement[] = [
     id: 'inner-container',
     name: 'Inner Container',
     icon: Box,
-    category: 'Structure',
+    category: 'Layout Containers',
     description: 'Nested container for complex layouts',
     isStructural: true,
     defaultContent: {

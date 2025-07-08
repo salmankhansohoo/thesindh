@@ -47,6 +47,55 @@ import {
   Moon,
   FileText
 } from 'lucide-react';
+import Resizer from '@/components/page-builder-components/Resizer';
+
+// Utility function to get user-friendly element names
+const getFriendlyElementName = (elementType: string): string => {
+  const friendlyNames: Record<string, string> = {
+    'container': 'Container',
+    'section': 'Section',
+    'row': 'Row',
+    'column': 'Column',
+    'grid-container': 'Grid Container',
+    'grid-item': 'Grid Item',
+    'flex-container': 'Flex Container',
+    'flex-item': 'Flex Item',
+    'heading': 'Heading',
+    'text': 'Text',
+    'paragraph': 'Paragraph',
+    'button': 'Button',
+    'image': 'Image',
+    'video': 'Video',
+    'link': 'Link',
+    'list': 'List',
+    'divider': 'Divider',
+    'spacer': 'Spacer',
+    'icon': 'Icon',
+    'form': 'Form',
+    'input': 'Input',
+    'textarea': 'Textarea',
+    'select': 'Select',
+    'checkbox': 'Checkbox',
+    'radio': 'Radio',
+    'card': 'Card',
+    'modal': 'Modal',
+    'tabs': 'Tabs',
+    'accordion': 'Accordion',
+    'slider': 'Slider',
+    'gallery': 'Gallery',
+    'testimonial': 'Testimonial',
+    'pricing-table': 'Pricing Table',
+    'countdown': 'Countdown',
+    'progress-bar': 'Progress Bar',
+    'social-icons': 'Social Icons',
+    'map': 'Map',
+    'embed': 'Embed',
+    'html': 'HTML',
+    'shortcode': 'Shortcode'
+  };
+  
+  return friendlyNames[elementType] || elementType.charAt(0).toUpperCase() + elementType.slice(1);
+};
 
 interface CanvasElement {
   id: string;
@@ -648,7 +697,19 @@ export default function ElementorSettingsPanel({
   );
 
   return (
-    <div className="elementor-settings-panel h-full bg-white border-l border-gray-200 flex flex-col" style={{ width }}>
+    <div className="elementor-settings-panel h-full bg-white dark:bg-neutral-800 border-l border-gray-200 dark:border-neutral-700 flex flex-col relative" style={{ width }}>
+      {/* Resizer */}
+      {onWidthChange && (
+        <Resizer
+          position="left"
+          onResize={onWidthChange}
+          minWidth={300}
+          maxWidth={600}
+          defaultWidth={width}
+          storageKey="page-builder-right-sidebar-width"
+        />
+      )}
+      
       {/* Header */}
       <div className="flex-shrink-0 p-4 border-b border-gray-200">
         <div className="flex items-center justify-between mb-4">
@@ -676,7 +737,7 @@ export default function ElementorSettingsPanel({
         </div>
 
         <div className="text-sm text-gray-600 mb-4">
-          {selectedElement.elementType.charAt(0).toUpperCase() + selectedElement.elementType.slice(1)} Element
+          {getFriendlyElementName(selectedElement.elementType)} Element
         </div>
 
         {/* Tabs */}
@@ -730,12 +791,6 @@ export default function ElementorSettingsPanel({
         </div>
       </div>
 
-      {/* Resizer */}
-      {onWidthChange && (
-        <div className="absolute left-0 top-0 bottom-0 w-1 bg-gray-300 hover:bg-blue-600 cursor-col-resize">
-          {/* Custom resizer implementation can go here */}
-        </div>
-      )}
     </div>
   );
 }

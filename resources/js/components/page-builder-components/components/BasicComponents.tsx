@@ -33,7 +33,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'heading',
     name: 'Heading',
     icon: Type,
-    category: 'Basic',
+    category: 'Basic Elements',
     description: 'Add headings (H1-H6) with custom styling',
     isStructural: false,
     defaultContent: {
@@ -66,7 +66,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'text',
     name: 'Text Editor',
     icon: AlignLeft,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Add rich text with WYSIWYG editor',
     defaultContent: {
@@ -100,7 +100,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'button',
     name: 'Button',
     icon: MousePointer,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Add clickable buttons with various styles',
     defaultContent: {
@@ -135,7 +135,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'image',
     name: 'Image',
     icon: Image,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Add images with advanced options',
     defaultContent: {
@@ -175,7 +175,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'video',
     name: 'Video',
     icon: Video,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Embed videos from YouTube, Vimeo or upload',
     defaultContent: {
@@ -205,7 +205,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'spacer',
     name: 'Spacer',
     icon: Minus,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Add vertical spacing between elements',
     defaultContent: {
@@ -225,7 +225,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'divider',
     name: 'Divider',
     icon: Minus,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Add styled horizontal dividers',
     defaultContent: {
@@ -247,7 +247,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'icon',
     name: 'Icon',
     icon: Star,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Add icons with customizable styles',
     defaultContent: {
@@ -272,7 +272,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'icon-list',
     name: 'Icon List',
     icon: Type,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Create lists with custom icons',
     defaultContent: {
@@ -295,7 +295,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'counter',
     name: 'Counter',
     icon: Hash,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Animated number counter',
     defaultContent: {
@@ -320,7 +320,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'progress-bar',
     name: 'Progress Bar',
     icon: Minus,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Animated progress bars',
     defaultContent: {
@@ -343,7 +343,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'testimonial',
     name: 'Testimonial',
     icon: User,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Customer testimonials and reviews',
     defaultContent: {
@@ -370,7 +370,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'alert',
     name: 'Alert',
     icon: Zap,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Alert boxes with different styles',
     defaultContent: {
@@ -392,7 +392,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'google-maps',
     name: 'Google Maps',
     icon: MapPin,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Embed Google Maps',
     defaultContent: {
@@ -414,7 +414,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'html',
     name: 'HTML',
     icon: Code,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Add custom HTML code',
     defaultContent: {
@@ -428,7 +428,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'shortcode',
     name: 'Shortcode',
     icon: Bookmark,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Add WordPress shortcodes',
     defaultContent: {
@@ -442,7 +442,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'menu-anchor',
     name: 'Menu Anchor',
     icon: Link,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Create anchor points for navigation',
     defaultContent: {
@@ -456,7 +456,7 @@ export const basicComponents: ComponentElement[] = [
     id: 'read-more',
     name: 'Read More',
     icon: AlignLeft,
-    category: 'Basic',
+    category: 'Basic Elements',
     isStructural: false,
     description: 'Expandable content with read more',
     defaultContent: {

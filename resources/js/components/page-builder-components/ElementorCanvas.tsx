@@ -76,52 +76,72 @@ export default function ElementorCanvas({
     console.log(`=== CHECKING DROP VALIDATION ===`);
     console.log(`Checking canDrop: ${elementType} into ${parentType}`);
     
+    // Layout Containers category - can ONLY contain other layout containers
     if (parentType === 'container') {
-      const canDrop = ['section', 'row', 'inner-container'].includes(elementType) || !isStructuralElement(elementType);
-      console.log(`Container drop result: ${canDrop} (allows: sections, rows, inner-containers, and non-structural elements)`);
+      const canDrop = ['section', 'row', 'column', 'inner-container'].includes(elementType);
+      console.log(`Container drop result: ${canDrop} (allows: ONLY sections, rows, columns, inner-containers)`);
       return canDrop;
     }
+    
     if (parentType === 'section') {
-      const canDrop = !['container'].includes(elementType);
-      console.log(`Section drop result: ${canDrop} (allows: everything except containers)`);
+      // Sections can contain any element except containers and grid/flex containers
+      const canDrop = !['container', 'grid-container', 'flex-container'].includes(elementType);
+      console.log(`Section drop result: ${canDrop} (allows: basic elements, rows, columns, but no containers/grid/flex containers)`);
       return canDrop;
     }
+    
     if (parentType === 'row') {
+      // Rows can only contain columns
       const canDrop = ['column'].includes(elementType);
       console.log(`Row drop result: ${canDrop} (allows: only columns)`);
       return canDrop;
     }
+    
     if (parentType === 'column') {
-      const canDrop = !['container', 'row', 'column'].includes(elementType);
-      console.log(`Column drop result: ${canDrop} (allows: everything except containers, rows, columns)`);
+      // Columns can contain basic elements and some layout elements, but not containers/rows
+      const canDrop = !['container', 'row', 'grid-container', 'flex-container'].includes(elementType);
+      console.log(`Column drop result: ${canDrop} (allows: basic elements and inner containers, but no containers/rows/grid/flex containers)`);
       return canDrop;
     }
-    if (parentType === 'grid-container') {
-      const canDrop = ['grid-item'].includes(elementType);
-      console.log(`Grid container drop result: ${canDrop} (allows: only grid-items)`);
-      return canDrop;
-    }
-    if (parentType === 'grid-item') {
-      const canDrop = !['container', 'section', 'row', 'column', 'grid-container', 'grid-item'].includes(elementType);
-      console.log(`Grid item drop result: ${canDrop} (allows: non-structural elements)`);
-      return canDrop;
-    }
-    if (parentType === 'flex-container') {
-      const canDrop = ['flex-item'].includes(elementType);
-      console.log(`Flex container drop result: ${canDrop} (allows: only flex-items)`);
-      return canDrop;
-    }
-    if (parentType === 'flex-item') {
-      const canDrop = !['container', 'section', 'row', 'column', 'flex-container', 'flex-item'].includes(elementType);
-      console.log(`Flex item drop result: ${canDrop} (allows: non-structural elements)`);
-      return canDrop;
-    }
+    
     if (parentType === 'inner-container') {
+      // Inner containers can contain sections and basic elements
       const canDrop = ['section'].includes(elementType) || !isStructuralElement(elementType);
-      console.log(`Inner container drop result: ${canDrop} (allows: sections and non-structural elements)`);
+      console.log(`Inner container drop result: ${canDrop} (allows: sections and basic elements)`);
       return canDrop;
     }
-    console.log(`Default drop result: true (unknown parent type)`);
+    
+    // Grid Systems category - strict hierarchy
+    if (parentType === 'grid-container') {
+      // Grid containers can ONLY contain grid items
+      const canDrop = ['grid-item'].includes(elementType);
+      console.log(`Grid container drop result: ${canDrop} (allows: ONLY grid-items)`);
+      return canDrop;
+    }
+    
+    if (parentType === 'grid-item') {
+      // Grid items can contain basic elements and some layout elements, but no structural containers
+      const canDrop = !['container', 'section', 'row', 'column', 'grid-container', 'grid-item', 'flex-container', 'flex-item'].includes(elementType);
+      console.log(`Grid item drop result: ${canDrop} (allows: basic elements only, no structural elements)`);
+      return canDrop;
+    }
+    
+    // Flex Layout category - strict hierarchy
+    if (parentType === 'flex-container') {
+      // Flex containers can ONLY contain flex items
+      const canDrop = ['flex-item'].includes(elementType);
+      console.log(`Flex container drop result: ${canDrop} (allows: ONLY flex-items)`);
+      return canDrop;
+    }
+    
+    if (parentType === 'flex-item') {
+      // Flex items can contain basic elements and some layout elements, but no structural containers
+      const canDrop = !['container', 'section', 'row', 'column', 'grid-container', 'grid-item', 'flex-container', 'flex-item'].includes(elementType);
+      console.log(`Flex item drop result: ${canDrop} (allows: basic elements only, no structural elements)`);
+      return canDrop;
+    }
+    
+    console.log(`Default drop result: true (unknown parent type: ${parentType})`);
     return true;
   }
 

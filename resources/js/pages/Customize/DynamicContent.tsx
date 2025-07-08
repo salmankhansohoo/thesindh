@@ -1,17 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Head, router } from '@inertiajs/react';
 import PageBuilderLayout from '@/layouts/page-builder-layout';
-import ElementorCanvas from '@/components/page-builder-components/ElementorCanvas';
+import AdvancedCanvas from '@/components/page-builder-components/AdvancedCanvas';
 
 interface CanvasElement {
   id: string;
   type: string;
   elementType: string;
-  content: any;
-  settings: any;
+  content: Record<string, unknown>;
+  settings: Record<string, unknown>;
   children?: CanvasElement[];
   isVisible: boolean;
   isSelected: boolean;
+  position: { x: number; y: number };
+  size: { width: number; height: number };
+  rotation?: number;
+  zIndex?: number;
 }
 
 export default function CustomizeContentManager({
@@ -29,6 +33,25 @@ export default function CustomizeContentManager({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [initialElements, setInitialElements] = useState<CanvasElement[]>([]);
 
+  // Helper function to ensure elements have required AdvancedCanvas properties
+  const ensureElementProperties = useCallback((element: Record<string, unknown>): CanvasElement => {
+    return {
+      ...element,
+      id: element.id as string,
+      type: element.type as string,
+      elementType: element.elementType as string,
+      content: element.content as Record<string, unknown> || {},
+      settings: element.settings as Record<string, unknown> || {},
+      isVisible: element.isVisible as boolean ?? true,
+      isSelected: element.isSelected as boolean ?? false,
+      position: (element.position as { x: number; y: number }) || { x: 50, y: 50 },
+      size: (element.size as { width: number; height: number }) || { width: 300, height: 100 },
+      rotation: (element.rotation as number) || 0,
+      zIndex: (element.zIndex as number) || 0,
+      children: element.children ? (element.children as Record<string, unknown>[]).map(ensureElementProperties) : []
+    };
+  }, []);
+
   const handleElementsChange = (newElements: CanvasElement[]) => {
     setElements(newElements);
     // Only set unsaved changes if elements are different from initial state
@@ -36,10 +59,12 @@ export default function CustomizeContentManager({
     setHasUnsavedChanges(hasChanges);
   };
 
-  const handleElementAdd = (elementType: string, elementData: CanvasElement) => {
+  const handleElementAdd = (elementType: string, elementData: Record<string, unknown>) => {
     console.log('Adding element:', elementType, elementData);
+    // Convert elementData to CanvasElement and ensure properties
+    const canvasElement = ensureElementProperties(elementData);
     // Add the new element to the elements array
-    const newElements = [...elements, elementData];
+    const newElements = [...elements, canvasElement];
     setElements(newElements);
 
     // Mark as having unsaved changes
@@ -49,12 +74,10 @@ export default function CustomizeContentManager({
 
   const handleElementSelect = (elementId: string) => {
     setSelectedElementId(elementId);
-  };
-
-  const handleElementSettingsChange = (elementId: string, newSettings: any) => {
+  };  const handleElementSettingsChange = (elementId: string, newSettings: Record<string, unknown>) => {
     console.log('Element settings changed:', elementId, newSettings);
-
-    const updateElementSettings = (elements: CanvasElement[], targetId: string, settings: any): CanvasElement[] => {
+    
+    const updateElementSettings = (elements: CanvasElement[], targetId: string, settings: Record<string, unknown>): CanvasElement[] => {
       return elements.map(element => {
         if (element.id === targetId) {
           return {
@@ -80,7 +103,7 @@ export default function CustomizeContentManager({
     setHasUnsavedChanges(hasChanges);
   };
 
-  const handleElementContentChange = (elementId: string, newContent: any) => {
+  const handleElementContentChange = (elementId: string, newContent: Record<string, unknown>) => {
     console.log('=== DYNAMIC CONTENT - ELEMENT CONTENT CHANGE ===');
     console.log('Element content changed:', elementId, newContent);
 
@@ -169,7 +192,7 @@ export default function CustomizeContentManager({
       onElementContentChange={handleElementContentChange}
       onElementAdd={handleElementAdd}
     >
-      <ElementorCanvas
+      <AdvancedCanvas
         elements={elements}
         onElementsChange={handleElementsChange}
         onElementSelect={handleElementSelect}

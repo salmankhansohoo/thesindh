@@ -1,19 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Head } from '@inertiajs/react';
 import PageBuilderLayout from '@/layouts/page-builder-layout';
-import ElementorCanvas from '@/components/page-builder-components/ElementorCanvas';
+import AdvancedCanvas from '@/components/page-builder-components/AdvancedCanvas';
 
 interface CanvasElement {
   id: string;
   type: string;
   elementType: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  content: Record<string, any>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  settings: Record<string, any>;
+  content: Record<string, unknown>;
+  settings: Record<string, unknown>;
   children?: CanvasElement[];
   isVisible: boolean;
   isSelected: boolean;
+  position: { x: number; y: number };
+  size: { width: number; height: number };
+  rotation?: number;
+  zIndex?: number;
 }
 
 interface PageData {
@@ -35,7 +37,28 @@ interface Props {
 }
 
 export default function Test({ pageData, testId, saveUrl, previewUrl, indexUrl }: Props) {
-  const [elements, setElements] = useState<CanvasElement[]>(pageData.elements || []);
+  // Helper function to ensure elements have required AdvancedCanvas properties
+  const ensureElementProperties = useCallback((element: Record<string, unknown>): CanvasElement => {
+    return {
+      ...element,
+      id: element.id as string,
+      type: element.type as string,
+      elementType: element.elementType as string,
+      content: element.content as Record<string, unknown> || {},
+      settings: element.settings as Record<string, unknown> || {},
+      isVisible: element.isVisible as boolean ?? true,
+      isSelected: element.isSelected as boolean ?? false,
+      position: (element.position as { x: number; y: number }) || { x: 50, y: 50 },
+      size: (element.size as { width: number; height: number }) || { width: 300, height: 100 },
+      rotation: (element.rotation as number) || 0,
+      zIndex: (element.zIndex as number) || 0,
+      children: element.children ? (element.children as Record<string, unknown>[]).map(ensureElementProperties) : []
+    };
+  }, []);
+
+  const [elements, setElements] = useState<CanvasElement[]>(
+    (pageData.elements || []).map((element) => ensureElementProperties(element as unknown as Record<string, unknown>))
+  );
   const [selectedElementId, setSelectedElementId] = useState<string>('');
   const [pageTitle, setPageTitle] = useState(pageData.title || `Test Page ${testId}`);
   const [isSaving, setIsSaving] = useState(false);
@@ -280,7 +303,7 @@ export default function Test({ pageData, testId, saveUrl, previewUrl, indexUrl }
 
           {/* Canvas */}
           <div className="relative">
-            <ElementorCanvas
+            <AdvancedCanvas
               elements={elements}
               onElementsChange={handleElementsChange}
               onElementSelect={handleElementSelect}

@@ -99,27 +99,76 @@ export default function Resizer({
       ref={resizerRef}
       onMouseDown={handleMouseDown}
       className={`
-        resizer absolute top-0 bottom-0 w-1.5 bg-gray-200 dark:bg-neutral-700 
-        hover:bg-blue-400 dark:hover:bg-blue-500 cursor-col-resize 
-        transition-all duration-150 z-50 group
-        ${position === 'left' ? '-left-0.5' : '-right-0.5'}
+        resizer absolute top-0 bottom-0 w-1 group cursor-col-resize z-[9999] pointer-events-auto
+        transition-all duration-200 ease-out
+        ${position === 'right' ? 'right-0' : 'left-0'}
+        ${isResizing ? 'w-2' : 'w-1 hover:w-1.5'}
         ${className}
       `}
       style={{
-        cursor: 'col-resize'
+        cursor: 'col-resize',
+        position: 'absolute',
+        zIndex: 9999
       }}
     >
-      {/* Main grip handle */}
-      <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-        <div className="flex flex-col items-center space-y-1">
-          <div className="w-1 h-1 bg-gray-400 dark:bg-gray-500 rounded-full group-hover:bg-blue-600 dark:group-hover:bg-blue-400 transition-colors"></div>
-          <div className="w-1 h-1 bg-gray-400 dark:bg-gray-500 rounded-full group-hover:bg-blue-600 dark:group-hover:bg-blue-400 transition-colors"></div>
-          <div className="w-1 h-1 bg-gray-400 dark:bg-gray-500 rounded-full group-hover:bg-blue-600 dark:group-hover:bg-blue-400 transition-colors"></div>
+      {/* Main resizer line */}
+      <div className={`
+        absolute inset-0 rounded-full transition-all duration-200 ease-out
+        ${isResizing 
+          ? 'bg-blue-500 dark:bg-blue-400 shadow-lg shadow-blue-500/50 dark:shadow-blue-400/50' 
+          : 'bg-transparent group-hover:bg-gray-300 dark:group-hover:bg-gray-600'
+        }
+      `} />
+      
+      {/* Central grip indicator - only visible on hover/active */}
+      <div className={`
+        absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2
+        transition-all duration-200 ease-out
+        ${isResizing || 'group-hover'}
+          ? 'opacity-100 scale-100' 
+          : 'opacity-0 scale-50'
+        }
+      `}>
+        {/* Modern minimal grip */}
+        <div className={`
+          w-6 h-16 rounded-full flex items-center justify-center
+          backdrop-blur-sm border transition-all duration-200 ease-out
+          ${isResizing 
+            ? 'bg-blue-500/90 dark:bg-blue-400/90 border-blue-400 dark:border-blue-300 shadow-xl shadow-blue-500/30' 
+            : 'bg-white/80 dark:bg-gray-800/80 border-gray-200 dark:border-gray-700 group-hover:bg-gray-50 dark:group-hover:bg-gray-750 group-hover:border-gray-300 dark:group-hover:border-gray-600'
+          }
+        `}>
+          {/* Grip dots - simple and clean */}
+          <div className="flex flex-col space-y-0.5">
+            {[...Array(3)].map((_, i) => (
+              <div
+                key={i}
+                className={`
+                  w-0.5 h-0.5 rounded-full transition-all duration-200 ease-out
+                  ${isResizing 
+                    ? 'bg-white dark:bg-gray-100' 
+                    : 'bg-gray-400 dark:bg-gray-500 group-hover:bg-gray-600 dark:group-hover:bg-gray-400'
+                  }
+                `}
+              />
+            ))}
+          </div>
         </div>
       </div>
-      
-      {/* Hover indicator */}
-      <div className="absolute inset-0 bg-blue-500/20 opacity-0 group-hover:opacity-100 transition-opacity duration-150"></div>
+
+      {/* Edge highlight when active */}
+      {isResizing && (
+        <>
+          <div className={`
+            absolute inset-y-0 -left-0.5 w-0.5 rounded-full
+            bg-blue-400/60 dark:bg-blue-300/60 animate-pulse
+          `} />
+          <div className={`
+            absolute inset-y-0 -right-0.5 w-0.5 rounded-full
+            bg-blue-400/60 dark:bg-blue-300/60 animate-pulse
+          `} />
+        </>
+      )}
     </div>
   );
 } 

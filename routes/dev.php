@@ -14,7 +14,7 @@ use App\Http\Controllers\TestControllers\PageBuilderTestController;
 */
 
 Route::prefix('admin/pagebuilder/test')->name('public.pagebuilder.test.')->group(function () {
-    Route::get('content-manager/page/{id}', [\App\Http\Controllers\TestControllers\PublicPageBuilderController::class, 'test'])->name('content-manager');
-    Route::post('content-manager/page/{id}/save', [\App\Http\Controllers\TestControllers\PublicPageBuilderController::class, 'save'])->name('content-manager.save');
-    Route::get('content-manager/page/{id}/preview', [\App\Http\Controllers\TestControllers\PublicPageBuilderController::class, 'preview'])->name('content-manager.preview');
+    Route::get('content-manager/{contentTypeApiId}/{id}', [\App\Http\Controllers\TestControllers\PublicPageBuilderController::class, 'test'])->name('content-manager');
+    Route::post('content-manager/{contentTypeApiId}/{id}/save', [\App\Http\Controllers\TestControllers\PublicPageBuilderController::class, 'save'])->name('content-manager.save');
+    Route::get('content-manager/{contentTypeApiId}/{id}/preview', [\App\Http\Controllers\TestControllers\PublicPageBuilderController::class, 'preview'])->name('content-manager.preview');
 });

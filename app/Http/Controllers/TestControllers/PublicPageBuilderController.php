@@ -6,72 +6,76 @@ use App\Http\Controllers\Controller;
 use App\Models\PageBuilderData;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Illuminate\Support\Facades\DB;
 
 class PublicPageBuilderController extends Controller
 {
     /**
-     * Display the public page builder test interface.
+     * Display the public page builder test interface with real data.
      * No authentication required.
      */
-    public function test($id)
+    public function test($contentTypeApiId, $id)
     {
-        // Try to find existing page builder data or create a default structure
-        $pageBuilderData = PageBuilderData::where('content_id', $id)
-            ->where('content_type', 'test-page')
+        // Fetch the content type by API ID
+        $contentType = \App\Models\ContentType::where('api_id', $contentTypeApiId)->firstOrFail();
+
+        // Dynamically fetch the content row from the correct table
+        $content = \DB::table($contentType->table_name)
+            ->where('id', $id)
+            ->first();
+
+        if (!$content) {
+            abort(404, 'Content not found');
+        }
+
+        $contentArr = (array) $content;
+
+        // Fetch or create the page builder data
+        $pageBuilderData = \App\Models\PageBuilderData::where('content_type', $contentType->api_id)
+            ->where('content_id', $id)
             ->first();
 
         if (!$pageBuilderData) {
-            // Create a default page builder entry for testing
-            $pageBuilderData = [
-                'id' => $id,
-                'model_type' => 'Test\\Page',
+            $pageBuilderData = \App\Models\PageBuilderData::create([
+                'model_type' => 'App\\Models\\ContentManager',
                 'model_id' => $id,
-                'content_type' => 'test-page',
+                'content_type' => $contentType->api_id,
                 'content_id' => $id,
-                'title' => 'Test Page ' . $id,
-                'slug' => 'test-page-' . $id,
+                'title' => $contentArr['title'] ?? 'Untitled',
+                'slug' => $contentArr['slug'] ?? 'untitled',
                 'content' => [
-                    'title' => 'Test Page ' . $id,
-                    'description' => 'This is a test page for the page builder',
-                    'elements' => '[]' // Empty elements array as JSON string
+                    'title' => $contentArr['title'] ?? 'Untitled',
+                    'description' => $contentArr['description'] ?? '',
                 ],
                 'settings' => [],
                 'status' => 'draft',
                 'created_by' => null,
                 'updated_by' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
+            ]);
         }
 
-        // Create a mock content type for testing
-        $contentType = [
-            'id' => 'test',
-            'name' => 'Test Pages',
-            'singular_name' => 'Test Page',
-            'plural_name' => 'Test Pages',
-            'api_id' => 'test-page',
-            'slug' => 'test-page',
-        ];
-
-        // Create mock content data
-        $content = [
-            'id' => $id,
-            'title' => 'Test Page ' . $id,
-            'name' => 'Test Page ' . $id,
-            'slug' => 'test-page-' . $id,
-            'data' => [
-                'title' => 'Test Page ' . $id,
-                'description' => 'This is a test page for the page builder'
-            ],
-            'status' => 'draft',
+        // Prepare the content array for Inertia
+        $contentForInertia = [
+            'id' => $contentArr['id'],
+            'title' => $contentArr['title'] ?? 'Untitled',
+            'name' => $contentArr['title'] ?? 'Untitled',
+            'slug' => $contentArr['slug'] ?? 'untitled',
+            'data' => $contentArr,
+            'status' => $contentArr['status'] ?? null,
             'page_builder_data' => $pageBuilderData,
         ];
 
         return Inertia::render('Customize/DynamicContent', [
-            'contentType' => $contentType,
-            'content' => $content,
-            'isPublicTest' => true, // Flag to indicate this is a public test
+            'contentType' => [
+                'id' => $contentType->id,
+                'name' => $contentType->name,
+                'singular_name' => $contentType->singular_name,
+                'plural_name' => $contentType->plural_name,
+                'api_id' => $contentType->api_id,
+                'slug' => $contentType->api_id,
+            ],
+            'content' => $contentForInertia,
+            'isPublicTest' => true,
         ]);
     }
 

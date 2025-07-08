@@ -36,8 +36,8 @@ const glassButtonVariants = cva(
   }
 )
 
-interface GlassButtonProps extends React.ComponentProps<"button"> &
-  VariantProps<typeof glassButtonVariants> & {
+interface GlassButtonProps extends React.ComponentProps<"button">,
+  VariantProps<typeof glassButtonVariants> {
     asChild?: boolean
   }
 
