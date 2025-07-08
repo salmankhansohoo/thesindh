@@ -30,9 +30,15 @@ class MagicLinkController extends Controller
     public function create()
     {
         $this->checkPasswordlessEnabled();
-        return Inertia::render('Auth/RegisterMagicLink');
+        return Inertia::render('auth/RegisterMagicLink');
     }
-    
+
+    public function createLogin()
+    {
+        $this->checkPasswordlessEnabled();
+        return Inertia::render('auth/LoginMagicLink');
+    }
+
 
     public function store(Request $request)
     {

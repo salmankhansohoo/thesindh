@@ -1,12 +1,13 @@
 import React from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/contexts/LanguageContext';
-import { Mail, User, Sparkles } from 'lucide-react';
+import { Mail, User, Sparkles, ArrowRight, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import AuthLayout from '@/layouts/auth-layout';
+import InputError from '@/components/input-error';
 
 const RegisterMagicLink: React.FC = () => {
     const { t } = useTranslation();
@@ -18,7 +19,7 @@ const RegisterMagicLink: React.FC = () => {
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        
+
         form.post(route('magic.register'), {
             preserveScroll: true,
             onSuccess: () => {
@@ -32,134 +33,113 @@ const RegisterMagicLink: React.FC = () => {
     };
 
     return (
-        <>
+        <AuthLayout title="Create Account" description="Join us today with just your email - no password required">
             <Head title={t('auth.register_magic_link', 'Register with Magic Link')} />
 
-            <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
-                <div className="max-w-md w-full space-y-8">
-                    <div className="text-center">
-                        <div className="flex justify-center">
-                            <div className="p-3 bg-gradient-to-br from-purple-100 to-blue-100 dark:from-purple-900/30 dark:to-blue-900/30 rounded-full">
-                                <Sparkles className="w-8 h-8 text-purple-600 dark:text-purple-400" />
-                            </div>
-                        </div>
-                        <h1 className="mt-6 text-3xl font-extrabold text-gray-900 dark:text-white">
-                            {t('auth.register_magic_link', 'Register with Magic Link')}
-                        </h1>
-                        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                            {t('auth.magic_link_description', 'Create your account with just your email - no password required!')}
+            <form className="space-y-6" onSubmit={submit}>
+                <div className="space-y-5">
+                    {/* Name Field */}
+                    <div className="space-y-2">
+                        <Label htmlFor="name" className="text-sm font-semibold text-foreground/80">
+                            {t('auth.legal_name', 'Full Name')}
+                        </Label>
+                        <Input
+                            id="name"
+                            type="text"
+                            required
+                            autoFocus
+                            tabIndex={1}
+                            autoComplete="name"
+                            value={form.data.name}
+                            onChange={(e) => form.setData('name', e.target.value)}
+                            placeholder={t('auth.enter_full_name', 'Enter your full name')}
+                            leftIcon={<User className="h-5 w-5" />}
+                            className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
+                        />
+                        <InputError message={form.errors.name} />
+                    </div>
+
+                    {/* Email Field */}
+                    <div className="space-y-2">
+                        <Label htmlFor="email" className="text-sm font-semibold text-foreground/80">
+                            {t('auth.email', 'Email address')}
+                        </Label>
+                        <Input
+                            id="email"
+                            type="email"
+                            required
+                            tabIndex={2}
+                            autoComplete="email"
+                            value={form.data.email}
+                            onChange={(e) => form.setData('email', e.target.value)}
+                            placeholder={t('auth.enter_email', 'Enter your email address')}
+                            leftIcon={<Mail className="h-5 w-5" />}
+                            className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
+                        />
+                        <InputError message={form.errors.email} />
+                    </div>
+
+                    {/* Terms Agreement */}
+                    <div className="text-sm text-muted-foreground bg-secondary/30 p-4 rounded-xl border border-border/30">
+                        <p>
+                            {t('auth.terms_agreement_start', 'By continuing, you agree to our')}{' '}
+                            <a href="#" className="underline font-medium text-primary hover:text-primary/80 transition-colors">
+                                {t('auth.terms', 'Terms of Service')}
+                            </a>{' '}
+                            {t('auth.and', 'and')}{' '}
+                            <a href="#" className="underline font-medium text-primary hover:text-primary/80 transition-colors">
+                                {t('auth.privacy_policy', 'Privacy Policy')}
+                            </a>
+                            .
                         </p>
                     </div>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-xl font-semibold text-gray-900 dark:text-white">
-                                {t('auth.create_account', 'Create Your Account')}
-                            </CardTitle>
-                            <CardDescription>
-                                {t('auth.magic_link_instructions', 'Enter your details to create an account. We\'ll send you a secure login link - no password needed!')}
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <form onSubmit={submit} className="space-y-6">
-                                {/* Name Input */}
-                                <div className="space-y-2">
-                                    <Label htmlFor="name" className="flex items-center gap-2">
-                                        <User className="w-4 h-4" />
-                                        {t('auth.legal_name', 'Legal Name')}
-                                    </Label>
-                                    <Input
-                                        id="name"
-                                        name="name"
-                                        type="text"
-                                        value={form.data.name}
-                                        onChange={(e) => form.setData('name', e.target.value)}
-                                        disabled={form.processing}
-                                        className={form.errors.name ? 'border-red-500' : ''}
-                                        placeholder={t('auth.enter_full_name', 'Enter your full name')}
-                                        autoComplete="name"
-                                        required
-                                    />
-                                    {form.errors.name && (
-                                        <p className="text-sm text-red-600 dark:text-red-400">{form.errors.name}</p>
-                                    )}
-                                </div>
+                    {/* Register Button */}
+                    <Button
+                        type="submit"
+                        className="w-full h-12 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-primary-foreground font-semibold rounded-xl shadow-lg hover:shadow-xl hover:shadow-primary/25 transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98] group"
+                        tabIndex={3}
+                        disabled={form.processing}
+                    >
+                        {form.processing ? (
+                            <>
+                                <LoaderCircle className="h-5 w-5 animate-spin mr-2" />
+                                {t('auth.sending', 'Sending magic link...')}
+                            </>
+                        ) : (
+                            <>
+                                <span>{t('auth.register_magic_link', 'Create Account with Magic Link')}</span>
+                                <Sparkles className="h-5 w-5 ml-2 group-hover:rotate-12 transition-transform duration-200" />
+                            </>
+                        )}
+                    </Button>
+                </div>
 
-                                {/* Email Input */}
-                                <div className="space-y-2">
-                                    <Label htmlFor="email" className="flex items-center gap-2">
-                                        <Mail className="w-4 h-4" />
-                                        {t('auth.email', 'Email')}
-                                    </Label>
-                                    <Input
-                                        id="email"
-                                        name="email"
-                                        type="email"
-                                        value={form.data.email}
-                                        onChange={(e) => form.setData('email', e.target.value)}
-                                        disabled={form.processing}
-                                        className={form.errors.email ? 'border-red-500' : ''}
-                                        placeholder={t('auth.enter_email', 'Enter your email address')}
-                                        autoComplete="email"
-                                        required
-                                    />
-                                    {form.errors.email && (
-                                        <p className="text-sm text-red-600 dark:text-red-400">{form.errors.email}</p>
-                                    )}
-                                </div>
-
-                                {/* Terms Agreement */}
-                                <div className="text-sm text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
-                                    <p>
-                                        {t('auth.terms_agreement_start', 'By continuing, you agree to our')}{' '}
-                                        <a href="#" className="underline font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400">
-                                            {t('auth.terms', 'Terms of Service')}
-                                        </a>{' '}
-                                        {t('auth.and', 'and')}{' '}
-                                        <a href="#" className="underline font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400">
-                                            {t('auth.privacy_policy', 'Privacy Policy')}
-                                        </a>
-                                        .
-                                    </p>
-                                </div>
-
-                                <Button
-                                    type="submit"
-                                    disabled={form.processing}
-                                    className="w-full"
-                                    size="lg"
-                                >
-                                    {form.processing ? (
-                                        <>
-                                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                                            {t('auth.sending', 'Sending...')}
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Sparkles className="w-4 h-4 mr-2" />
-                                            {t('auth.register_magic_link', 'Register with Magic Link')}
-                                        </>
-                                    )}
-                                </Button>
-                            </form>
-                        </CardContent>
-                    </Card>
-
-                    {/* Login Alternative */}
-                    <div className="text-center">
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                            {t('auth.prefer_password', 'Prefer password login?')}{' '}
-                            <Link
-                                href={route('login')}
-                                className="font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
-                            >
-                                {t('auth.login_with_password', 'Login with password')}
-                            </Link>
-                        </p>
+                {/* Divider */}
+                <div className="relative py-3">
+                    <div className="absolute inset-0 flex items-center">
+                        <div className="w-full border-t border-gradient-to-r from-transparent via-border to-transparent"></div>
+                    </div>
+                    <div className="relative flex justify-center">
+                        <span className="bg-card px-4 text-sm text-muted-foreground">
+                            {t('auth.prefer_password', 'Prefer password login?')}
+                        </span>
                     </div>
                 </div>
-            </div>
-        </>
+
+                {/* Login link */}
+                <div className="text-center">
+                    <Link
+                        href={route('login')}
+                        tabIndex={4}
+                        className="group inline-flex items-center justify-center w-full h-12 bg-secondary/50 hover:bg-secondary/80 text-secondary-foreground font-medium rounded-xl border border-border/50 hover:border-border transition-all duration-200 hover:shadow-md backdrop-blur-sm"
+                    >
+                        <span>{t('auth.login_with_password', 'Sign in with password')}</span>
+                        <ArrowRight className="h-4 w-4 ml-2 group-hover:translate-x-1 transition-transform duration-200" />
+                    </Link>
+                </div>
+            </form>
+        </AuthLayout>
     );
 };
 

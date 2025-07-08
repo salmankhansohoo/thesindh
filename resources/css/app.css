@@ -959,8 +959,37 @@ pre {
   top: 3px;
   width: calc(100% - 6px);
   height: calc(100% - 6px);
-  background: white;
+  background: oklch(1 0 0); /* Light mode: white */
   border-radius: calc(1.5rem - 3px);
+}
+
+/* Dark mode variant */
+.dark .auth-border-box::after {
+  background: oklch(0.09 0 0); /* Dark mode: dark background */
+}
+
+/* Enhanced dark mode colors for better visibility */
+.dark .auth-border-box::before,
+.dark .auth-border-glow::before {
+  background-image: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 305deg,
+    oklch(0.9 0.3 120 / 0.08) 310deg,
+    oklch(0.9 0.3 120 / 0.15) 315deg,
+    oklch(0.85 0.28 180 / 0.2) 320deg,
+    oklch(0.8 0.25 240 / 0.25) 325deg,
+    oklch(0.77 0.24 282.44 / 0.3) 330deg,
+    oklch(0.77 0.24 282.44 / 0.3) 335deg,
+    oklch(0.77 0.24 282.44 / 0.3) 340deg,
+    oklch(0.77 0.24 282.44 / 0.3) 345deg,
+    oklch(0.8 0.25 320 / 0.25) 350deg,
+    oklch(0.85 0.28 350 / 0.2) 355deg,
+    oklch(0.9 0.3 30 / 0.15) 360deg,
+    oklch(0.9 0.3 60 / 0.08) 365deg,
+    transparent 370deg,
+    transparent 360deg
+  );
 }
 
 /* Reduced motion support */

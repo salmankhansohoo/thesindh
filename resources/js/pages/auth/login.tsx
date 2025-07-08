@@ -19,9 +19,10 @@ type LoginForm = {
 interface LoginProps {
     status?: string;
     canResetPassword: boolean;
+    passwordlessEnabled?: boolean;
 }
 
-export default function Login({ status, canResetPassword }: LoginProps) {
+export default function Login({ status, canResetPassword, passwordlessEnabled }: LoginProps) {
     const { data, setData, post, processing, errors, reset } = useForm<Required<LoginForm>>({
         email: '',
         password: '',
@@ -141,33 +142,82 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                 <ArrowRight className="h-5 w-5 ml-2 group-hover:translate-x-1 transition-transform duration-200" />
                             </>
                         )}
-                    </Button>
-                </div>
-
-                {/* Divider */}
-                <div className="relative py-3">
-                    <div className="absolute inset-0 flex items-center">
-                        <div className="w-full border-t border-gradient-to-r from-transparent via-border to-transparent"></div>
-                    </div>
-                    <div className="relative flex justify-center">
-                        <span className="bg-card px-4 text-sm text-muted-foreground">
-                            New to our platform?
-                        </span>
-                    </div>
-                </div>
-
-                {/* Sign up link */}
-                <div className="text-center">
-                    <TextLink
-                        href={route('register')}
-                        tabIndex={5}
-                        className="group inline-flex items-center justify-center w-full h-12 bg-secondary/50 hover:bg-secondary/80 text-secondary-foreground font-medium rounded-xl border border-border/50 hover:border-border transition-all duration-200 hover:shadow-md backdrop-blur-sm"
-                    >
-                        <span>Create new account</span>
-                        <Sparkles className="h-4 w-4 ml-2 group-hover:rotate-12 transition-transform duration-200" />
-                    </TextLink>
-                </div>
+                    </Button>                </div>
             </form>
+
+            {/* Passwordless Login Section - Outside main form */}
+            {passwordlessEnabled && (
+                <>
+                    <div className="relative py-3">
+                        <div className="absolute inset-0 flex items-center">
+                            <div className="w-full border-t border-gradient-to-r from-transparent via-border to-transparent"></div>
+                        </div>
+                        <div className="relative flex justify-center">
+                            <span className="bg-card px-4 text-sm text-muted-foreground">
+                                Or continue with
+                            </span>
+                        </div>
+                    </div>
+
+                    <div className="space-y-4">
+                        <div className="text-center">
+                            <p className="text-sm text-muted-foreground mb-3">
+                                Skip the password - we'll send you a secure login link
+                            </p>
+                        </div>
+
+                        <div className="text-center space-y-2">
+                            <TextLink
+                                href={route('magic.login.create')}
+                                className="group inline-flex items-center justify-center w-full h-12 bg-gradient-to-r from-secondary to-secondary/80 hover:from-secondary/90 hover:to-secondary/70 text-secondary-foreground font-medium rounded-xl shadow-md hover:shadow-lg transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98]"
+                            >
+                                <Mail className="h-4 w-4 mr-2" />
+                                <span>Login with Magic Link</span>
+                                <Sparkles className="h-4 w-4 ml-2 group-hover:rotate-12 transition-transform duration-200" />
+                            </TextLink>
+                        </div>
+                    </div>
+                </>
+            )}
+
+            {/* Divider */}
+            <div className="relative py-3">
+                <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-gradient-to-r from-transparent via-border to-transparent"></div>
+                </div>
+                <div className="relative flex justify-center">
+                    <span className="bg-card px-4 text-sm text-muted-foreground">
+                        New to our platform?
+                    </span>
+                </div>
+            </div>
+
+            {/* Sign up link */}
+            <div className="text-center space-y-3">
+                <TextLink
+                    href={route('register')}
+                    tabIndex={5}
+                    className="group inline-flex items-center justify-center w-full h-12 bg-secondary/50 hover:bg-secondary/80 text-secondary-foreground font-medium rounded-xl border border-border/50 hover:border-border transition-all duration-200 hover:shadow-md backdrop-blur-sm"
+                >
+                    <span>Create new account</span>
+                    <Sparkles className="h-4 w-4 ml-2 group-hover:rotate-12 transition-transform duration-200" />
+                </TextLink>
+
+                {/* Magic Link Register Option */}
+                {passwordlessEnabled && (
+                    <div className="text-center space-y-2">
+                        <p className="text-sm text-muted-foreground">
+                            Prefer no password?{' '}
+                            <TextLink
+                                href={route('magic.register.create')}
+                                className="font-medium text-primary hover:text-primary/80 transition-colors"
+                            >
+                                Sign up with magic link
+                            </TextLink>
+                        </p>
+                    </div>
+                )}
+            </div>
         </AuthLayout>
     );
 }

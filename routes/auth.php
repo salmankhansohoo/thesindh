@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
+use App\Http\Controllers\Auth\MagicLinkController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
@@ -32,6 +33,28 @@ Route::middleware('guest')->group(function () {
 
     Route::post('reset-password', [NewPasswordController::class, 'store'])
         ->name('password.store');
+
+    // Magic Link Authentication Route (outside guest middleware)
+    Route::get('magic-link/{token}', [MagicLinkController::class, 'authenticate'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('magic.login.authenticate');
+
+    // Magic Link Authentication Routes
+    Route::get('register/magic-link', [MagicLinkController::class, 'create'])
+        ->name('magic.register.create');
+
+    Route::post('register/magic-link', [MagicLinkController::class, 'store'])
+        ->name('magic.register');
+
+    Route::get('login/magic-link', [MagicLinkController::class, 'createLogin'])
+        ->name('magic.login.create');
+
+    Route::post('login/magic-link', [MagicLinkController::class, 'login'])
+        ->name('magic.login.request');
+
+    Route::get('magic-link/{token}', [MagicLinkController::class, 'authenticate'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('magic.login.authenticate');
 });
 
 Route::middleware('auth')->group(function () {

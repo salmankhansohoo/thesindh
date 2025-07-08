@@ -21,8 +21,8 @@ export default function AuthSimpleLayout({ children, title, description }: Props
             {/* Main content */}
             <div className="relative z-10 w-full max-w-lg">                {/* Card with unique design and animated border */}
                 <div className="group relative overflow-hidden rounded-3xl">
-                    {/* Always visible white background */}
-                    <div className="absolute inset-0 bg-white rounded-3xl z-0"></div>
+                    {/* Dynamic background that adapts to theme */}
+                    <div className="absolute inset-0 bg-card rounded-3xl z-0"></div>
 
                     {/* Outer glow */}
                     <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/20 via-secondary/20 to-primary/20 rounded-3xl blur opacity-30 group-hover:opacity-50 transition duration-1000"></div>
@@ -61,7 +61,7 @@ export default function AuthSimpleLayout({ children, title, description }: Props
                                     {/* Description with better styling */}
                                     <div className="relative">
                                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-border to-transparent h-px top-1/2 -translate-y-1/2 opacity-20"></div>
-                                        <p className="relative bg-white px-4 text-muted-foreground text-sm leading-relaxed max-w-md mx-auto">
+                                        <p className="relative bg-card px-4 text-muted-foreground text-sm leading-relaxed max-w-md mx-auto">
                                             {description}
                                         </p>
                                     </div>
