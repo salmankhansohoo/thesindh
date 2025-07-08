@@ -1,1 +1,0 @@
-import{j as r}from"./app-Lok2JWcS.js";function e({className:s=""}){return r.jsx("span",{className:"absolute right-3 top-1/2 transform -translate-y-1/2 z-20",children:r.jsx("div",{className:`animate-spin rounded-full h-4 w-4 border-b-2 border-primary ${s}`})})}export{e as S};

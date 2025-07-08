@@ -76,7 +76,7 @@ export default function CustomizeContentManager({
     setSelectedElementId(elementId);
   };  const handleElementSettingsChange = (elementId: string, newSettings: Record<string, unknown>) => {
     console.log('Element settings changed:', elementId, newSettings);
-    
+
     const updateElementSettings = (elements: CanvasElement[], targetId: string, settings: Record<string, unknown>): CanvasElement[] => {
       return elements.map(element => {
         if (element.id === targetId) {
@@ -175,11 +175,19 @@ export default function CustomizeContentManager({
     // Open preview in new window/tab
     window.open(`/admin/content-manager/${contentType.slug}/${content.id}`, '_blank');
   };
+  // Generate the correct back URL based on content type kind
+  const getBackUrl = () => {
+    if (contentType.kind === 'collection') {
+      return `/admin/content-manager/collection/api::${contentType.api_id}`;
+    } else {
+      return `/admin/content-manager/single/api::${contentType.api_id}`;
+    }
+  };
 
   return (
     <PageBuilderLayout
       title={`Customize ${contentType.name}: ${content.title || content.name}`}
-      backUrl={`/admin/content/${contentType.slug}/${content.id}`}
+      backUrl={getBackUrl()}
       onSave={handleSave}
       onPreview={handlePreview}
       isSaving={isSaving}

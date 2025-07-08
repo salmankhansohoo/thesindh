@@ -1640,7 +1640,27 @@ class ContentManagerController extends Controller
                 ]);
                 break;
             case 'duplicate':
-                // Duplicate logic here
+                $entries = DB::table($contentType->table_name)
+                    ->whereIn('id', $entryIds)
+                    ->get();
+
+                foreach ($entries as $entry) {
+                    $data = (array) $entry;
+                    unset($data['id']); // Remove the primary key
+
+                    // Optionally, modify fields to indicate duplication
+                    if (isset($data['title'])) {
+                        $data['title'] .= ' (Copy)';
+                    }
+                    if (isset($data['slug'])) {
+                        $data['slug'] .= '-copy-' . uniqid();
+                    }
+
+                    $data['created_at'] = now();
+                    $data['updated_at'] = now();
+
+                    DB::table($contentType->table_name)->insert($data);
+                }
                 break;
         }
         

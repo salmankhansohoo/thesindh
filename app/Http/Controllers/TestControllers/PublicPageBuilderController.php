@@ -73,6 +73,7 @@ class PublicPageBuilderController extends Controller
                 'plural_name' => $contentType->plural_name,
                 'api_id' => $contentType->api_id,
                 'slug' => $contentType->api_id,
+                'kind' => $contentType->kind,
             ],
             'content' => $contentForInertia,
             'isPublicTest' => true,
@@ -116,7 +117,7 @@ class PublicPageBuilderController extends Controller
             // Update existing page builder data
             $content = $pageBuilderData->content ?? [];
             $content['elements'] = $request->elements;
-            
+
             $pageBuilderData->update([
                 'content' => $content,
                 'updated_by' => null,
@@ -124,7 +125,7 @@ class PublicPageBuilderController extends Controller
         }
 
         return response()->json([
-            'success' => true, 
+            'success' => true,
             'message' => 'Test page builder data saved successfully',
             'data' => $pageBuilderData
         ]);

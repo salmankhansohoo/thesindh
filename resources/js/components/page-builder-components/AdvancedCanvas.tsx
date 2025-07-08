@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   Eye,
   Copy,
@@ -83,15 +83,15 @@ export default function AdvancedCanvas({
     gridVisible: true,
     snapToGrid: true
   });
-  
+
   const [tool, setTool] = useState<'select' | 'pan'>('select');
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ visible: false, x: 0, y: 0 });
-  const [selectionBox, setSelectionBox] = useState<SelectionBox>({ 
-    start: { x: 0, y: 0 }, 
-    end: { x: 0, y: 0 }, 
-    active: false 
+  const [selectionBox, setSelectionBox] = useState<SelectionBox>({
+    start: { x: 0, y: 0 },
+    end: { x: 0, y: 0 },
+    active: false
   });
   const [multiSelection, setMultiSelection] = useState<string[]>([]);
   const [hoveredElementId, setHoveredElementId] = useState<string | null>(null);
@@ -113,7 +113,7 @@ export default function AdvancedCanvas({
         console.error('Error loading elements from localStorage:', error);
       }
     }
-  }, [contentType, contentId, storageKey, onElementsChange]);
+  }, [storageKey]); // Remove onElementsChange from dependencies
 
   // Save elements to localStorage whenever elements change
   useEffect(() => {
@@ -136,12 +136,12 @@ export default function AdvancedCanvas({
   // Calculate dynamic page height based on elements
   const pageHeight = useMemo(() => {
     if (!Array.isArray(elements) || elements.length === 0) return 1056; // Standard A4 height
-    
+
     const bottomMostElement = elements.reduce((maxBottom, element) => {
       const elementBottom = (element.position?.y || 0) + (element.size?.height || 0);
       return Math.max(maxBottom, elementBottom);
     }, 0);
-    
+
     // Add padding and ensure minimum height
     return Math.max(1056, bottomMostElement + 100);
   }, [elements]);
@@ -155,19 +155,22 @@ export default function AdvancedCanvas({
       const rect = canvasRef.current?.getBoundingClientRect();
       if (rect && rect.width > 0 && rect.height > 0) {
         const devicePixelRatio = window.devicePixelRatio || 1;
-        canvas.width = rect.width * devicePixelRatio;
-        canvas.height = rect.height * devicePixelRatio;
-        canvas.style.width = `${rect.width}px`;
-        canvas.style.height = `${rect.height}px`;
-        
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.scale(devicePixelRatio, devicePixelRatio);
+
+        // Only update if size actually changed
+        const newWidth = rect.width * devicePixelRatio;
+        const newHeight = rect.height * devicePixelRatio;
+
+        if (canvas.width !== newWidth || canvas.height !== newHeight) {
+          canvas.width = newWidth;
+          canvas.height = newHeight;
+          canvas.style.width = `${rect.width}px`;
+          canvas.style.height = `${rect.height}px`;
+
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.scale(devicePixelRatio, devicePixelRatio);
+          }
         }
-        
-        console.log('Canvas resized:', rect.width, 'x', rect.height, 'Device pixel ratio:', devicePixelRatio);
-      } else {
-        console.log('Canvas container not ready yet, rect:', rect);
       }
     };
 
@@ -176,23 +179,29 @@ export default function AdvancedCanvas({
       updateCanvasSize();
       // Try again after a short delay if still not sized
       setTimeout(updateCanvasSize, 100);
-      setTimeout(updateCanvasSize, 500);
     };
 
     initialResize();
 
-    // Listen for window resize
-    window.addEventListener('resize', updateCanvasSize);
+    // Listen for window resize with debouncing
+    let resizeTimeout: NodeJS.Timeout;
+    const debouncedResize = () => {
+      clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(updateCanvasSize, 100);
+    };
+
+    window.addEventListener('resize', debouncedResize);
 
     // Use ResizeObserver to detect when the canvas container changes size
     let resizeObserver: ResizeObserver | null = null;
     if (canvasRef.current) {
-      resizeObserver = new ResizeObserver(updateCanvasSize);
+      resizeObserver = new ResizeObserver(debouncedResize);
       resizeObserver.observe(canvasRef.current);
     }
 
     return () => {
-      window.removeEventListener('resize', updateCanvasSize);
+      clearTimeout(resizeTimeout);
+      window.removeEventListener('resize', debouncedResize);
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
@@ -240,183 +249,183 @@ export default function AdvancedCanvas({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Draw grid and overlays
+  // Draw grid and overlays - optimized to reduce frequent re-renders
   useEffect(() => {
     const canvas = overlayCanvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!ctx || !canvas) return;
 
-    const drawGrid = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
-      console.log('Drawing grid with dimensions:', width, height, 'Grid visible:', viewport.gridVisible, 'Zoom:', viewport.zoom);
-      
-      // Draw main grid lines - very subtle and thin
-      ctx.strokeStyle = 'rgba(156, 163, 175, 0.1)';
-      ctx.lineWidth = 0.25;
+    const draw = () => {
+      const drawGrid = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
+        // Draw main grid lines - very subtle and thin
+        ctx.strokeStyle = 'rgba(156, 163, 175, 0.1)';
+        ctx.lineWidth = 0.25;
 
-      const gridSize = GRID_SIZE * viewport.zoom;
-      const offsetX = viewport.pan.x % gridSize;
-      const offsetY = viewport.pan.y % gridSize;
+        const gridSize = GRID_SIZE * viewport.zoom;
+        const offsetX = viewport.pan.x % gridSize;
+        const offsetY = viewport.pan.y % gridSize;
 
-      console.log('Grid size:', gridSize, 'Offsets:', offsetX, offsetY);
-
-      ctx.beginPath();
-      for (let x = offsetX; x < width; x += gridSize) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-      }
-      for (let y = offsetY; y < height; y += gridSize) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-      }
-      ctx.stroke();
-
-      // Draw major grid lines every 5 units - slightly more visible but still subtle
-      ctx.strokeStyle = 'rgba(99, 102, 241, 0.15)';
-      ctx.lineWidth = 0.5;
-      
-      const majorGridSize = gridSize * 5;
-      const majorOffsetX = (viewport.pan.x % majorGridSize);
-      const majorOffsetY = (viewport.pan.y % majorGridSize);
-
-      ctx.beginPath();
-      for (let x = majorOffsetX; x < width; x += majorGridSize) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-      }
-      for (let y = majorOffsetY; y < height; y += majorGridSize) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-      }
-      ctx.stroke();
-
-      // Draw center axes - very subtle
-      if (viewport.zoom >= 0.5) {
-        const centerX = width / 2 + viewport.pan.x;
-        const centerY = height / 2 + viewport.pan.y;
-        
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.2)';
-        ctx.lineWidth = 0.5;
-        ctx.setLineDash([8, 8]);
-        
         ctx.beginPath();
-        // Vertical center line
-        if (centerX >= 0 && centerX <= width) {
-          ctx.moveTo(centerX, 0);
-          ctx.lineTo(centerX, height);
+        for (let x = offsetX; x < width; x += gridSize) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
         }
-        // Horizontal center line
-        if (centerY >= 0 && centerY <= height) {
-          ctx.moveTo(0, centerY);
-          ctx.lineTo(width, centerY);
+        for (let y = offsetY; y < height; y += gridSize) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
         }
         ctx.stroke();
-        ctx.setLineDash([]);
+
+        // Draw major grid lines every 5 units - slightly more visible but still subtle
+        ctx.strokeStyle = 'rgba(99, 102, 241, 0.15)';
+        ctx.lineWidth = 0.5;
+
+        const majorGridSize = gridSize * 5;
+        const majorOffsetX = (viewport.pan.x % majorGridSize);
+        const majorOffsetY = (viewport.pan.y % majorGridSize);
+
+        ctx.beginPath();
+        for (let x = majorOffsetX; x < width; x += majorGridSize) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+        }
+        for (let y = majorOffsetY; y < height; y += majorGridSize) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+        }
+        ctx.stroke();
+
+        // Draw center axes - very subtle
+        if (viewport.zoom >= 0.5) {
+          const centerX = width / 2 + viewport.pan.x;
+          const centerY = height / 2 + viewport.pan.y;
+
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.2)';
+          ctx.lineWidth = 0.5;
+          ctx.setLineDash([8, 8]);
+
+          ctx.beginPath();
+          // Vertical center line
+          if (centerX >= 0 && centerX <= width) {
+            ctx.moveTo(centerX, 0);
+            ctx.lineTo(centerX, height);
+          }
+          // Horizontal center line
+          if (centerY >= 0 && centerY <= height) {
+            ctx.moveTo(0, centerY);
+            ctx.lineTo(width, centerY);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      };
+
+      const drawSelectionBox = (ctx: CanvasRenderingContext2D) => {
+        const { start, end } = selectionBox;
+        ctx.strokeStyle = '#3b82f6';
+        ctx.fillStyle = 'rgba(59, 130, 246, 0.1)';
+        ctx.lineWidth = 1;
+
+        const x = Math.min(start.x, end.x);
+        const y = Math.min(start.y, end.y);
+        const width = Math.abs(end.x - start.x);
+        const height = Math.abs(end.y - start.y);
+
+        ctx.fillRect(x, y, width, height);
+        ctx.strokeRect(x, y, width, height);
+      };
+
+      const drawElementHighlight = (ctx: CanvasRenderingContext2D, element: CanvasElement) => {
+        if (!element.isVisible) return;
+
+        ctx.strokeStyle = '#3b82f6';
+        ctx.fillStyle = 'rgba(59, 130, 246, 0.1)';
+        ctx.lineWidth = 2;
+
+        const x = (element.position.x + viewport.pan.x) * viewport.zoom;
+        const y = (element.position.y + viewport.pan.y) * viewport.zoom;
+        const width = element.size.width * viewport.zoom;
+        const height = element.size.height * viewport.zoom;
+
+        // Selection highlight
+        ctx.fillRect(x - 2, y - 2, width + 4, height + 4);
+        ctx.strokeRect(x - 2, y - 2, width + 4, height + 4);
+
+        // Draw resize handles
+        drawResizeHandles(ctx, x, y, width, height);
+      };
+
+      const drawElementHover = (ctx: CanvasRenderingContext2D, element: CanvasElement) => {
+        if (!element.isVisible) return;
+
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 1;
+
+        const x = (element.position.x + viewport.pan.x) * viewport.zoom;
+        const y = (element.position.y + viewport.pan.y) * viewport.zoom;
+        const width = element.size.width * viewport.zoom;
+        const height = element.size.height * viewport.zoom;
+
+        ctx.strokeRect(x, y, width, height);
+      };
+
+      const drawResizeHandles = (ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) => {
+        ctx.fillStyle = '#3b82f6';
+        const handleSize = 8;
+
+        // Corner handles
+        const handles = [
+          { x: x - handleSize/2, y: y - handleSize/2 }, // top-left
+          { x: x + width - handleSize/2, y: y - handleSize/2 }, // top-right
+          { x: x - handleSize/2, y: y + height - handleSize/2 }, // bottom-left
+          { x: x + width - handleSize/2, y: y + height - handleSize/2 }, // bottom-right
+          { x: x + width/2 - handleSize/2, y: y - handleSize/2 }, // top-middle
+          { x: x + width/2 - handleSize/2, y: y + height - handleSize/2 }, // bottom-middle
+          { x: x - handleSize/2, y: y + height/2 - handleSize/2 }, // left-middle
+          { x: x + width - handleSize/2, y: y + height/2 - handleSize/2 }, // right-middle
+        ];
+
+        handles.forEach(handle => {
+          ctx.fillRect(handle.x, handle.y, handleSize, handleSize);
+        });
+      };
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Get the actual canvas display dimensions
+      const canvasRect = canvasRef.current?.getBoundingClientRect();
+      const displayWidth = canvasRect?.width || canvas.width;
+      const displayHeight = canvasRect?.height || canvas.height;
+
+      // Draw grid
+      if (viewport.gridVisible) {
+        drawGrid(ctx, displayWidth, displayHeight);
       }
-    };
 
-    const drawSelectionBox = (ctx: CanvasRenderingContext2D) => {
-      const { start, end } = selectionBox;
-      ctx.strokeStyle = '#3b82f6';
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.1)';
-      ctx.lineWidth = 1;
+      // Draw selection box
+      if (selectionBox.active) {
+        drawSelectionBox(ctx);
+      }
 
-      const x = Math.min(start.x, end.x);
-      const y = Math.min(start.y, end.y);
-      const width = Math.abs(end.x - start.x);
-      const height = Math.abs(end.y - start.y);
-
-      ctx.fillRect(x, y, width, height);
-      ctx.strokeRect(x, y, width, height);
-    };
-
-    const drawElementHighlight = (ctx: CanvasRenderingContext2D, element: CanvasElement) => {
-      if (!element.isVisible) return;
-
-      ctx.strokeStyle = '#3b82f6';
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.1)';
-      ctx.lineWidth = 2;
-
-      const x = (element.position.x + viewport.pan.x) * viewport.zoom;
-      const y = (element.position.y + viewport.pan.y) * viewport.zoom;
-      const width = element.size.width * viewport.zoom;
-      const height = element.size.height * viewport.zoom;
-
-      // Selection highlight
-      ctx.fillRect(x - 2, y - 2, width + 4, height + 4);
-      ctx.strokeRect(x - 2, y - 2, width + 4, height + 4);
-
-      // Draw resize handles
-      drawResizeHandles(ctx, x, y, width, height);
-    };
-
-    const drawElementHover = (ctx: CanvasRenderingContext2D, element: CanvasElement) => {
-      if (!element.isVisible) return;
-
-      ctx.strokeStyle = '#10b981';
-      ctx.lineWidth = 1;
-
-      const x = (element.position.x + viewport.pan.x) * viewport.zoom;
-      const y = (element.position.y + viewport.pan.y) * viewport.zoom;
-      const width = element.size.width * viewport.zoom;
-      const height = element.size.height * viewport.zoom;
-
-      ctx.strokeRect(x, y, width, height);
-    };
-
-    const drawResizeHandles = (ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) => {
-      ctx.fillStyle = '#3b82f6';
-      const handleSize = 8;
-
-      // Corner handles
-      const handles = [
-        { x: x - handleSize/2, y: y - handleSize/2 }, // top-left
-        { x: x + width - handleSize/2, y: y - handleSize/2 }, // top-right
-        { x: x - handleSize/2, y: y + height - handleSize/2 }, // bottom-left
-        { x: x + width - handleSize/2, y: y + height - handleSize/2 }, // bottom-right
-        { x: x + width/2 - handleSize/2, y: y - handleSize/2 }, // top-middle
-        { x: x + width/2 - handleSize/2, y: y + height - handleSize/2 }, // bottom-middle
-        { x: x - handleSize/2, y: y + height/2 - handleSize/2 }, // left-middle
-        { x: x + width - handleSize/2, y: y + height/2 - handleSize/2 }, // right-middle
-      ];
-
-      handles.forEach(handle => {
-        ctx.fillRect(handle.x, handle.y, handleSize, handleSize);
+      // Draw element highlights
+      selectedElements.forEach(element => {
+        drawElementHighlight(ctx, element);
       });
+
+      if (hoveredElementId) {
+        const hoveredElement = Array.isArray(elements) ? elements.find(el => el.id === hoveredElementId) : null;
+        if (hoveredElement) {
+          drawElementHover(ctx, hoveredElement);
+        }
+      }
     };
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    draw();
 
-    // Get the actual canvas display dimensions
-    const canvasRect = canvasRef.current?.getBoundingClientRect();
-    const displayWidth = canvasRect?.width || canvas.width;
-    const displayHeight = canvasRect?.height || canvas.height;
-
-    console.log('Canvas drawing - Grid visible:', viewport.gridVisible, 'Canvas size:', displayWidth, 'x', displayHeight);
-
-    // Draw grid
-    if (viewport.gridVisible) {
-      console.log('About to draw grid...');
-      drawGrid(ctx, displayWidth, displayHeight);
-      console.log('Grid drawing completed');
-    }
-
-    // Draw selection box
-    if (selectionBox.active) {
-      drawSelectionBox(ctx);
-    }
-
-    // Draw element highlights
-    selectedElements.forEach(element => {
-      drawElementHighlight(ctx, element);
-    });
-
-    if (hoveredElementId) {
-      const hoveredElement = Array.isArray(elements) ? elements.find(el => el.id === hoveredElementId) : null;
-      if (hoveredElement) {
-        drawElementHover(ctx, hoveredElement);
-      }
-    }
-  }, [viewport, selectionBox, selectedElements, hoveredElementId, elements]);
+    return () => {
+      // No cleanup needed for immediate draw
+    };
+  }, [viewport.gridVisible, viewport.zoom, viewport.pan.x, viewport.pan.y, selectionBox, selectedElements, hoveredElementId, elements]);
 
   const snapToGrid = (value: number): number => {
     if (!viewport.snapToGrid) return value;
@@ -430,7 +439,7 @@ export default function AdvancedCanvas({
 
     // Find element at position (reverse order for top-to-bottom selection)
     if (!Array.isArray(elements)) return null;
-    
+
     for (let i = elements.length - 1; i >= 0; i--) {
       const element = elements[i];
       if (!element.isVisible) continue;
@@ -467,7 +476,7 @@ export default function AdvancedCanvas({
 
     // Check if clicking on an element
     const clickedElement = getElementAtPosition(x, y);
-    
+
     if (clickedElement) {
       // Handle element selection
       if (e.ctrlKey || e.metaKey) {
@@ -534,7 +543,7 @@ export default function AdvancedCanvas({
       // Move selected elements
       const elementsToMove = selectedElementId ? [selectedElementId] : multiSelection;
       if (!Array.isArray(elements)) return;
-      
+
       const updatedElements = elements.map(element => {
         if (elementsToMove.includes(element.id)) {
           return {
@@ -622,10 +631,10 @@ export default function AdvancedCanvas({
 
     try {
       const data = JSON.parse(e.dataTransfer.getData('application/json'));
-      
+
       if (data) {
         let newElement: CanvasElement;
-        
+
         if (data.type === 'container' || data.elementType === 'container') {
           // Create container with full width
           newElement = {
@@ -695,7 +704,7 @@ export default function AdvancedCanvas({
 
   const duplicateElements = (elementIds: string[]) => {
     if (!Array.isArray(elements)) return;
-    
+
     const elementsToDuplicate = elements.filter(el => elementIds.includes(el.id));
     const duplicatedElements = elementsToDuplicate.map(element => ({
       ...element,
@@ -706,13 +715,13 @@ export default function AdvancedCanvas({
       },
       isSelected: false
     }));
-    
+
     onElementsChange([...(Array.isArray(elements) ? elements : []), ...duplicatedElements]);
   };
 
   const deleteElements = (elementIds: string[]) => {
     if (!Array.isArray(elements)) return;
-    
+
     const updatedElements = elements.filter(el => !elementIds.includes(el.id));
     onElementsChange(updatedElements);
     setMultiSelection([]);
@@ -721,7 +730,7 @@ export default function AdvancedCanvas({
 
   const toggleElementVisibility = (elementIds: string[]) => {
     if (!Array.isArray(elements)) return;
-    
+
     const updatedElements = elements.map(element => {
       if (elementIds.includes(element.id)) {
         return { ...element, isVisible: !element.isVisible };
@@ -742,7 +751,7 @@ export default function AdvancedCanvas({
 
   const addSectionToContainer = (containerId: string) => {
     if (!Array.isArray(elements)) return;
-    
+
     const container = elements.find(el => el.id === containerId);
     if (!container) return;
 
@@ -783,12 +792,12 @@ export default function AdvancedCanvas({
   };
 
   // Element Action Buttons Component
-  const ElementActionButtons = ({ 
-    element, 
-    onDuplicate, 
-    onDelete, 
-    onToggleVisibility, 
-    onAddSection 
+  const ElementActionButtons = ({
+    element,
+    onDuplicate,
+    onDelete,
+    onToggleVisibility,
+    onAddSection
   }: {
     element: CanvasElement;
     onDuplicate: () => void;
@@ -841,8 +850,8 @@ export default function AdvancedCanvas({
           <div className="flex items-center bg-gray-50 dark:bg-gray-700 rounded-lg p-1 border border-gray-200 dark:border-gray-600">
             <button
               onClick={() => setTool('select')}
-              className={`p-2 rounded text-xs font-medium transition-all ${tool === 'select' 
-                ? 'bg-blue-500 text-white shadow-md' 
+              className={`p-2 rounded text-xs font-medium transition-all ${tool === 'select'
+                ? 'bg-blue-500 text-white shadow-md'
                 : 'hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-300'}`}
               title="Select Tool (V)"
             >
@@ -850,8 +859,8 @@ export default function AdvancedCanvas({
             </button>
             <button
               onClick={() => setTool('pan')}
-              className={`p-2 rounded text-xs font-medium transition-all ${tool === 'pan' 
-                ? 'bg-blue-500 text-white shadow-md' 
+              className={`p-2 rounded text-xs font-medium transition-all ${tool === 'pan'
+                ? 'bg-blue-500 text-white shadow-md'
                 : 'hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-300'}`}
               title="Pan Tool (H)"
             >
@@ -893,8 +902,8 @@ export default function AdvancedCanvas({
           <div className="flex items-center space-x-2">
             <button
               onClick={() => setViewport(prev => ({ ...prev, gridVisible: !prev.gridVisible }))}
-              className={`p-2 rounded transition-all ${viewport.gridVisible 
-                ? 'bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400 shadow-sm' 
+              className={`p-2 rounded transition-all ${viewport.gridVisible
+                ? 'bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400 shadow-sm'
                 : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300'}`}
               title={`Grid ${viewport.gridVisible ? 'ON' : 'OFF'} (Press G to toggle)`}
             >
@@ -903,8 +912,8 @@ export default function AdvancedCanvas({
 
             <button
               onClick={() => setViewport(prev => ({ ...prev, snapToGrid: !prev.snapToGrid }))}
-              className={`p-2 rounded transition-all ${viewport.snapToGrid 
-                ? 'bg-green-100 dark:bg-green-900 text-green-600 dark:text-green-400 shadow-sm' 
+              className={`p-2 rounded transition-all ${viewport.snapToGrid
+                ? 'bg-green-100 dark:bg-green-900 text-green-600 dark:text-green-400 shadow-sm'
                 : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300'}`}
               title="Snap to Grid (Shift+G)"
             >
@@ -971,15 +980,15 @@ export default function AdvancedCanvas({
             {/* Page area with standard height */}
             <div className={`bg-white dark:bg-gray-800 shadow-2xl w-full max-w-5xl mx-auto relative border border-gray-200 dark:border-gray-700 transition-all duration-200 ${
               isDraggedOver ? 'border-blue-400 dark:border-blue-500 shadow-lg' : ''
-            }`} style={{ 
+            }`} style={{
               height: `${pageHeight}px`
             }}>
               {/* Elementor-like page background */}
               <div className="absolute inset-0 bg-gradient-to-br from-gray-50 to-white dark:from-gray-800 dark:to-gray-900"></div>
-              
+
               {/* CSS Grid overlay */}
               {viewport.gridVisible && (
-                <div 
+                <div
                   className="absolute inset-0 pointer-events-none z-[5]"
                   style={{
                     backgroundImage: `
@@ -998,7 +1007,7 @@ export default function AdvancedCanvas({
                   }}
                 />
               )}
-              
+
               {/* Elements container with padding */}
               <div className="relative z-10 p-6">
                 {/* Elements */}
@@ -1006,11 +1015,11 @@ export default function AdvancedCanvas({
                   // Ensure element has required properties
                   const position = element.position || { x: 50, y: 50 };
                   const size = element.size || { width: 300, height: 100 };
-                  
+
                   return (
                     <div
                       key={element.id}
-                      className={`absolute transition-all duration-200 group ${!element.isVisible ? 'opacity-50' : ''} 
+                      className={`absolute transition-all duration-200 group ${!element.isVisible ? 'opacity-50' : ''}
                         ${element.id === selectedElementId ? 'ring-2 ring-blue-500 ring-opacity-50' : ''}
                         hover:ring-1 hover:ring-blue-300 hover:ring-opacity-30`}
                       style={{
@@ -1033,8 +1042,8 @@ export default function AdvancedCanvas({
 
                       {/* Element content */}
                       <div className={`w-full h-full relative ${
-                        element.type === 'container' 
-                          ? 'bg-blue-50 dark:bg-blue-900/20 border-2 border-dashed border-blue-300 dark:border-blue-600 rounded-lg' 
+                        element.type === 'container'
+                          ? 'bg-blue-50 dark:bg-blue-900/20 border-2 border-dashed border-blue-300 dark:border-blue-600 rounded-lg'
                           : element.type === 'section'
                           ? 'bg-green-50 dark:bg-green-900/20 border-2 border-dashed border-green-300 dark:border-green-600 rounded-lg'
                           : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg'
@@ -1052,7 +1061,7 @@ export default function AdvancedCanvas({
                             {element.children.map(child => (
                               <div
                                 key={child.id}
-                                className={`relative mb-4 transition-all duration-200 group ${!child.isVisible ? 'opacity-50' : ''} 
+                                className={`relative mb-4 transition-all duration-200 group ${!child.isVisible ? 'opacity-50' : ''}
                                   ${child.id === selectedElementId ? 'ring-2 ring-green-500 ring-opacity-50' : ''}
                                   hover:ring-1 hover:ring-green-300 hover:ring-opacity-30`}
                                 style={{
@@ -1105,8 +1114,8 @@ export default function AdvancedCanvas({
                 {/* Empty state with drag and drop area */}
                 {(!Array.isArray(elements) || elements.length === 0) && (
                   <div className={`h-full min-h-[400px] flex items-center justify-center transition-all duration-200 ${
-                    isDraggedOver 
-                      ? 'bg-blue-50 dark:bg-blue-900/20 border-2 border-dashed border-blue-400 dark:border-blue-500 m-4 rounded-lg' 
+                    isDraggedOver
+                      ? 'bg-blue-50 dark:bg-blue-900/20 border-2 border-dashed border-blue-400 dark:border-blue-500 m-4 rounded-lg'
                       : 'text-gray-400'
                   }`}>
                     <div className="text-center p-8">

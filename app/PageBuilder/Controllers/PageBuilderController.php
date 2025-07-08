@@ -99,6 +99,7 @@ class PageBuilderController extends Controller
                 'plural_name' => $contentType->plural_name,
                 'api_id' => $contentType->api_id,
                 'slug' => $contentType->api_id, // Use api_id as slug
+                'kind' => $contentType->kind, // Add the kind field for routing
             ],
             'content' => $dynamicContent ? [
                 'id' => $dynamicContent->id,
@@ -144,9 +145,24 @@ class PageBuilderController extends Controller
         ]);
 
         return Inertia::render('Customize/DynamicContent', [
-            'entry' => $pageBuilderData,
-            'contentType' => $contentTypeModel,
-            'builderData' => $pageBuilderData,
+            'contentType' => [
+                'id' => $contentTypeModel->id,
+                'name' => $contentTypeModel->name,
+                'singular_name' => $contentTypeModel->singular_name,
+                'plural_name' => $contentTypeModel->plural_name,
+                'api_id' => $contentTypeModel->api_id,
+                'slug' => $contentTypeModel->api_id, // Use api_id as slug
+                'kind' => $contentTypeModel->kind, // Add the kind field for routing
+            ],
+            'content' => [
+                'id' => $pageBuilderData->content_id,
+                'title' => $pageBuilderData->title,
+                'name' => $pageBuilderData->title,
+                'slug' => $pageBuilderData->slug,
+                'data' => [],
+                'status' => $pageBuilderData->status,
+                'page_builder_data' => $pageBuilderData,
+            ],
         ]);
     }
 
