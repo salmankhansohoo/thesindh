@@ -25,7 +25,7 @@ import Pagination from '@/components/Pagination';
 import { Checkbox } from '@/components/ui/checkbox';
 import { motion, AnimatePresence } from 'framer-motion';
 import { debounce } from 'lodash';
-import TabbedTable from '@/components/TabbedTable.js';
+import TabbedTable from '@/components/TabbedTable';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -504,6 +504,17 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
     </div>
   );
 
+  // Add this handler inside the component:
+  const handleConfirmBulkDelete = () => {
+    router.post(
+      route('admin.content-manager.collection.bulk-action', contentType.api_id),
+      { action: 'delete_permanently', entries: bulkIdsToDelete },
+      { preserveScroll: true }
+    );
+    setConfirmBulkDeleteOpen(false);
+    setBulkIdsToDelete([]);
+  };
+
   return (
     <ContentSidebarLayout
       sidebar={
@@ -571,6 +582,27 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
           onSearchChange={handleSearchChange}
         />
       </div>
+
+      {/* Confirmation Dialog */}
+      <AlertDialog open={confirmBulkDeleteOpen} onOpenChange={setConfirmBulkDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Permanently</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to permanently delete the selected items? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setConfirmBulkDeleteOpen(false)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-600 hover:bg-red-700 focus:ring-red-500"
+              onClick={handleConfirmBulkDelete}
+            >
+              Delete Permanently
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </ContentSidebarLayout>
   );
 }

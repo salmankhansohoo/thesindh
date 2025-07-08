@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, ChevronDown, X, Trash2, Undo2, MoreVertical } from 'lucide-react';
+import { Search, ChevronDown, X, Trash2, Undo2, MoreVertical, CheckSquare, Square } from 'lucide-react';
 import Pagination from '@/components/Pagination';
 import { Link } from '@inertiajs/react';
 import {
@@ -21,34 +21,7 @@ import {
   AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
 import Spinner from '@/components/ui/Spinner';
-
-const AnimatedCheckbox: React.FC<React.ComponentProps<typeof Checkbox>> = (props) => (
-  <Checkbox {...props} className={props.className}>
-    <AnimatePresence>
-      {props.checked && (
-        <motion.span
-          initial={{ scale: 0, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0, opacity: 0 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-          className="absolute inset-0 flex items-center justify-center"
-        >
-          <svg className="h-3.5 w-3.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <motion.path
-              initial={{ pathLength: 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: 0.2 }}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={3}
-              d="M5 13l4 4L19 7"
-            />
-          </svg>
-        </motion.span>
-      )}
-    </AnimatePresence>
-  </Checkbox>
-);
+import BlueCheckbox from '@/components/ui/blue-checkbox';
 
 interface Column<RowType> {
   label: string;
@@ -414,9 +387,10 @@ const TabbedTable = <RowType extends { id: number | string }>({
                 <TableRow className="bg-white/80 dark:bg-neutral-900/80">
                   {selectable && hasRegularRows && (
                     <TableHead className="w-[32px] py-2 px-3">
-                      <AnimatedCheckbox
-                        checked={isAllSelected || isIndeterminate}
-                        onCheckedChange={handleSelectAll}
+                      <BlueCheckbox
+                        checked={isAllSelected}
+                        indeterminate={isIndeterminate}
+                        onClick={() => handleSelectAll(isAllSelected ? false : true)}
                         aria-label="Select all"
                       />
                     </TableHead>
@@ -448,9 +422,9 @@ const TabbedTable = <RowType extends { id: number | string }>({
                       >
                         {selectable && !row.isSectionHeader && (
                           <TableCell className="py-2 px-3">
-                            <AnimatedCheckbox
+                            <BlueCheckbox
                               checked={selectedIds.includes(row.id)}
-                              onCheckedChange={checked => handleSelectRow(row.id, !!checked)}
+                              onClick={() => handleSelectRow(row.id, !selectedIds.includes(row.id))}
                               aria-label={`Select row ${row.id}`}
                             />
                           </TableCell>
@@ -546,9 +520,9 @@ const TabbedTable = <RowType extends { id: number | string }>({
                         <>
                           {selectable && (
                             <div className="flex items-center mb-2">
-                              <AnimatedCheckbox
+                              <BlueCheckbox
                                 checked={selectedIds.includes(row.id)}
-                                onCheckedChange={checked => handleSelectRow(row.id, !!checked)}
+                                onClick={() => handleSelectRow(row.id, !selectedIds.includes(row.id))}
                                 aria-label={`Select row ${row.id}`}
                                 className="mr-2"
                               />

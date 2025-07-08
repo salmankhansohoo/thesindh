@@ -1662,6 +1662,9 @@ class ContentManagerController extends Controller
                     DB::table($contentType->table_name)->insert($data);
                 }
                 break;
+            case 'delete_permanently':
+                DB::table($contentType->table_name)->whereIn('id', $entryIds)->delete();
+                break;
         }
         
         return redirect()->back()->with('success', 'Bulk action completed successfully.');
