@@ -11,8 +11,6 @@ import {
   MousePointer,
   Hand,
   Square,
-  Settings,
-  Move,
   Plus,
   EyeOff
 } from 'lucide-react';
@@ -96,6 +94,7 @@ export default function AdvancedCanvas({
   const [multiSelection, setMultiSelection] = useState<string[]>([]);
   const [hoveredElementId, setHoveredElementId] = useState<string | null>(null);
   const [isDraggedOver, setIsDraggedOver] = useState(false);
+  const [manualHeight, setManualHeight] = useState<number | null>(null); // For manual height adjustment
 
   // Local storage key based on content type and ID
   const storageKey = `pagebuilder_${contentType || 'default'}_${contentId || 'default'}`;
@@ -127,24 +126,77 @@ export default function AdvancedCanvas({
     }
   }, [elements, storageKey]);
 
+  // Load manual height from localStorage
+  useEffect(() => {
+    const heightKey = `${storageKey}_height`;
+    const savedHeight = localStorage.getItem(heightKey);
+    if (savedHeight) {
+      try {
+        const height = parseInt(savedHeight);
+        if (height >= 400) {
+          setManualHeight(height);
+        }
+      } catch (error) {
+        console.error('Error loading height from localStorage:', error);
+      }
+    }
+  }, [storageKey]);
+
+  // Save manual height to localStorage
+  useEffect(() => {
+    const heightKey = `${storageKey}_height`;
+    if (manualHeight) {
+      localStorage.setItem(heightKey, manualHeight.toString());
+    } else {
+      localStorage.removeItem(heightKey);
+    }
+  }, [manualHeight, storageKey]);
+
   // Performance optimization: memoize selected elements
   const selectedElements = useMemo(() => {
     if (!Array.isArray(elements)) return [];
     return elements.filter(el => multiSelection.includes(el.id) || el.id === selectedElementId);
-  }, [elements, multiSelection, selectedElementId]);
-
-  // Calculate dynamic page height based on elements
+  }, [elements, multiSelection, selectedElementId]);  // Calculate dynamic page height based on elements with proper default height
   const pageHeight = useMemo(() => {
-    if (!Array.isArray(elements) || elements.length === 0) return 1056; // Standard A4 height
+    // If manual height is set, use it as the minimum
+    if (manualHeight) {
+      if (!Array.isArray(elements) || elements.length === 0) {
+        return manualHeight;
+      }
+
+      const bottomMostElement = elements.reduce((maxBottom, element) => {
+        const elementBottom = (element.position?.y || 0) + (element.size?.height || 0);
+        return Math.max(maxBottom, elementBottom);
+      }, 0);
+
+      return Math.max(manualHeight, bottomMostElement + 200);
+    }
+
+    // Get viewport height and set a reasonable default based on screen size
+    const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
+
+    // Responsive default heights based on viewport size
+    let defaultHeight;
+    if (viewportHeight >= 1080) {
+      defaultHeight = 1200; // Large screens get more canvas space
+    } else if (viewportHeight >= 768) {
+      defaultHeight = Math.max(800, Math.floor(viewportHeight * 0.85)); // Medium screens
+    } else {
+      defaultHeight = Math.max(600, Math.floor(viewportHeight * 0.75)); // Small screens
+    }
+
+    if (!Array.isArray(elements) || elements.length === 0) {
+      return defaultHeight; // Use responsive default height
+    }
 
     const bottomMostElement = elements.reduce((maxBottom, element) => {
       const elementBottom = (element.position?.y || 0) + (element.size?.height || 0);
       return Math.max(maxBottom, elementBottom);
     }, 0);
 
-    // Add padding and ensure minimum height
-    return Math.max(1056, bottomMostElement + 100);
-  }, [elements]);
+    // Add padding and ensure minimum height (either default or content-based)
+    return Math.max(defaultHeight, bottomMostElement + 200);
+  }, [elements, manualHeight]);
 
   // Initialize canvas overlay for drawing grid and selection
   useEffect(() => {
@@ -417,6 +469,21 @@ export default function AdvancedCanvas({
       }
     }
   }, [viewport, selectionBox, selectedElements, hoveredElementId, elements]);
+
+  // Window resize listener to update canvas height responsively
+  useEffect(() => {
+    const handleResize = () => {
+      // Force re-calculation of pageHeight by updating a dependency
+      // Only if manual height is not set (auto mode)
+      if (!manualHeight) {
+        // Trigger a re-render to recalculate the pageHeight
+        setViewport(prev => ({ ...prev }));
+      }
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [manualHeight]);
 
   const snapToGrid = (value: number): number => {
     if (!viewport.snapToGrid) return value;
@@ -886,6 +953,61 @@ export default function AdvancedCanvas({
               <RotateCcw className="h-4 w-4 text-gray-600 dark:text-gray-300" />
             </button>
           </div>
+
+          {/* Canvas Height controls */}
+          <div className="flex items-center space-x-2 bg-gray-50 dark:bg-gray-700 rounded-lg px-3 py-1 border border-gray-200 dark:border-gray-600">
+            <span className="text-xs text-gray-600 dark:text-gray-400 font-medium">Height:</span>
+            <input
+              type="number"
+              value={manualHeight || Math.floor(pageHeight)}
+              onChange={(e) => {
+                const value = parseInt(e.target.value);
+                if (value >= 400) { // Minimum height
+                  setManualHeight(value);
+                }
+              }}
+              className="w-16 px-2 py-1 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+              min="400"
+              step="100"
+              title="Canvas Height in pixels"
+            />
+            <span className="text-xs text-gray-500 dark:text-gray-400">px</span>
+
+            {/* Height presets */}
+            <div className="flex items-center space-x-1 border-l border-gray-300 dark:border-gray-600 pl-2">
+              <button
+                onClick={() => setManualHeight(1080)}
+                className="px-2 py-1 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                title="HD Height (1080px)"
+              >
+                HD
+              </button>
+              <button
+                onClick={() => setManualHeight(1440)}
+                className="px-2 py-1 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                title="QHD Height (1440px)"
+              >
+                QHD
+              </button>
+              <button
+                onClick={() => setManualHeight(2160)}
+                className="px-2 py-1 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                title="4K Height (2160px)"
+              >
+                4K
+              </button>
+            </div>
+
+            {manualHeight && (
+              <button
+                onClick={() => setManualHeight(null)}
+                className="p-1 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                title="Reset to Auto Height"
+              >
+                <RotateCcw className="h-3 w-3" />
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center space-x-4">
@@ -927,6 +1049,13 @@ export default function AdvancedCanvas({
               </span>
             </div>
           )}
+
+          {/* Canvas Height Status */}
+          <div className="bg-gray-100 dark:bg-gray-700 px-3 py-1 rounded-lg">
+            <span className="text-xs text-gray-600 dark:text-gray-400">
+              Canvas: {Math.floor(pageHeight)}px {manualHeight ? '(Manual)' : '(Auto)'}
+            </span>
+          </div>
 
           {/* Reset Canvas Button */}
           <button
@@ -1104,7 +1233,7 @@ export default function AdvancedCanvas({
 
                 {/* Empty state with drag and drop area */}
                 {(!Array.isArray(elements) || elements.length === 0) && (
-                  <div className={`h-full min-h-[400px] flex items-center justify-center transition-all duration-200 ${
+                  <div className={`h-full flex items-center justify-center transition-all duration-200 ${
                     isDraggedOver
                       ? 'bg-blue-50 dark:bg-blue-900/20 border-2 border-dashed border-blue-400 dark:border-blue-500 m-4 rounded-lg'
                       : 'text-gray-400'
