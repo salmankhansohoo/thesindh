@@ -1,5 +1,7 @@
 import React from 'react';
 import { Head, usePage } from '@inertiajs/react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import type { Language } from '@/types';
 import { type SharedData } from '@/types';
 import LanguageSwitcher from '@/components/Frontend/LanguageSwitcher';
 import FontProvider from '@/components/Frontend/FontProvider';
@@ -68,7 +70,10 @@ interface Props {
 
 export default function ContentManagerView({ contentType, entry, url, isPreview = false, pageBuilderData }: Props) {
   // Get frontend settings and language data from global page props
-  const { frontendSettings, languages = [], currentLanguage, translations = {} } = usePage<SharedData>().props;
+  const { frontendSettings, translations = {} } = usePage<SharedData>().props;
+  const { languages: ctxLanguages = [], currentLanguage: ctxCurrentLanguage } = useLanguage();
+  const languages = ctxLanguages as Language[];
+  const currentLanguage = ctxCurrentLanguage as Language | undefined;
   
   // Helper function to get display value from entry data
   const getDisplayValue = (entry: ContentManagerEntry): string => {

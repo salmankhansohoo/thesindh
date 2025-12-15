@@ -215,13 +215,15 @@ class TranslationService
      */
     public function loadFrontendTranslationsForLanguage(string $langCode): array
     {
-        $cacheKey = "translations.frontend.{$langCode}";
+        $frontendPath = resource_path("lang/{$langCode}/frontend.php");
+
+        // Bust cache when translation file changes by using filemtime in the key
+        $version = File::exists($frontendPath) ? File::lastModified($frontendPath) : time();
+        $cacheKey = "translations.frontend.{$langCode}.{$version}";
         
-        return Cache::remember($cacheKey, 3600, function () use ($langCode) {
+        return Cache::remember($cacheKey, 3600, function () use ($frontendPath) {
             $translations = [];
             
-            // Load frontend.php translations
-            $frontendPath = resource_path("lang/{$langCode}/frontend.php");
             if (File::exists($frontendPath)) {
                 $content = File::getRequire($frontendPath);
                 if (is_array($content)) {
@@ -338,7 +340,20 @@ class TranslationService
     public function getCurrentLanguage(): ?Language
     {
         $isAdmin = $this->isAdminContext();
+        
+        // Use context-specific session key
+        $sessionKey = $isAdmin ? 'admin_locale' : 'frontend_locale';
+        
+        // Check if user has selected a language in session (context-specific)
+        $sessionLangCode = session($sessionKey);
+        if ($sessionLangCode) {
+            $sessionLanguage = Language::where('code', $sessionLangCode)->first();
+            if ($sessionLanguage) {
+                return $sessionLanguage;
+            }
+        }
 
+        // Fallback to default language for the context
         if ($isAdmin) {
             $defaultLanguage = Language::adminDefault()->first();
         } else {
@@ -413,10 +428,12 @@ class TranslationService
             return false;
         }
 
-        // Set session locale
+        // Set session locale with context-specific key
         if (function_exists('session')) {
             try {
-                session(['locale' => $langCode]);
+                // Use separate session keys for admin and frontend
+                $sessionKey = $isAdmin ? 'admin_locale' : 'frontend_locale';
+                session([$sessionKey => $langCode]);
             } catch (\Exception $e) {
                 // Session might not be available
             }

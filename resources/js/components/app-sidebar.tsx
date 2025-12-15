@@ -26,7 +26,8 @@ import {
   Database,
   FolderOpen,
   Layout,
-  Layers3
+  Layers3,
+  MessageCircle
 } from 'lucide-react';
 import AppLogo from './app-logo';
 import ContentTypeService, { refreshContentTypeNavigation } from '@/services/contentTypeService';
@@ -150,6 +151,15 @@ export function AppSidebar() {
             href: route('admin.media.index'),
             icon: Image,
             isVisible: hasPermission('view-media'),
+        },
+
+        // Chat Management
+        {
+            title: 'Chat',
+            href: route('admin.chat.index'),
+            icon: MessageCircle,
+            isVisible: hasPermission('access-admin'),
+            badge: (usePage().props as any).unreadChatCount || 0,
         },
 
         // Legacy Content (keeping existing structure)

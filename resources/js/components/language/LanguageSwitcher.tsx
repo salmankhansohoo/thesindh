@@ -173,7 +173,7 @@ export default function LanguageSwitcher({
   // Compact variant - just flags without dropdown
   if (variant === 'compact') {
     return (
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 chat-en">
         {activeLanguages.map((language) => {
           const flagDisplay = language.flag || language.flag_emoji || language.flag_display || '🌐';
           return (
@@ -197,7 +197,7 @@ export default function LanguageSwitcher({
   // Inline variant - show all languages as buttons
   if (variant === 'inline') {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 chat-en">
         {activeLanguages.map((language) => (
           <Button
             key={language.id}
@@ -216,28 +216,29 @@ export default function LanguageSwitcher({
 
   // Dropdown variants (header, sidebar)
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant={variant === 'sidebar' ? 'ghost' : 'outline'}
-          size={variant === 'sidebar' ? 'sm' : 'default'}
-          className={`
-            flex items-center gap-2
-            ${variant === 'sidebar' ? 'w-full justify-start' : ''}
-            ${variant === 'header' ? 'border-0' : ''}
-          `}
-          disabled={isLoading}
+    <div className="chat-en">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant={variant === 'sidebar' ? 'ghost' : 'outline'}
+            size={variant === 'sidebar' ? 'sm' : 'default'}
+            className={`
+              flex items-center gap-2
+              ${variant === 'sidebar' ? 'w-full justify-start' : ''}
+              ${variant === 'header' ? 'border-0' : ''}
+            `}
+            disabled={isLoading}
+          >
+            {variant === 'sidebar' && <Globe className="h-4 w-4" />}
+            {current && renderLanguageDisplay(current)}
+            <ChevronDown className="h-4 w-4 opacity-50" />
+          </Button>
+        </DropdownMenuTrigger>
+        
+        <DropdownMenuContent 
+          align={variant === 'header' ? 'end' : 'start'}
+          className="w-56 chat-en"
         >
-          {variant === 'sidebar' && <Globe className="h-4 w-4" />}
-          {current && renderLanguageDisplay(current)}
-          <ChevronDown className="h-4 w-4 opacity-50" />
-        </Button>
-      </DropdownMenuTrigger>
-      
-      <DropdownMenuContent 
-        align={variant === 'header' ? 'end' : 'start'}
-        className="w-56"
-      >
         {activeLanguages.map((language) => (
           <DropdownMenuItem
             key={language.id}
@@ -284,5 +285,6 @@ export default function LanguageSwitcher({
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+    </div>
   );
 }

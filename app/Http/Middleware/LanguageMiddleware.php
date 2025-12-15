@@ -25,14 +25,38 @@ class LanguageMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Check for language parameter in URL
+        // Determine if we're in admin context
+        $isAdmin = $request->is('admin/*') || 
+                   ($request->route() && str_starts_with($request->route()->getName() ?? '', 'admin.'));
+        
+        // Use separate session keys for admin and frontend
+        $sessionKey = $isAdmin ? 'admin_locale' : 'frontend_locale';
+
+        // Check for language parameter in URL (only allow if it's valid for the context)
         if ($request->has('lang')) {
             $langCode = $request->get('lang');
 
+            // For admin routes, ignore language changes from frontend
+            // Only allow language changes if explicitly requested from admin panel
+            if ($isAdmin) {
+                // Admin routes: ignore lang parameter unless it's a valid admin language
+                // This prevents frontend language changes from affecting admin
+                $adminLanguage = \App\Models\Language::where('code', $langCode)
+                    ->where('is_active', true)
+                    ->where('is_admin_active', true)
+                    ->first();
+                
+                if (!$adminLanguage) {
+                    // Invalid or frontend-only language, ignore it
+                    $url = $request->fullUrlWithoutQuery(['lang']);
+                    return redirect($url);
+                }
+            }
+
             // Switch language if valid
             if ($this->translationService->switchLanguage($langCode)) {
-                // Store in session for future requests
-                Session::put('locale', $langCode);
+                // Store in appropriate session key
+                Session::put($sessionKey, $langCode);
 
                 // If it's an AJAX request, return success
                 if ($request->ajax()) {
@@ -49,18 +73,24 @@ class LanguageMiddleware
             }
         }
 
-        // Check for language in session
-        if (Session::has('locale')) {
-            $sessionLang = Session::get('locale');
+        // Check for language in appropriate session
+        if (Session::has($sessionKey)) {
+            $sessionLang = Session::get($sessionKey);
             $this->translationService->switchLanguage($sessionLang);
         } else {
-            // No session language set, ALWAYS use default language from database first
-            $defaultLanguage = $this->translationService->getDefaultLanguage();
+            // No session language set, use default language for the context
+            if ($isAdmin) {
+                // Admin: Always use admin default language (usually English)
+                $defaultLanguage = $this->translationService->getAdminDefaultLanguage();
+            } else {
+                // Frontend: Use frontend default language
+                $defaultLanguage = $this->translationService->getFrontendDefaultLanguage();
+            }
+            
             if ($defaultLanguage) {
                 $this->translationService->switchLanguage($defaultLanguage->code);
-                Session::put('locale', $defaultLanguage->code);
+                Session::put($sessionKey, $defaultLanguage->code);
             }
-            // Note: Removed browser detection as it was interfering with default language
         }
 
         return $next($request);

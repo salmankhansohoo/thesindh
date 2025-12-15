@@ -2,6 +2,7 @@
 
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Broadcast;
 use App\Http\Controllers\TagController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Admin\FontController;
@@ -33,10 +34,19 @@ use App\Http\Controllers\Admin\ContentTypeController;
 use App\Http\Controllers\Admin\ContentManagerController;
 use App\Http\Controllers\Api\IconController;
 use App\Http\Controllers\Admin\TemplateController;
+use App\Http\Controllers\Admin\AdminChatController;
 
-// Route::get('/', [WelcomeController::class, 'index'])->name('home');
-// Public routes will be registered dynamically by DynamicRouteServiceProvider
-// The home route and content routes are handled there
+// Public Routes
+use App\Http\Controllers\Frontend\FrontendController;
+
+Route::get('/', [FrontendController::class, 'home'])->name('public.home');
+Route::get('/history', [FrontendController::class, 'history'])->name('public.history');
+Route::get('/culture', [FrontendController::class, 'culture'])->name('public.culture');
+Route::get('/geography', [FrontendController::class, 'geography'])->name('public.geography');
+Route::get('/blogs', [FrontendController::class, 'blogs'])->name('public.blogs.index');
+Route::get('/blogs/{slug}', [FrontendController::class, 'blogShow'])->name('public.blogs.show');
+
+// Dynamic content routes will be registered by DynamicRouteServiceProvider if needed
 
 // Debug route to check language status
 Route::get('/debug-lang', function () {
@@ -58,6 +68,11 @@ Route::get('/test-fresh', function () {
     session()->flush();
     return redirect('/debug-lang');
 });
+
+// Broadcasting authentication route (must be before auth middleware)
+Route::post('/broadcasting/auth', function () {
+    return Broadcast::auth(request());
+})->middleware(['web']);
 
 Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(function () {
 
@@ -298,6 +313,17 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
 
     // Pagebuilder routes
     require __DIR__.'/pagebuilder.php';
+
+    // Chat Management routes
+    Route::prefix('chat')->name('chat.')->group(function () {
+        Route::get('/', [AdminChatController::class, 'index'])->name('index');
+        Route::get('{conversationId}/messages', [AdminChatController::class, 'getMessages'])->name('messages');
+        Route::post('{conversationId}/reply', [AdminChatController::class, 'sendReply'])->name('reply');
+        Route::post('{conversationId}/assign', [AdminChatController::class, 'assign'])->name('assign');
+        Route::post('{conversationId}/status', [AdminChatController::class, 'updateStatus'])->name('status');
+        Route::post('{conversationId}/end', [AdminChatController::class, 'endConversation'])->name('end');
+        Route::post('{conversationId}/review', [AdminChatController::class, 'submitReview'])->name('review');
+    });
 });
 
 // Public routes for font CSS
@@ -313,6 +339,8 @@ Route::middleware(['web', 'auth', 'can:view-settings'])->prefix('admin/settings'
     Route::post('/general/pagebuilder', [GeneralSettingsController::class, 'updatePageBuilder'])->name('general.pagebuilder');
     Route::get('/general/content-types-pagebuilder', [\App\Http\Controllers\Settings\GeneralSettingsController::class, 'contentTypePageBuilderSettings'])->name('general.content-types-pagebuilder');
     Route::post('/general/content-types-pagebuilder/{id}', [\App\Http\Controllers\Settings\GeneralSettingsController::class, 'updateContentTypePageBuilder'])->name('general.content-types-pagebuilder.update');
+    Route::post('/general/coming-soon', [\App\Http\Controllers\Settings\GeneralSettingsController::class, 'updateComingSoon'])->name('general.coming-soon');
+    Route::post('/general/chat-widget', [\App\Http\Controllers\Settings\GeneralSettingsController::class, 'updateChatWidget'])->name('general.chat-widget');
 });
 
 require __DIR__.'/settings.php';

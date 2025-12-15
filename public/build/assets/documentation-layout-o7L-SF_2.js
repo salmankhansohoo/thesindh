@@ -1,1 +1,0 @@
-import{j as s,Q as e}from"./app-VV0BgZQG.js";function m({children:a,title:r}){return s.jsxs(s.Fragment,{children:[s.jsx(e,{title:r}),s.jsx("div",{className:"min-h-screen bg-gray-50 dark:bg-gray-900",children:s.jsx("div",{className:"max-w-7xl mx-auto py-10 sm:px-6 lg:px-8",children:a})})]})}export{m as D};

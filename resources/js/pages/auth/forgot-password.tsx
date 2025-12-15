@@ -1,5 +1,5 @@
 // Components
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { LoaderCircle, Mail, ArrowLeft, Send, Sparkles } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
@@ -9,8 +9,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
+import type { SharedData } from '@/types';
+import { getTranslation } from '@/utils/translation';
 
 export default function ForgotPassword({ status }: { status?: string }) {
+    const { translations } = usePage<SharedData>().props;
     const { data, setData, post, processing, errors } = useForm<Required<{ email: string }>>({
         email: '',
     });
@@ -21,9 +24,18 @@ export default function ForgotPassword({ status }: { status?: string }) {
         post(route('password.email'));
     };
 
+    const t = (key: string, fallback: string) =>
+        getTranslation(translations?.frontend, key, fallback);
+
     return (
-        <AuthLayout title="Reset your password" description="Enter your email address and we'll send you a secure link to reset your password">
-            <Head title="Forgot password" />
+        <AuthLayout
+            title={t('auth.forgot.title', 'Reset your password')}
+            description={t(
+                'auth.forgot.description',
+                "Enter your email address and we'll send you a secure link to reset your password"
+            )}
+        >
+            <Head title={t('auth.forgot.title', 'Forgot password')} />
 
             {status && (
                 <div className="mb-6 p-4 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800/50 backdrop-blur-sm">
@@ -38,7 +50,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                                 {status}
                             </p>
                             <p className="text-xs text-green-600 dark:text-green-300 mt-1">
-                                Check your inbox and spam folder
+                                {t('auth.forgot.status_helper', 'Check your inbox and spam folder')}
                             </p>
                         </div>
                     </div>
@@ -49,7 +61,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                 <form onSubmit={submit} className="space-y-6">
                     <div className="space-y-2">
                         <Label htmlFor="email" className="text-sm font-semibold text-foreground/80">
-                            Email address
+                            {t('auth.forgot.email_label', 'Email address')}
                         </Label>
                         <Input
                             id="email"
@@ -59,7 +71,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                             value={data.email}
                             autoFocus
                             onChange={(e) => setData('email', e.target.value)}
-                            placeholder="Enter your email address"
+                            placeholder={t('auth.forgot.email_placeholder', 'Enter your email address')}
                             leftIcon={<Mail className="h-5 w-5" />}
                             className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                         />
@@ -75,10 +87,14 @@ export default function ForgotPassword({ status }: { status?: string }) {
                                 </div>
                             </div>
                             <div className="text-sm text-muted-foreground leading-relaxed">
-                                <p className="font-medium text-foreground/80 mb-1">Security Notice</p>
+                                <p className="font-medium text-foreground/80 mb-1">
+                                    {t('auth.forgot.security_title', 'Security Notice')}
+                                </p>
                                 <p>
-                                    For your security, password reset links expire after 60 minutes.
-                                    If you don't receive an email, check your spam folder or try again.
+                                    {t(
+                                        'auth.forgot.security_body',
+                                        "For your security, password reset links expire after 60 minutes. If you don't receive an email, check your spam folder or try again."
+                                    )}
                                 </p>
                             </div>
                         </div>
@@ -90,13 +106,13 @@ export default function ForgotPassword({ status }: { status?: string }) {
                     >
                         {processing ? (
                             <>
-                                <LoaderCircle className="h-5 w-5 animate-spin mr-2" />
-                                Sending reset link...
+                                <LoaderCircle className="h-5 w-5 animate-spin mx-2" />
+                                {t('auth.forgot.submit_processing', 'Sending reset link...')}
                             </>
                         ) : (
                             <>
-                                <Send className="h-5 w-5 mr-2 group-hover:translate-x-1 transition-transform duration-200" />
-                                Send reset link
+                                <Send className="h-5 w-5 mx-2 group-hover:translate-x-1 transition-transform duration-200" />
+                                {t('auth.forgot.submit_label', 'Send reset link')}
                             </>
                         )}
                     </Button>
@@ -109,7 +125,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                     </div>
                     <div className="relative flex justify-center">
                         <span className="bg-card px-4 text-sm text-muted-foreground">
-                            Remember your password?
+                            {t('auth.forgot.remember_question', 'Remember your password?')}
                         </span>
                     </div>
                 </div>
@@ -120,8 +136,8 @@ export default function ForgotPassword({ status }: { status?: string }) {
                         href={route('login')}
                         className="group inline-flex items-center justify-center w-full h-12 bg-secondary/50 hover:bg-secondary/80 text-secondary-foreground font-medium rounded-xl border border-border/50 hover:border-border transition-all duration-200 hover:shadow-md backdrop-blur-sm"
                     >
-                        <ArrowLeft className="h-4 w-4 mr-2 group-hover:-translate-x-1 transition-transform duration-200" />
-                        <span>Back to sign in</span>
+                        <ArrowLeft className="h-4 w-4 mx-2 group-hover:-translate-x-1 transition-transform duration-200" />
+                        <span>{t('auth.forgot.back_to_login', 'Back to sign in')}</span>
                     </TextLink>
                 </div>
             </div>

@@ -3,6 +3,9 @@ import { Head } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ui/button';
 import { type BreadcrumbItem } from '@/types';
 import { toast } from 'sonner';
 import axios from 'axios';
@@ -12,6 +15,11 @@ interface GeneralSettingsProps {
     pageBuilderEnabledPosts: boolean;
     pageBuilderEnabledContentTypes: boolean;
     auth: any;
+    comingSoonEnabled: boolean;
+    comingSoonTitle: string;
+    comingSoonMessage: string;
+    chatWidgetEnabled: boolean;
+    chatWidgetShowOnComingSoon: boolean;
 }
 
 interface ContentTypeToggle {
@@ -26,7 +34,7 @@ function getCsrfToken() {
     return meta ? meta.getAttribute('content') : '';
 }
 
-export default function GeneralSettings({ pageBuilderEnabledPages: initialPages, pageBuilderEnabledPosts: initialPosts, pageBuilderEnabledContentTypes: initialContentTypes, auth }: GeneralSettingsProps) {
+export default function GeneralSettings({ pageBuilderEnabledPages: initialPages, pageBuilderEnabledPosts: initialPosts, pageBuilderEnabledContentTypes: initialContentTypes, comingSoonEnabled: comingSoonEnabledProp, comingSoonTitle: comingSoonTitleProp, comingSoonMessage: comingSoonMessageProp, chatWidgetEnabled: chatWidgetEnabledProp, chatWidgetShowOnComingSoon: chatWidgetShowOnComingSoonProp, auth }: GeneralSettingsProps) {
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dashboard', href: route('admin.dashboard') },
         { title: 'Settings', href: route('admin.settings.index') },
@@ -37,6 +45,13 @@ export default function GeneralSettings({ pageBuilderEnabledPages: initialPages,
     const [postsEnabled, setPostsEnabled] = React.useState(initialPosts);
     const [contentTypesEnabled, setContentTypesEnabled] = React.useState(initialContentTypes);
     const [saving, setSaving] = React.useState(false);
+    const [comingSoonEnabled, setComingSoonEnabled] = useState(comingSoonEnabledProp);
+    const [comingSoonTitle, setComingSoonTitle] = useState(comingSoonTitleProp || 'Coming Soon');
+    const [comingSoonMessage, setComingSoonMessage] = useState(comingSoonMessageProp || 'We are working hard to launch soon. Stay tuned!');
+    const [comingSoonSaving, setComingSoonSaving] = useState(false);
+    const [chatWidgetEnabled, setChatWidgetEnabled] = useState(chatWidgetEnabledProp);
+    const [chatWidgetShowOnComingSoon, setChatWidgetShowOnComingSoon] = useState(chatWidgetShowOnComingSoonProp);
+    const [chatSaving, setChatSaving] = useState(false);
     const [contentTypes, setContentTypes] = useState<ContentTypeToggle[]>([]);
     const [loadingContentTypes, setLoadingContentTypes] = useState(true);
 
@@ -81,6 +96,47 @@ export default function GeneralSettings({ pageBuilderEnabledPages: initialPages,
         }
     };
 
+    const handleComingSoonSave = async () => {
+        setComingSoonSaving(true);
+        try {
+            await axios.post('/admin/settings/general/coming-soon', {
+                enabled: comingSoonEnabled,
+                title: comingSoonTitle,
+                message: comingSoonMessage,
+            }, {
+                headers: {
+                    'X-CSRF-TOKEN': getCsrfToken(),
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+            toast.success('Coming soon settings updated');
+        } catch (e) {
+            toast.error('Failed to update coming soon settings');
+        } finally {
+            setComingSoonSaving(false);
+        }
+    };
+
+    const handleChatWidgetSave = async () => {
+        setChatSaving(true);
+        try {
+            await axios.post('/admin/settings/general/chat-widget', {
+                enabled: chatWidgetEnabled,
+                show_on_coming_soon: chatWidgetShowOnComingSoon,
+            }, {
+                headers: {
+                    'X-CSRF-TOKEN': getCsrfToken(),
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+            toast.success('Chat widget settings updated');
+        } catch (e) {
+            toast.error('Failed to update chat widget settings');
+        } finally {
+            setChatSaving(false);
+        }
+    };
+
     return (
         <AppLayout breadcrumbs={breadcrumbs} auth={auth}>
             <Head title="General Settings" />
@@ -89,6 +145,72 @@ export default function GeneralSettings({ pageBuilderEnabledPages: initialPages,
                     <h1 className="text-2xl font-bold text-gray-900">General Settings</h1>
                     <p className="text-gray-600">Basic site configuration and preferences.</p>
                 </div>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Coming Soon</CardTitle>
+                        <CardDescription>Toggle maintenance/coming-soon mode and set the message shown to visitors.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="flex items-center justify-between py-2">
+                            <div>
+                                <div className="font-medium">Enable Coming Soon</div>
+                                <p className="text-sm text-muted-foreground">When enabled, public visitors see the coming soon page. Admins bypass automatically.</p>
+                            </div>
+                            <Switch checked={comingSoonEnabled} onCheckedChange={setComingSoonEnabled} disabled={comingSoonSaving} />
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium text-foreground/80">Title</label>
+                            <Input
+                                value={comingSoonTitle}
+                                onChange={(e) => setComingSoonTitle(e.target.value)}
+                                placeholder="Coming Soon"
+                                disabled={comingSoonSaving}
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium text-foreground/80">Message</label>
+                            <Textarea
+                                value={comingSoonMessage}
+                                onChange={(e) => setComingSoonMessage(e.target.value)}
+                                placeholder="We are working hard to launch soon. Stay tuned!"
+                                rows={3}
+                                disabled={comingSoonSaving}
+                            />
+                        </div>
+                        <div className="flex justify-end">
+                            <Button onClick={handleComingSoonSave} disabled={comingSoonSaving} className="min-w-[140px]">
+                                {comingSoonSaving ? 'Saving...' : 'Save Coming Soon'}
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Chat Widget</CardTitle>
+                        <CardDescription>Enable or disable the chat widget across the frontend (including coming soon page).</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="flex items-center justify-between py-2">
+                            <div>
+                                <div className="font-medium">Enable Chat Widget</div>
+                                <p className="text-sm text-muted-foreground">Turns the chat widget on or off for visitors.</p>
+                            </div>
+                            <Switch checked={chatWidgetEnabled} onCheckedChange={setChatWidgetEnabled} disabled={chatSaving} />
+                        </div>
+                        <div className="flex items-center justify-between py-2">
+                            <div>
+                                <div className="font-medium">Show on Coming Soon page</div>
+                                <p className="text-sm text-muted-foreground">If enabled, visitors can use chat while the site is in coming soon mode.</p>
+                            </div>
+                            <Switch checked={chatWidgetShowOnComingSoon} onCheckedChange={setChatWidgetShowOnComingSoon} disabled={chatSaving || !chatWidgetEnabled} />
+                        </div>
+                        <div className="flex justify-end">
+                            <Button onClick={handleChatWidgetSave} disabled={chatSaving} className="min-w-[140px]">
+                                {chatSaving ? 'Saving...' : 'Save Chat Widget'}
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
                 <Card>
                     <CardHeader>
                         <CardTitle>Page Builder Options</CardTitle>

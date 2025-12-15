@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\ContentApiController;
 use App\Http\Controllers\Api\IconController;
+use App\Http\Controllers\Api\ChatController;
 
 /*
 |--------------------------------------------------------------------------
@@ -68,4 +69,14 @@ Route::middleware('auth:sanctum')->prefix('media')->name('api.media.')->group(fu
 Route::middleware('auth:sanctum')->prefix('relations')->name('api.relations.')->group(function () {
     Route::get('/{contentType}', [ContentApiController::class, 'getRelationEntries'])->name('entries');
     Route::get('/{contentType}/search', [ContentApiController::class, 'searchRelationEntries'])->name('search');
+});
+
+// Chat API Routes (public)
+Route::prefix('chat')->name('api.chat.')->group(function () {
+    Route::post('send', [ChatController::class, 'sendMessage'])->name('send');
+    Route::get('conversation/{id}', [ChatController::class, 'getConversation'])->name('conversation'); // Get by ID: /api/chat/conversation/{id}
+    Route::get('conversation', [ChatController::class, 'getConversation'])->name('conversation.by-email'); // Get by email: /api/chat/conversation?email=...
+    Route::post('typing', [ChatController::class, 'sendTyping'])->name('typing');
+    Route::post('conversation/{id}/end', [ChatController::class, 'endConversation'])->name('end');
+    Route::post('conversation/{id}/review', [ChatController::class, 'submitReview'])->name('review');
 });

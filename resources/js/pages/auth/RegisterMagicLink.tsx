@@ -1,16 +1,19 @@
 import React from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useTranslation } from '@/contexts/LanguageContext';
 import { Mail, User, Sparkles, ArrowRight, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import AuthLayout from '@/layouts/auth-layout';
 import InputError from '@/components/input-error';
+import type { SharedData } from '@/types';
+import { getTranslation } from '@/utils/translation';
 
 const RegisterMagicLink: React.FC = () => {
-    const { t } = useTranslation();
+    const { translations } = usePage<SharedData>().props;
+    const t = (key: string, fallback: string) =>
+        getTranslation(translations?.frontend, key, fallback);
 
     const form = useForm({
         name: '',
@@ -24,16 +27,21 @@ const RegisterMagicLink: React.FC = () => {
             preserveScroll: true,
             onSuccess: () => {
                 form.reset();
-                toast.success('Magic link sent! Check your email to complete registration.');
+                toast.success(
+                    t('auth.register_magic.success', 'Magic link sent! Check your email to complete registration.')
+                );
             },
             onError: () => {
-                toast.error('Failed to send magic link. Please try again.');
+                toast.error(t('auth.register_magic.error', 'Failed to send magic link. Please try again.'));
             }
         });
     };
 
     return (
-        <AuthLayout title="Create Account" description="Join us today with just your email - no password required">
+        <AuthLayout
+            title={t('auth.register_magic.title', 'Create Account')}
+            description={t('auth.register_magic.description', 'Join us today with just your email - no password required')}
+        >
             <Head title={t('auth.register_magic_link', 'Register with Magic Link')} />
 
             <form className="space-y-6" onSubmit={submit}>
@@ -41,7 +49,7 @@ const RegisterMagicLink: React.FC = () => {
                     {/* Name Field */}
                     <div className="space-y-2">
                         <Label htmlFor="name" className="text-sm font-semibold text-foreground/80">
-                            {t('auth.legal_name', 'Full Name')}
+                            {t('auth.register_magic.name_label', 'Full Name')}
                         </Label>
                         <Input
                             id="name"
@@ -52,7 +60,7 @@ const RegisterMagicLink: React.FC = () => {
                             autoComplete="name"
                             value={form.data.name}
                             onChange={(e) => form.setData('name', e.target.value)}
-                            placeholder={t('auth.enter_full_name', 'Enter your full name')}
+                            placeholder={t('auth.register_magic.name_placeholder', 'Enter your full name')}
                             leftIcon={<User className="h-5 w-5" />}
                             className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                         />
@@ -62,7 +70,7 @@ const RegisterMagicLink: React.FC = () => {
                     {/* Email Field */}
                     <div className="space-y-2">
                         <Label htmlFor="email" className="text-sm font-semibold text-foreground/80">
-                            {t('auth.email', 'Email address')}
+                            {t('auth.register_magic.email_label', 'Email address')}
                         </Label>
                         <Input
                             id="email"
@@ -72,7 +80,7 @@ const RegisterMagicLink: React.FC = () => {
                             autoComplete="email"
                             value={form.data.email}
                             onChange={(e) => form.setData('email', e.target.value)}
-                            placeholder={t('auth.enter_email', 'Enter your email address')}
+                            placeholder={t('auth.register_magic.email_placeholder', 'Enter your email address')}
                             leftIcon={<Mail className="h-5 w-5" />}
                             className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                         />
@@ -82,13 +90,13 @@ const RegisterMagicLink: React.FC = () => {
                     {/* Terms Agreement */}
                     <div className="text-sm text-muted-foreground bg-secondary/30 p-4 rounded-xl border border-border/30">
                         <p>
-                            {t('auth.terms_agreement_start', 'By continuing, you agree to our')}{' '}
+                            {t('auth.register_magic.terms_prefix', 'By continuing, you agree to our')}{' '}
                             <a href="#" className="underline font-medium text-primary hover:text-primary/80 transition-colors">
-                                {t('auth.terms', 'Terms of Service')}
+                                {t('auth.register_magic.terms', 'Terms of Service')}
                             </a>{' '}
-                            {t('auth.and', 'and')}{' '}
+                            {t('auth.register_magic.and', 'and')}{' '}
                             <a href="#" className="underline font-medium text-primary hover:text-primary/80 transition-colors">
-                                {t('auth.privacy_policy', 'Privacy Policy')}
+                                {t('auth.register_magic.privacy', 'Privacy Policy')}
                             </a>
                             .
                         </p>
@@ -103,13 +111,13 @@ const RegisterMagicLink: React.FC = () => {
                     >
                         {form.processing ? (
                             <>
-                                <LoaderCircle className="h-5 w-5 animate-spin mr-2" />
-                                {t('auth.sending', 'Sending magic link...')}
+                                <LoaderCircle className="h-5 w-5 animate-spin mx-2" />
+                                {t('auth.register_magic.submit_processing', 'Sending magic link...')}
                             </>
                         ) : (
                             <>
-                                <span>{t('auth.register_magic_link', 'Create Account with Magic Link')}</span>
-                                <Sparkles className="h-5 w-5 ml-2 group-hover:rotate-12 transition-transform duration-200" />
+                                <span>{t('auth.register_magic.submit_label', 'Create Account with Magic Link')}</span>
+                                <Sparkles className="h-5 w-5 mx-2 group-hover:rotate-12 transition-transform duration-200" />
                             </>
                         )}
                     </Button>
@@ -122,7 +130,7 @@ const RegisterMagicLink: React.FC = () => {
                     </div>
                     <div className="relative flex justify-center">
                         <span className="bg-card px-4 text-sm text-muted-foreground">
-                            {t('auth.prefer_password', 'Prefer password login?')}
+                            {t('auth.register_magic.prefer_password', 'Prefer password login?')}
                         </span>
                     </div>
                 </div>
@@ -134,8 +142,8 @@ const RegisterMagicLink: React.FC = () => {
                         tabIndex={4}
                         className="group inline-flex items-center justify-center w-full h-12 bg-secondary/50 hover:bg-secondary/80 text-secondary-foreground font-medium rounded-xl border border-border/50 hover:border-border transition-all duration-200 hover:shadow-md backdrop-blur-sm"
                     >
-                        <span>{t('auth.login_with_password', 'Sign in with password')}</span>
-                        <ArrowRight className="h-4 w-4 ml-2 group-hover:translate-x-1 transition-transform duration-200" />
+                        <span>{t('auth.register_magic.login_with_password', 'Sign in with password')}</span>
+                        <ArrowRight className="h-4 w-4 mx-2 group-hover:translate-x-1 transition-transform duration-200" />
                     </Link>
                 </div>
             </form>

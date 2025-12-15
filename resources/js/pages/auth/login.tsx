@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { LoaderCircle, Mail, Lock, ArrowRight, Sparkles } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
@@ -9,6 +9,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
+import type { SharedData } from '@/types';
+import { getTranslation } from '@/utils/translation';
 
 type LoginForm = {
     email: string;
@@ -23,6 +25,7 @@ interface LoginProps {
 }
 
 export default function Login({ status, canResetPassword, passwordlessEnabled }: LoginProps) {
+    const { translations } = usePage<SharedData>().props;
     const { data, setData, post, processing, errors, reset } = useForm<Required<LoginForm>>({
         email: '',
         password: '',
@@ -36,8 +39,14 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
         });
     };
 
+    const t = (key: string, fallback: string) =>
+        getTranslation(translations?.frontend, key, fallback);
+
     return (
-        <AuthLayout title="Welcome back" description="Sign in to continue your journey with us">
+        <AuthLayout
+            title={t('auth.login.title', 'Welcome back')}
+            description={t('auth.login.description', 'Sign in to continue your journey with us')}
+        >
             <Head title="Log in" />
 
             {status && (
@@ -60,7 +69,7 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                     {/* Email Field */}
                     <div className="space-y-2">
                         <Label htmlFor="email" className="text-sm font-semibold text-foreground/80">
-                            Email address
+                            {t('auth.login.email_label', 'Email address')}
                         </Label>
                         <Input
                             id="email"
@@ -71,7 +80,7 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                             autoComplete="email"
                             value={data.email}
                             onChange={(e) => setData('email', e.target.value)}
-                            placeholder="Enter your email"
+                            placeholder={t('auth.login.email_placeholder', 'Enter your email')}
                             leftIcon={<Mail className="h-5 w-5" />}
                             className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                         />
@@ -82,7 +91,7 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                     <div className="space-y-2">
                         <div className="flex items-center justify-between">
                             <Label htmlFor="password" className="text-sm font-semibold text-foreground/80">
-                                Password
+                                {t('auth.login.password_label', 'Password')}
                             </Label>
                             {canResetPassword && (
                                 <TextLink
@@ -90,7 +99,9 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                                     className="text-sm text-primary hover:text-primary/80 font-medium transition-colors group"
                                     tabIndex={5}
                                 >
-                                    <span className="group-hover:underline">Forgot password?</span>
+                                    <span className="group-hover:underline">
+                                        {t('auth.login.forgot_password', 'Forgot password?')}
+                                    </span>
                                 </TextLink>
                             )}
                         </div>
@@ -102,7 +113,7 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                             autoComplete="current-password"
                             value={data.password}
                             onChange={(e) => setData('password', e.target.value)}
-                            placeholder="Enter your password"
+                            placeholder={t('auth.login.password_placeholder', 'Enter your password')}
                             leftIcon={<Lock className="h-5 w-5" />}
                             className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                         />
@@ -120,7 +131,7 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                             className="border-border/50 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                         />
                         <Label htmlFor="remember" className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
-                            Remember me for 30 days
+                            {t('auth.login.remember_me', 'Remember me for 30 days')}
                         </Label>
                     </div>
 
@@ -133,13 +144,13 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                     >
                         {processing ? (
                             <>
-                                <LoaderCircle className="h-5 w-5 animate-spin mr-2" />
-                                Signing you in...
+                                <LoaderCircle className="h-5 w-5 animate-spin mx-2" />
+                                {t('auth.login.processing', 'Signing you in...')}
                             </>
                         ) : (
                             <>
-                                <span>Sign in</span>
-                                <ArrowRight className="h-5 w-5 ml-2 group-hover:translate-x-1 transition-transform duration-200" />
+                                <span>{t('auth.login.submit', 'Sign in')}</span>
+                                <ArrowRight className="h-5 w-5 mx-2 group-hover:translate-x-1 transition-transform duration-200" />
                             </>
                         )}
                     </Button>                </div>
@@ -154,7 +165,7 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                         </div>
                         <div className="relative flex justify-center">
                             <span className="bg-card px-4 text-sm text-muted-foreground">
-                                Or continue with
+                                {t('auth.passwordless.divider', 'Or continue with')}
                             </span>
                         </div>
                     </div>
@@ -162,7 +173,7 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                     <div className="space-y-4">
                         <div className="text-center">
                             <p className="text-sm text-muted-foreground mb-3">
-                                Skip the password - we'll send you a secure login link
+                                {t('auth.passwordless.description', "Skip the password - we'll send you a secure login link")}
                             </p>
                         </div>
 
@@ -171,9 +182,9 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                                 href={route('magic.login.create')}
                                 className="group inline-flex items-center justify-center w-full h-12 bg-gradient-to-r from-secondary to-secondary/80 hover:from-secondary/90 hover:to-secondary/70 text-secondary-foreground font-medium rounded-xl shadow-md hover:shadow-lg transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98]"
                             >
-                                <Mail className="h-4 w-4 mr-2" />
-                                <span>Login with Magic Link</span>
-                                <Sparkles className="h-4 w-4 ml-2 group-hover:rotate-12 transition-transform duration-200" />
+                                <Mail className="h-4 w-4 mx-2" />
+                                <span>{t('auth.passwordless.login_button', 'Login with Magic Link')}</span>
+                                <Sparkles className="h-4 w-4 mx-2 group-hover:rotate-12 transition-transform duration-200" />
                             </TextLink>
                         </div>
                     </div>
@@ -187,7 +198,7 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                 </div>
                 <div className="relative flex justify-center">
                     <span className="bg-card px-4 text-sm text-muted-foreground">
-                        New to our platform?
+                        {t('auth.login.cta_new_user', 'New to our platform?')}
                     </span>
                 </div>
             </div>
@@ -199,20 +210,20 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                     tabIndex={5}
                     className="group inline-flex items-center justify-center w-full h-12 bg-secondary/50 hover:bg-secondary/80 text-secondary-foreground font-medium rounded-xl border border-border/50 hover:border-border transition-all duration-200 hover:shadow-md backdrop-blur-sm"
                 >
-                    <span>Create new account</span>
-                    <Sparkles className="h-4 w-4 ml-2 group-hover:rotate-12 transition-transform duration-200" />
+                    <span>{t('auth.login.cta_create_account', 'Create new account')}</span>
+                    <Sparkles className="h-4 w-4 mx-2 group-hover:rotate-12 transition-transform duration-200" />
                 </TextLink>
 
                 {/* Magic Link Register Option */}
                 {passwordlessEnabled && (
                     <div className="text-center space-y-2">
                         <p className="text-sm text-muted-foreground">
-                            Prefer no password?{' '}
+                            {t('auth.passwordless.register_cta_prefix', 'Prefer no password?')}{' '}
                             <TextLink
                                 href={route('magic.register.create')}
                                 className="font-medium text-primary hover:text-primary/80 transition-colors"
                             >
-                                Sign up with magic link
+                                {t('auth.passwordless.register_cta_link', 'Sign up with magic link')}
                             </TextLink>
                         </p>
                     </div>

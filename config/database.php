@@ -2,6 +2,14 @@
 
 use Illuminate\Support\Str;
 
+// When running on PHP 8.5+, the PDO MySQL SSL CA constant moved from the
+// global PDO class to Pdo\Mysql::ATTR_SSL_CA which causes deprecation
+// notices when the old constant is used. Prefer the new constant when it
+// exists, but fallback to the legacy constant for older PHP versions.
+$pdo_mysql_attr_ssl_ca = (PHP_VERSION_ID >= 80500 && class_exists(\Pdo\Mysql::class))
+    ? \Pdo\Mysql::ATTR_SSL_CA
+    : PDO::MYSQL_ATTR_SSL_CA;
+
 return [
 
     /*
@@ -58,7 +66,7 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                $pdo_mysql_attr_ssl_ca => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
 
@@ -78,7 +86,7 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                $pdo_mysql_attr_ssl_ca => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
 

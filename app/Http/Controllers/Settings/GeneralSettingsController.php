@@ -16,10 +16,20 @@ class GeneralSettingsController extends Controller
         $enabledPages = GlobalSetting::getSetting('pagebuilder_enabled_pages', false);
         $enabledPosts = GlobalSetting::getSetting('pagebuilder_enabled_posts', false);
         $enabledContentTypes = GlobalSetting::getSetting('pagebuilder_enabled_contenttypes', false);
+        $comingSoonEnabled = GlobalSetting::getSetting('coming_soon_enabled', false);
+        $comingSoonTitle = GlobalSetting::getSetting('coming_soon_title', 'Coming Soon');
+        $comingSoonMessage = GlobalSetting::getSetting('coming_soon_message', 'We are working hard to launch soon. Stay tuned!');
+        $chatWidgetEnabled = GlobalSetting::getSetting('chat_widget_enabled', true);
+        $chatWidgetShowOnComingSoon = GlobalSetting::getSetting('chat_widget_show_on_coming_soon', true);
         return Inertia::render('Admin/Settings/General', [
             'pageBuilderEnabledPages' => (bool) $enabledPages,
             'pageBuilderEnabledPosts' => (bool) $enabledPosts,
-            'pageBuilderEnabledContentTypes' => (bool) $enabledContentTypes
+            'pageBuilderEnabledContentTypes' => (bool) $enabledContentTypes,
+            'comingSoonEnabled' => (bool) $comingSoonEnabled,
+            'comingSoonTitle' => $comingSoonTitle,
+            'comingSoonMessage' => $comingSoonMessage,
+            'chatWidgetEnabled' => (bool) $chatWidgetEnabled,
+            'chatWidgetShowOnComingSoon' => (bool) $chatWidgetShowOnComingSoon,
         ]);
     }
 
@@ -55,5 +65,43 @@ class GeneralSettingsController extends Controller
         $contentType->pagebuilder_enabled = $request->boolean('enabled');
         $contentType->save();
         return response()->json(['success' => true, 'id' => $id, 'enabled' => $contentType->pagebuilder_enabled]);
+    }
+
+    public function updateComingSoon(Request $request)
+    {
+        $this->authorize('edit-settings');
+
+        $validated = $request->validate([
+            'enabled' => 'required|boolean',
+            'title' => 'nullable|string|max:100',
+            'message' => 'nullable|string|max:500',
+        ]);
+
+        GlobalSetting::setSetting('coming_soon_enabled', $validated['enabled']);
+        if (array_key_exists('title', $validated)) {
+            GlobalSetting::setSetting('coming_soon_title', $validated['title'] ?? 'Coming Soon');
+        }
+        if (array_key_exists('message', $validated)) {
+            GlobalSetting::setSetting('coming_soon_message', $validated['message'] ?? 'We are working hard to launch soon. Stay tuned!');
+        }
+
+        return response()->json(['success' => true]);
+    }
+
+    public function updateChatWidget(Request $request)
+    {
+        $this->authorize('edit-settings');
+
+        $validated = $request->validate([
+            'enabled' => 'required|boolean',
+            'show_on_coming_soon' => 'nullable|boolean',
+        ]);
+
+        GlobalSetting::setSetting('chat_widget_enabled', $validated['enabled']);
+        if (array_key_exists('show_on_coming_soon', $validated)) {
+            GlobalSetting::setSetting('chat_widget_show_on_coming_soon', $validated['show_on_coming_soon']);
+        }
+
+        return response()->json(['success' => true]);
     }
 } 

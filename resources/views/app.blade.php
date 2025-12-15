@@ -1,5 +1,11 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ app(\App\Services\TranslationService::class)->getDirection() }}" @class(['dark' => ($appearance ?? 'system') == 'dark'])>
+@php
+    $translationService = app(\App\Services\TranslationService::class);
+    $currentLang = $translationService->getCurrentLanguage();
+    $direction = $currentLang && $currentLang->is_rtl ? 'rtl' : 'ltr';
+    $locale = $currentLang ? $currentLang->code : app()->getLocale();
+@endphp
+<html lang="{{ str_replace('_', '-', $locale) }}" dir="{{ $direction }}" @class(['dark' => ($appearance ?? 'system') == 'dark'])>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,6 +22,18 @@
                     if (prefersDark) {
                         document.documentElement.classList.add('dark');
                     }
+                }
+
+                // Ensure language and direction attributes are set immediately before React loads
+                // These will be maintained by React's LanguageContext after initialization
+                const preservedDir = '{{ $direction }}';
+                const preservedLang = '{{ str_replace("_", "-", $locale) }}';
+                
+                if (preservedDir && document.documentElement.getAttribute('dir') !== preservedDir) {
+                    document.documentElement.setAttribute('dir', preservedDir);
+                }
+                if (preservedLang && document.documentElement.getAttribute('lang') !== preservedLang) {
+                    document.documentElement.setAttribute('lang', preservedLang);
                 }
             })();
         </script>

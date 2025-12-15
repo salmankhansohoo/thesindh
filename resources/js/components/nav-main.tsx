@@ -250,41 +250,42 @@ function RenderNavItem({
         return (
             <DropdownMenu open={isDropdownOpen} onOpenChange={setIsDropdownOpen}>
                 <SidebarMenuItem key={item.title}>
-                    <DropdownMenuTrigger asChild>
-                        <SidebarMenuButton
-                            isActive={combinedIsActive}
-                            className={cn(
-                                'rounded-full transition-all duration-200 cursor-pointer flex justify-center items-center',
-                                combinedIsActive &&
-                                    'bg-white/20 dark:bg-neutral-800/20 text-primary dark:text-primary-foreground shadow-md hover:shadow-lg',
-                                'hover:bg-white/10 dark:hover:bg-neutral-800/10 hover:scale-[1.03]'
-                            )}
-                            tooltip={{ children: item.title }}
-                            onMouseEnter={handleMouseEnterTriggerOrContent}
-                            onMouseLeave={handleMouseLeaveTriggerOrContent}
+                    <DropdownMenuTrigger
+                        className={cn(
+                            'flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium rounded-full transition-all duration-200 cursor-pointer flex justify-center items-center w-full',
+                            combinedIsActive &&
+                                'bg-white/20 dark:bg-neutral-800/20 text-primary dark:text-primary-foreground shadow-md hover:shadow-lg',
+                            'hover:bg-white/10 dark:hover:bg-neutral-800/10 hover:scale-[1.03]'
+                        )}
+                        onMouseEnter={handleMouseEnterTriggerOrContent}
+                        onMouseLeave={handleMouseLeaveTriggerOrContent}
+                    >
+                        <Link
+                            href={item.href}
+                            prefetch={item.href !== '#'}
+                            tabIndex={0}
+                            onClick={(e) => {
+                                if (item.href === '#') {
+                                    e.preventDefault();
+                                }
+                            }}
+                            className="flex items-center justify-center w-full h-full"
                         >
-                            <Link
-                                href={item.href}
-                                prefetch={item.href !== '#'}
-                                tabIndex={0}
-                                onClick={(e) => {
-                                    if (item.href === '#') {
-                                        e.preventDefault();
-                                    }
-                                }}
-                                className="flex items-center justify-center w-full h-full"
-                            >
-                                <span className="flex items-center justify-center w-full">
-                                    {item.icon && (
-                                        <item.icon 
-                                            strokeWidth={1} 
-                                            size={18} 
-                                            className="opacity-100 visible transition-all duration-200 !w-[18px] !h-[18px] !min-w-[18px] !min-h-[18px] !max-w-[18px] !max-h-[18px]" 
-                                        />
-                                    )}
-                                </span>
-                            </Link>
-                        </SidebarMenuButton>
+                            <span className="flex items-center justify-center w-full relative">
+                                {item.icon && (
+                                    <item.icon
+                                        strokeWidth={1}
+                                        size={18}
+                                        className="opacity-100 visible transition-all duration-200 !w-[18px] !h-[18px] !min-w-[18px] !min-h-[18px] !max-w-[18px] !max-h-[18px]"
+                                    />
+                                )}
+                                {item.badge !== undefined && item.badge > 0 && (
+                                    <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[9px] font-semibold px-1 py-0.5 rounded-full min-w-[16px] text-center leading-none">
+                                        {item.badge > 99 ? '99+' : item.badge}
+                                    </span>
+                                )}
+                            </span>
+                        </Link>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
                         side="right"
@@ -335,6 +336,11 @@ function RenderNavItem({
                             />
                         )}
                         <span className={cn("ml-2 text-xs", pathPrefix ? "font-normal" : "font-normal")}>{item.title}</span>
+                        {item.badge !== undefined && item.badge > 0 && (
+                            <span className="ml-auto bg-destructive text-destructive-foreground text-[10px] font-semibold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
+                                {item.badge > 99 ? '99+' : item.badge}
+                            </span>
+                        )}
                     </span>
                     {hasChildren && !isEffectivelyCollapsed && (
                         <span>

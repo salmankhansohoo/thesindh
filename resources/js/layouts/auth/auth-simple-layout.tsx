@@ -1,6 +1,11 @@
 import AppLogoIcon from '@/components/app-logo-icon';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { type PropsWithChildren } from 'react';
+import type { SharedData } from '@/types';
+import { getTranslation } from '@/utils/translation';
+import { useLanguage } from '@/contexts/LanguageContext';
+import FontProvider from '@/components/Frontend/FontProvider';
+import { Star } from 'lucide-react';
 
 interface AuthLayoutProps {
     name?: string;
@@ -9,8 +14,26 @@ interface AuthLayoutProps {
 }
 
 export default function AuthSimpleLayout({ children, title, description }: PropsWithChildren<AuthLayoutProps>) {
+    const { translations } = usePage<SharedData>().props;
+    const { direction, isRtl } = useLanguage();
+
+    const secureAuthText = getTranslation(translations?.frontend, 'auth.features.secure_auth', 'Secure authentication system');
+    const contentMgmtText = getTranslation(translations?.frontend, 'auth.features.content_management', 'Advanced content management');
+    const modernDesignText = getTranslation(translations?.frontend, 'auth.features.modern_design', 'Modern and responsive design');
+    const quoteText = getTranslation(
+        translations?.frontend,
+        'auth.features.quote',
+        'Experience the future of content management with our modern, secure, and intuitive platform.'
+    );
+
+    const leftColumnTextClass = isRtl ? 'text-center lg:text-right' : 'text-center lg:text-left';
+
     return (
-        <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-secondary/20 flex items-center justify-center p-4 relative overflow-hidden">
+        <FontProvider>
+            <div
+                className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-secondary/20 flex items-center justify-center p-4 relative overflow-hidden"
+                dir={direction}
+            >
             {/* Animated background elements */}
             <div className="absolute inset-0 overflow-hidden">
                 <div className="absolute top-0 left-1/4 w-96 h-96 bg-gradient-to-br from-primary/10 to-primary/5 rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
@@ -22,7 +45,7 @@ export default function AuthSimpleLayout({ children, title, description }: Props
             <div className="relative z-10 w-full max-w-7xl mx-auto">
                 <div className="grid lg:grid-cols-2 gap-8 lg:gap-16 items-center">
                     {/* Left Column - Branding & Visual */}
-                    <div className="relative order-2 lg:order-1 text-center lg:text-left space-y-8">
+                    <div className={`relative order-2 lg:order-1 ${leftColumnTextClass} space-y-8`}>
                         {/* Logo section */}
                         <div className="space-y-6">
                             <Link href={route('home')} className="group inline-block">
@@ -51,21 +74,16 @@ export default function AuthSimpleLayout({ children, title, description }: Props
                                 </p>
                             </div>
 
-                            {/* Feature highlights */}
-                            <div className="space-y-4 text-sm text-muted-foreground">
-                                <div className="flex items-center justify-center lg:justify-start space-x-3">
-                                    <div className="w-2 h-2 bg-primary rounded-full"></div>
-                                    <span>Secure authentication system</span>
-                                </div>
-                                <div className="flex items-center justify-center lg:justify-start space-x-3">
-                                    <div className="w-2 h-2 bg-secondary rounded-full"></div>
-                                    <span>Advanced content management</span>
-                                </div>
-                                <div className="flex items-center justify-center lg:justify-start space-x-3">
-                                    <div className="w-2 h-2 bg-primary/60 rounded-full"></div>
-                                    <span>Modern and responsive design</span>
-                                </div>
-                            </div>
+                            {/* Feature highlights as a semantic list with styled bullets */}
+                            <ul
+                                className={`mt-2 space-y-2 text-sm text-muted-foreground list-disc list-inside marker:text-primary marker:text-lg ${
+                                    isRtl ? 'text-right pr-4' : 'text-left lg:text-left pl-2'
+                                }`}
+                            >
+                                <li>{secureAuthText}</li>
+                                <li>{contentMgmtText}</li>
+                                <li>{modernDesignText}</li>
+                            </ul>
                         </div>
 
                         {/* Decorative quote or additional branding */}
@@ -73,7 +91,7 @@ export default function AuthSimpleLayout({ children, title, description }: Props
                             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-border to-transparent h-px top-1/2 -translate-y-1/2 opacity-30"></div>
                             <blockquote className="relative bg-card px-6 py-4 rounded-2xl border border-border/20 backdrop-blur-sm">
                                 <p className="text-sm italic text-muted-foreground">
-                                    "Experience the future of content management with our modern, secure, and intuitive platform."
+                                    {quoteText}
                                 </p>
                             </blockquote>
                         </div>
@@ -107,5 +125,6 @@ export default function AuthSimpleLayout({ children, title, description }: Props
                 </div>
             </div>
         </div>
+        </FontProvider>
     );
 }

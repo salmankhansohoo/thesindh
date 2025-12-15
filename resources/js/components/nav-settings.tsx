@@ -25,14 +25,12 @@ export function NavSettings({ settingsNavItem }: NavSettingsProps) {
         <SidebarMenu>
             <SidebarMenuItem>
                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <SidebarMenuButton size="lg" className="text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent group rounded-full hover:scale-105 transition-transform duration-200">
-                            <div className="flex items-center gap-2">
-                                <Settings className="h-4 w-4" />
-                                <span>{settingsNavItem.title}</span>
-                            </div>
-                            <ChevronsUpDown className="ml-auto size-4" />
-                        </SidebarMenuButton>
+                    <DropdownMenuTrigger className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent group rounded-full hover:scale-105 transition-transform duration-200 w-full">
+                        <div className="flex items-center gap-2">
+                            <Settings className="h-4 w-4" />
+                            <span>{settingsNavItem.title}</span>
+                        </div>
+                        <ChevronsUpDown className="ml-auto size-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
                         className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-2xl shadow-xl bg-gradient-to-br from-white/90 via-primary/10 to-gray-100/60 dark:from-neutral-900/90 dark:via-primary/10 dark:to-neutral-900/60 backdrop-blur-xl border-none p-2 animate-fade-in-up"

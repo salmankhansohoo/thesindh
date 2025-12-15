@@ -93,6 +93,7 @@ class HandleInertiaRequests extends Middleware
                 'page_url_structure' => \App\Models\GlobalSetting::getSetting('page_url_structure', '/{slug}'),
                 'post_url_structure' => \App\Models\GlobalSetting::getSetting('post_url_structure', '/blog/{slug}'),
             ],
+            'chat_widget_enabled' => (bool) \App\Models\GlobalSetting::getSetting('chat_widget_enabled', true),
         ];
 
         // Add language-specific font settings if we have a current language
@@ -139,6 +140,9 @@ class HandleInertiaRequests extends Middleware
                 'is_frontend_default' => $currentLanguage->is_frontend_default,
                 'is_rtl' => $currentLanguage->is_rtl,
                 'flag_icon' => $currentLanguage->flag_icon,
+                'frontend_font_family' => $currentLanguage->frontend_font_family,
+                'frontend_body_font_family' => $currentLanguage->frontend_body_font_family,
+                'frontend_heading_font_family' => $currentLanguage->frontend_heading_font_family,
             ] : null,
             'translations' => $currentLanguage
                 ? [
@@ -177,6 +181,11 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->pull('error'),     // Changed from get to pull
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'unreadChatCount' => $request->user() && $isAdmin 
+                ? \App\Models\ChatMessage::where('sender_type', 'user')
+                    ->where('is_read', false)
+                    ->count()
+                : 0,
         ];
     }
 }

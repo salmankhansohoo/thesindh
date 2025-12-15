@@ -12,9 +12,6 @@
 }
 
 /* RTL-specific layout adjustments */
-.rtl .flex {
-    flex-direction: row-reverse;
-}
 
 .rtl .ml-auto {
     margin-left: 0;
@@ -145,14 +142,22 @@
     line-height: 1.8;
 }
 
+.lang-sd {
+    font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
+    line-height: 2;
+    direction: rtl;
+}
+
 .lang-en {
     font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
     line-height: 1.6;
+    letter-spacing: -0.01em;
 }
 
 /* Language-specific text adjustments */
 .lang-ar,
-.lang-ur {
+.lang-ur,
+.lang-sd {
     word-spacing: 0.1em;
     letter-spacing: 0.02em;
 }

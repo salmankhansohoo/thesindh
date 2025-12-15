@@ -1,15 +1,18 @@
 import React from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useTranslation } from '@/contexts/LanguageContext';
 import { Mail, ArrowRight, LoaderCircle, Zap } from 'lucide-react';
 import AuthLayout from '@/layouts/auth-layout';
 import InputError from '@/components/input-error';
+import type { SharedData } from '@/types';
+import { getTranslation } from '@/utils/translation';
 
 const LoginMagicLink: React.FC = () => {
-    const { t } = useTranslation();
+    const { translations } = usePage<SharedData>().props;
+    const t = (key: string, fallback: string) =>
+        getTranslation(translations?.frontend, key, fallback);
 
     const form = useForm({
         email: '',
@@ -27,7 +30,10 @@ const LoginMagicLink: React.FC = () => {
     };
 
     return (
-        <AuthLayout title="Passwordless Login" description="Enter your email and we'll send you a secure login link">
+        <AuthLayout
+            title={t('auth.magic.title', 'Passwordless Login')}
+            description={t('auth.magic.description', "Enter your email and we'll send you a secure login link")}
+        >
             <Head title={t('auth.login_magic_link', 'Login with Magic Link')} />
 
             <form className="space-y-6" onSubmit={submit}>
@@ -35,7 +41,7 @@ const LoginMagicLink: React.FC = () => {
                     {/* Email Field */}
                     <div className="space-y-2">
                         <Label htmlFor="email" className="text-sm font-semibold text-foreground/80">
-                            {t('auth.email', 'Email address')}
+                            {t('auth.magic.email_label', 'Email address')}
                         </Label>
                         <Input
                             id="email"
@@ -46,7 +52,7 @@ const LoginMagicLink: React.FC = () => {
                             autoComplete="email"
                             value={form.data.email}
                             onChange={(e) => form.setData('email', e.target.value)}
-                            placeholder={t('auth.enter_email', 'Enter your email address')}
+                            placeholder={t('auth.magic.email_placeholder', 'Enter your email address')}
                             leftIcon={<Mail className="h-5 w-5" />}
                             className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                         />
@@ -56,7 +62,10 @@ const LoginMagicLink: React.FC = () => {
                     {/* Information Box */}
                     <div className="text-sm text-muted-foreground bg-secondary/30 p-4 rounded-xl border border-border/30">
                         <p>
-                            {t('auth.magic_link_info', 'We\'ll send you a secure login link that expires in 10 minutes. No password required!')}
+                            {t(
+                                'auth.magic.info',
+                                "We'll send you a secure login link that expires in 10 minutes. No password required!"
+                            )}
                         </p>
                     </div>
 
@@ -69,13 +78,13 @@ const LoginMagicLink: React.FC = () => {
                     >
                         {form.processing ? (
                             <>
-                                <LoaderCircle className="h-5 w-5 animate-spin mr-2" />
-                                {t('auth.sending', 'Sending magic link...')}
+                                <LoaderCircle className="h-5 w-5 animate-spin mx-2" />
+                                {t('auth.magic.submit_processing', 'Sending magic link...')}
                             </>
                         ) : (
                             <>
-                                <span>{t('auth.send_magic_link', 'Send Magic Link')}</span>
-                                <Zap className="h-5 w-5 ml-2 group-hover:rotate-12 transition-transform duration-200" />
+                                <span>{t('auth.magic.submit_label', 'Send Magic Link')}</span>
+                                <Zap className="h-5 w-5 mx-2 group-hover:rotate-12 transition-transform duration-200" />
                             </>
                         )}
                     </Button>
@@ -88,7 +97,7 @@ const LoginMagicLink: React.FC = () => {
                     </div>
                     <div className="relative flex justify-center">
                         <span className="bg-card px-4 text-sm text-muted-foreground">
-                            {t('auth.prefer_password', 'Prefer password login?')}
+                            {t('auth.magic.prefer_password', 'Prefer password login?')}
                         </span>
                     </div>
                 </div>
@@ -100,8 +109,8 @@ const LoginMagicLink: React.FC = () => {
                         tabIndex={3}
                         className="group inline-flex items-center justify-center w-full h-12 bg-secondary/50 hover:bg-secondary/80 text-secondary-foreground font-medium rounded-xl border border-border/50 hover:border-border transition-all duration-200 hover:shadow-md backdrop-blur-sm"
                     >
-                        <span>{t('auth.login_with_password', 'Sign in with password')}</span>
-                        <ArrowRight className="h-4 w-4 ml-2 group-hover:translate-x-1 transition-transform duration-200" />
+                        <span>{t('auth.magic.login_with_password', 'Sign in with password')}</span>
+                        <ArrowRight className="h-4 w-4 mx-2 group-hover:translate-x-1 transition-transform duration-200" />
                     </Link>
                 </div>
             </form>

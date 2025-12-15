@@ -22,6 +22,7 @@ export interface NavItem {
     isActive?: boolean;
     isVisible?: boolean;
     children?: NavItem[];
+    badge?: number | string; // Badge count or text
 }
 
 export interface FrontendSettings {
@@ -82,6 +83,7 @@ export interface SharedData {
     currentLanguage?: Language;
     translations?: Record<string, any>;
     frontendSettings?: FrontendSettings;
+    unreadChatCount?: number;
     [key: string]: unknown;
 }
 

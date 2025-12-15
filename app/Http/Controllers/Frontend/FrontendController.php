@@ -25,7 +25,215 @@ class FrontendController extends Controller
      */
     public function home()
     {
-        return Inertia::render('Frontend/Welcome/Index');
+        return Inertia::render('Public/Home', [
+            'stats' => [
+                'historicalSites' => 50,
+                'culturalFestivals' => 25,
+                'languages' => 5,
+                'population' => '55.6M'
+            ]
+        ]);
+    }
+
+    /**
+     * Display the history page
+     */
+    public function history()
+    {
+        return Inertia::render('Public/History');
+    }
+
+    /**
+     * Display the culture page
+     */
+    public function culture()
+    {
+        return Inertia::render('Public/Culture');
+    }
+
+    /**
+     * Display the geography page
+     */
+    public function geography()
+    {
+        return Inertia::render('Public/Geography');
+    }
+
+    /**
+     * Display blogs listing
+     */
+    public function blogs(Request $request)
+    {
+        // Find the blog content type
+        $contentType = ContentType::where('api_id', 'blog')
+            ->orWhere('api_id', 'blogs')
+            ->orWhere('api_id', 'post')
+            ->orWhere('api_id', 'posts')
+            ->where('is_frontend_enabled', true)
+            ->first();
+
+        if (!$contentType) {
+            return Inertia::render('Public/Blogs/Index', [
+                'posts' => [
+                    'data' => [],
+                    'current_page' => 1,
+                    'last_page' => 1,
+                    'per_page' => 12,
+                    'total' => 0
+                ],
+                'categories' => []
+            ]);
+        }
+
+        $tableName = $contentType->table_name;
+        
+        if (!Schema::hasTable($tableName)) {
+            return Inertia::render('Public/Blogs/Index', [
+                'posts' => [
+                    'data' => [],
+                    'current_page' => 1,
+                    'last_page' => 1,
+                    'per_page' => 12,
+                    'total' => 0
+                ],
+                'categories' => []
+            ]);
+        }
+
+        $query = DB::table($tableName)
+            ->where('status', 'published')
+            ->whereNotNull('published_at')
+            ->orderBy('published_at', 'desc');
+
+        // Filter by category if provided
+        $selectedCategory = null;
+        if ($request->has('category')) {
+            $selectedCategory = $request->get('category');
+            // You can implement category filtering based on your data structure
+        }
+
+        $posts = $query->paginate(12);
+
+        // Transform posts data
+        $transformedPosts = collect($posts->items())->map(function ($post) {
+            $data = is_string($post->data ?? null) ? json_decode($post->data, true) : ($post->data ?? []);
+            
+            return [
+                'id' => $post->id,
+                'title' => $data['title'] ?? $post->title ?? 'Untitled',
+                'slug' => $post->slug ?? $post->id,
+                'excerpt' => $data['excerpt'] ?? $data['description'] ?? '',
+                'content' => $data['content'] ?? '',
+                'featured_image' => $data['featured_image'] ?? $data['image'] ?? null,
+                'published_at' => $post->published_at,
+                'author' => [
+                    'name' => $data['author_name'] ?? 'Admin',
+                    'avatar' => $data['author_avatar'] ?? null
+                ],
+                'category' => isset($data['category']) ? [
+                    'name' => $data['category'],
+                    'slug' => \Illuminate\Support\Str::slug($data['category'])
+                ] : null,
+                'reading_time' => isset($data['content']) ? ceil(str_word_count(strip_tags($data['content'])) / 200) : 5
+            ];
+        });
+
+        return Inertia::render('Public/Blogs/Index', [
+            'posts' => [
+                'data' => $transformedPosts,
+                'current_page' => $posts->currentPage(),
+                'last_page' => $posts->lastPage(),
+                'per_page' => $posts->perPage(),
+                'total' => $posts->total()
+            ],
+            'categories' => [],
+            'selectedCategory' => $selectedCategory
+        ]);
+    }
+
+    /**
+     * Display single blog post
+     */
+    public function blogShow($slug)
+    {
+        // Find the blog content type
+        $contentType = ContentType::where('api_id', 'blog')
+            ->orWhere('api_id', 'blogs')
+            ->orWhere('api_id', 'post')
+            ->orWhere('api_id', 'posts')
+            ->where('is_frontend_enabled', true)
+            ->first();
+
+        if (!$contentType) {
+            abort(404);
+        }
+
+        $tableName = $contentType->table_name;
+        
+        if (!Schema::hasTable($tableName)) {
+            abort(404);
+        }
+
+        $post = DB::table($tableName)
+            ->where('slug', $slug)
+            ->orWhere('id', $slug)
+            ->where('status', 'published')
+            ->first();
+
+        if (!$post) {
+            abort(404);
+        }
+
+        $data = is_string($post->data ?? null) ? json_decode($post->data, true) : ($post->data ?? []);
+        
+        $transformedPost = [
+            'id' => $post->id,
+            'title' => $data['title'] ?? $post->title ?? 'Untitled',
+            'slug' => $post->slug ?? $post->id,
+            'excerpt' => $data['excerpt'] ?? $data['description'] ?? '',
+            'content' => $data['content'] ?? '',
+            'featured_image' => $data['featured_image'] ?? $data['image'] ?? null,
+            'published_at' => $post->published_at,
+            'author' => [
+                'name' => $data['author_name'] ?? 'Admin',
+                'avatar' => $data['author_avatar'] ?? null,
+                'bio' => $data['author_bio'] ?? null
+            ],
+            'category' => isset($data['category']) ? [
+                'name' => $data['category'],
+                'slug' => \Illuminate\Support\Str::slug($data['category'])
+            ] : null,
+            'tags' => isset($data['tags']) ? collect($data['tags'])->map(function ($tag) {
+                return [
+                    'name' => $tag,
+                    'slug' => \Illuminate\Support\Str::slug($tag)
+                ];
+            })->toArray() : [],
+            'reading_time' => isset($data['content']) ? ceil(str_word_count(strip_tags($data['content'])) / 200) : 5
+        ];
+
+        // Get related posts
+        $relatedPosts = DB::table($tableName)
+            ->where('status', 'published')
+            ->where('id', '!=', $post->id)
+            ->orderBy('published_at', 'desc')
+            ->limit(3)
+            ->get()
+            ->map(function ($relatedPost) {
+                $relatedData = is_string($relatedPost->data ?? null) ? json_decode($relatedPost->data, true) : ($relatedPost->data ?? []);
+                return [
+                    'id' => $relatedPost->id,
+                    'title' => $relatedData['title'] ?? $relatedPost->title ?? 'Untitled',
+                    'slug' => $relatedPost->slug ?? $relatedPost->id,
+                    'excerpt' => $relatedData['excerpt'] ?? $relatedData['description'] ?? '',
+                    'featured_image' => $relatedData['featured_image'] ?? $relatedData['image'] ?? null,
+                ];
+            });
+
+        return Inertia::render('Public/Blogs/Show', [
+            'post' => $transformedPost,
+            'relatedPosts' => $relatedPosts
+        ]);
     }
 
     /**

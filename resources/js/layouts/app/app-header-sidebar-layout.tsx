@@ -2,12 +2,14 @@ import { AppContent } from '@/components/app-content';
 import { AppCombinedHeader } from '@/components/app-combined-header';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
+import { LanguageUpdater } from '@/contexts/InertiaLanguageProvider';
 import { type BreadcrumbItem } from '@/types';
 import { type PropsWithChildren } from 'react';
 
 function AppHeaderSidebarLayout({ children, breadcrumbs = [] }: PropsWithChildren<{ breadcrumbs?: BreadcrumbItem[] }>) {
     return (
         <AppShell variant="sidebar">
+            <LanguageUpdater />
             <AppSidebar />
             <AppContent
                 variant="sidebar"

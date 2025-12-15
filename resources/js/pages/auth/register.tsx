@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { LoaderCircle, User, Mail, Lock, ArrowRight, Heart, Shield } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
+import type { SharedData } from '@/types';
+import { getTranslation } from '@/utils/translation';
 
 type RegisterForm = {
     first_name: string;
@@ -18,6 +20,7 @@ type RegisterForm = {
 };
 
 export default function Register() {
+    const { translations } = usePage<SharedData>().props;
     const { data, setData, post, processing, errors, reset } = useForm<Required<RegisterForm>>({
         first_name: '',
         last_name: '',
@@ -33,9 +36,15 @@ export default function Register() {
         });
     };
 
+    const t = (key: string, fallback: string) =>
+        getTranslation(translations?.frontend, key, fallback);
+
     return (
-        <AuthLayout title="Join our community" description="Create your account and start your journey with us today">
-            <Head title="Register" />
+        <AuthLayout
+            title={t('auth.register.title', 'Join our community')}
+            description={t('auth.register.description', 'Create your account and start your journey with us today')}
+        >
+            <Head title={t('auth.register.title', 'Register')} />
             
             <form className="space-y-6" onSubmit={submit}>
                 <div className="space-y-5">
@@ -43,7 +52,7 @@ export default function Register() {
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="first_name" className="text-sm font-semibold text-foreground/80">
-                                First name
+                                {t('auth.register.first_name_label', 'First name')}
                             </Label>
                             <Input
                                 id="first_name"
@@ -55,7 +64,7 @@ export default function Register() {
                                 value={data.first_name}
                                 onChange={(e) => setData('first_name', e.target.value)}
                                 disabled={processing}
-                                placeholder="John"
+                                placeholder={t('auth.register.first_name_placeholder', 'John')}
                                 leftIcon={<User className="h-5 w-5" />}
                                 className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                             />
@@ -64,7 +73,7 @@ export default function Register() {
                         
                         <div className="space-y-2">
                             <Label htmlFor="last_name" className="text-sm font-semibold text-foreground/80">
-                                Last name
+                                {t('auth.register.last_name_label', 'Last name')}
                             </Label>
                             <Input
                                 id="last_name"
@@ -75,7 +84,7 @@ export default function Register() {
                                 value={data.last_name}
                                 onChange={(e) => setData('last_name', e.target.value)}
                                 disabled={processing}
-                                placeholder="Doe"
+                                placeholder={t('auth.register.last_name_placeholder', 'Doe')}
                                 leftIcon={<User className="h-5 w-5" />}
                                 className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                             />
@@ -86,7 +95,7 @@ export default function Register() {
                     {/* Email Field */}
                     <div className="space-y-2">
                         <Label htmlFor="email" className="text-sm font-semibold text-foreground/80">
-                            Email address
+                            {t('auth.register.email_label', 'Email address')}
                         </Label>
                         <Input
                             id="email"
@@ -97,7 +106,7 @@ export default function Register() {
                             value={data.email}
                             onChange={(e) => setData('email', e.target.value)}
                             disabled={processing}
-                            placeholder="john@example.com"
+                            placeholder={t('auth.register.email_placeholder', 'john@example.com')}
                             leftIcon={<Mail className="h-5 w-5" />}
                             className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                         />
@@ -107,7 +116,7 @@ export default function Register() {
                     {/* Password Field */}
                     <div className="space-y-2">
                         <Label htmlFor="password" className="text-sm font-semibold text-foreground/80">
-                            Password
+                            {t('auth.register.password_label', 'Password')}
                         </Label>
                         <Input
                             id="password"
@@ -118,7 +127,7 @@ export default function Register() {
                             value={data.password}
                             onChange={(e) => setData('password', e.target.value)}
                             disabled={processing}
-                            placeholder="Create a strong password"
+                            placeholder={t('auth.register.password_placeholder', 'Create a strong password')}
                             leftIcon={<Lock className="h-5 w-5" />}
                             className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                         />
@@ -128,7 +137,7 @@ export default function Register() {
                     {/* Confirm Password Field */}
                     <div className="space-y-2">
                         <Label htmlFor="password_confirmation" className="text-sm font-semibold text-foreground/80">
-                            Confirm password
+                            {t('auth.register.password_confirm_label', 'Confirm password')}
                         </Label>
                         <Input
                             id="password_confirmation"
@@ -139,7 +148,7 @@ export default function Register() {
                             value={data.password_confirmation}
                             onChange={(e) => setData('password_confirmation', e.target.value)}
                             disabled={processing}
-                            placeholder="Confirm your password"
+                            placeholder={t('auth.register.password_confirm_placeholder', 'Confirm your password')}
                             leftIcon={<Shield className="h-5 w-5" />}
                             className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                         />
@@ -156,15 +165,10 @@ export default function Register() {
                             </div>
                             <div className="text-sm text-muted-foreground leading-relaxed">
                                 <p>
-                                    By creating an account, you agree to our{' '}
-                                    <a href="#" className="text-primary hover:text-primary/80 underline decoration-primary/30 hover:decoration-primary/60 transition-colors font-medium">
-                                        Terms of Service
-                                    </a>{' '}
-                                    and{' '}
-                                    <a href="#" className="text-primary hover:text-primary/80 underline decoration-primary/30 hover:decoration-primary/60 transition-colors font-medium">
-                                        Privacy Policy
-                                    </a>
-                                    .
+                                    {t('auth.register.terms_text', 'By creating an account, you agree to our :terms and :privacy.', {
+                                        terms: t('auth.register.terms', 'Terms of Service'),
+                                        privacy: t('auth.register.privacy', 'Privacy Policy'),
+                                    })}
                                 </p>
                             </div>
                         </div>
@@ -179,13 +183,13 @@ export default function Register() {
                     >
                         {processing ? (
                             <>
-                                <LoaderCircle className="h-5 w-5 animate-spin mr-2" />
-                                Creating your account...
+                                <LoaderCircle className="h-5 w-5 animate-spin mx-2" />
+                                {t('auth.register.submit_processing', 'Creating your account...')}
                             </>
                         ) : (
                             <>
-                                <span>Create account</span>
-                                <ArrowRight className="h-5 w-5 ml-2 group-hover:translate-x-1 transition-transform duration-200" />
+                                <span>{t('auth.register.submit_label', 'Create account')}</span>
+                                <ArrowRight className="h-5 w-5 mx-2 group-hover:translate-x-1 transition-transform duration-200" />
                             </>
                         )}
                     </Button>
@@ -198,7 +202,7 @@ export default function Register() {
                     </div>
                     <div className="relative flex justify-center">
                         <span className="bg-card px-4 text-sm text-muted-foreground">
-                            Already have an account?
+                            {t('auth.register.already_have_account', 'Already have an account?')}
                         </span>
                     </div>
                 </div>
@@ -210,8 +214,8 @@ export default function Register() {
                         tabIndex={7}
                         className="group inline-flex items-center justify-center w-full h-12 bg-secondary/50 hover:bg-secondary/80 text-secondary-foreground font-medium rounded-xl border border-border/50 hover:border-border transition-all duration-200 hover:shadow-md backdrop-blur-sm"
                     >
-                        <span>Sign in instead</span>
-                        <ArrowRight className="h-4 w-4 ml-2 group-hover:translate-x-1 transition-transform duration-200" />
+                        <span>{t('auth.register.signin_instead', 'Sign in instead')}</span>
+                        <ArrowRight className="h-4 w-4 mx-2 group-hover:translate-x-1 transition-transform duration-200" />
                     </TextLink>
                 </div>
             </form>

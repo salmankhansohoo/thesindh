@@ -210,6 +210,133 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
         };
     }, []);
 
+    // Load all fonts for preview by injecting @font-face CSS rules
+    useEffect(() => {
+        // Create or get style element for font CSS
+        let fontStyleElement = document.getElementById('admin-fonts-preview-styles');
+        if (!fontStyleElement) {
+            fontStyleElement = document.createElement('style');
+            fontStyleElement.id = 'admin-fonts-preview-styles';
+            document.head.appendChild(fontStyleElement);
+        }
+
+        // Generate CSS for all fonts
+        let css = '';
+        
+        fonts.forEach((font) => {
+            // Skip system fonts (they don't need @font-face)
+            if (font.type === 'system') {
+                return;
+            }
+
+            // Generate @font-face rule for each font
+            css += `@font-face {\n`;
+            css += `  font-family: '${font.family_name}';\n`;
+            
+            // Get font URL
+            let fontUrl = '';
+            if (font.type === 'web_font' && font.url) {
+                fontUrl = font.url;
+            } else if (font.type === 'local' && font.file_path) {
+                fontUrl = `/fonts/${font.file_path.split('/').pop()}`;
+            } else if (font.type === 'uploaded' && font.file_path) {
+                fontUrl = `/storage/${font.file_path}`;
+            }
+
+            if (fontUrl) {
+                // Check if font has converted web font variants
+                if (font.converted_files && typeof font.converted_files === 'object' && Object.keys(font.converted_files).length > 0) {
+                    const variants = font.converted_files as Record<string, any>;
+                    const srcDeclarations: string[] = [];
+                    
+                    // Helper function to get URL from variant data
+                    const getVariantUrl = (variantData: any, format: string): string => {
+                        if (typeof variantData === 'string') {
+                            return `/storage/${variantData}`;
+                        } else if (variantData && typeof variantData === 'object') {
+                            if (variantData.relative_path) {
+                                return `/storage/${variantData.relative_path}`;
+                            } else if (variantData.path) {
+                                return `/storage/${variantData.path}`;
+                            } else if (variantData.url) {
+                                return variantData.url;
+                            }
+                        }
+                        return fontUrl; // Fallback to original
+                    };
+                    
+                    // Add EOT first (for IE, must be before other formats)
+                    if (variants.eot) {
+                        const eotUrl = getVariantUrl(variants.eot, 'eot');
+                        css += `  src: url('${eotUrl}');\n`;
+                    }
+                    
+                    // Add WOFF2 first (best format)
+                    if (variants.woff2) {
+                        const woff2Url = getVariantUrl(variants.woff2, 'woff2');
+                        srcDeclarations.push(`url('${woff2Url}') format('woff2')`);
+                    }
+                    
+                    // Add WOFF
+                    if (variants.woff) {
+                        const woffUrl = getVariantUrl(variants.woff, 'woff');
+                        srcDeclarations.push(`url('${woffUrl}') format('woff')`);
+                    }
+                    
+                    // Add SVG
+                    if (variants.svg) {
+                        const svgUrl = getVariantUrl(variants.svg, 'svg');
+                        srcDeclarations.push(`url('${svgUrl}') format('svg')`);
+                    }
+                    
+                    // Add TTF as fallback
+                    if (variants.ttf) {
+                        const ttfUrl = getVariantUrl(variants.ttf, 'ttf');
+                        srcDeclarations.push(`url('${ttfUrl}') format('truetype')`);
+                    }
+                    
+                    // Add OTF as fallback
+                    if (variants.otf) {
+                        const otfUrl = getVariantUrl(variants.otf, 'otf');
+                        srcDeclarations.push(`url('${otfUrl}') format('opentype')`);
+                    }
+                    
+                    if (srcDeclarations.length > 0) {
+                        css += `  src: ${srcDeclarations.join(',\n       ')};\n`;
+                    } else if (!variants.eot) {
+                        // Fallback to original if no web variants found
+                        css += `  src: url('${fontUrl}');\n`;
+                    }
+                } else {
+                    // Use original font file
+                    css += `  src: url('${fontUrl}');\n`;
+                }
+            }
+
+            // Add CSS properties if available
+            if (font.css_properties && typeof font.css_properties === 'object') {
+                Object.entries(font.css_properties).forEach(([property, value]) => {
+                    if (property !== 'font-family') {
+                        css += `  ${property}: ${value};\n`;
+                    }
+                });
+            }
+
+            css += `}\n\n`;
+        });
+
+        // Inject CSS into the style element
+        fontStyleElement.textContent = css;
+
+        // Cleanup on unmount
+        return () => {
+            const styleElement = document.getElementById('admin-fonts-preview-styles');
+            if (styleElement) {
+                styleElement.remove();
+            }
+        };
+    }, [fonts]);
+
     // Bulk conversion function
     const bulkConvertFonts = async (fontIds: number[], formats: string[] = [FONT_FORMATS.WOFF, FONT_FORMATS.WOFF2]) => {
         setLoadingOperations(prev => ({ ...prev, 'bulk-convert': true }));
