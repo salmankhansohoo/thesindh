@@ -1,0 +1,76 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Media;
+use App\Services\VideoPreviewService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class VideoPreviewTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_video_preview_service_can_check_ffmpeg_availability()
+    {
+        $service = new VideoPreviewService();
+        $isAvailable = $service->isFFmpegAvailable();
+        
+        // This test will pass regardless of FFmpeg availability
+        // It just ensures the method doesn't throw an error
+        $this->assertIsBool($isAvailable);
+    }
+
+    public function test_media_model_has_video_preview_methods()
+    {
+        $media = Media::factory()->create([
+            'mime_type' => 'video/mp4',
+            'path' => 'media/test-video.mp4',
+        ]);
+
+        $this->assertTrue($media->isVideo());
+        $this->assertFalse($media->hasPreview());
+        $this->assertNull($media->preview_url);
+    }
+
+    public function test_video_preview_url_is_generated_correctly()
+    {
+        $media = Media::factory()->create([
+            'mime_type' => 'video/mp4',
+            'path' => 'media/test-video.mp4',
+            'preview_path' => 'media/previews/preview_1_1234567890.jpg',
+        ]);
+
+        $this->assertTrue($media->hasPreview());
+        $this->assertNotNull($media->preview_url);
+        $this->assertStringContainsString('preview_1_1234567890.jpg', $media->preview_url);
+    }
+
+    public function test_video_info_can_be_stored_and_retrieved()
+    {
+        $videoInfo = [
+            'duration' => 120.5,
+            'video' => [
+                'width' => 1920,
+                'height' => 1080,
+                'codec' => 'h264',
+            ],
+            'audio' => [
+                'codec' => 'aac',
+                'channels' => 2,
+            ],
+        ];
+
+        $media = Media::factory()->create([
+            'mime_type' => 'video/mp4',
+            'custom_properties' => [
+                'video_info' => $videoInfo,
+            ],
+        ]);
+
+        $retrievedInfo = $media->getVideoInfo();
+        $this->assertEquals($videoInfo, $retrievedInfo);
+    }
+} 

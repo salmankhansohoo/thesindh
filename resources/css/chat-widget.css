@@ -1,0 +1,103 @@
+/* Dedicated styles for the ChatWidget. Kept minimal and class-scoped so they
+   can be imported globally (app.css) and on standalone pages like coming-soon. */
+
+.chat-en {
+    color: var(--foreground, #e5e7eb);
+}
+
+.chat-en textarea,
+.chat-en input {
+    color: #0f172a !important;
+    border: 1px solid var(--border, #334155);
+    background: transparent;
+}
+
+.chat-en textarea:focus,
+.chat-en textarea:focus-visible,
+.chat-en input:focus,
+.chat-en input:focus-visible {
+    border-color: var(--border, #334155);
+    outline: 2px solid var(--primary, #3b82f6);
+    outline-offset: 1px;
+}
+
+.chat-en .chat-box {
+    background: var(--background, #0b1222);
+    color: inherit;
+}
+
+.chat-en .chat-header {
+    color: var(--primary-foreground, #f8fafc);
+}
+
+.chat-en .chat-muted {
+    color: var(--muted-foreground, #cbd5e1);
+}
+
+.chat-en ::placeholder {
+    color: #475569;
+}
+
+.chat-thankyou {
+    color: #0f172a;
+    background: #e2e8f0;
+}
+
+.chat-thankyou svg {
+    color: #0f172a;
+    opacity: 0.8;
+}
+
+.coming-soon p {
+    color: var(--muted, #0f172a) !important;
+}
+
+.chat-en .chat-bubble-user {
+    background: var(--primary, #3b82f6);
+    color: var(--primary-foreground, #f8fafc);
+}
+
+.chat-en .chat-bubble-admin {
+    background: var(--muted, #1f2937);
+    color: var(--foreground, #e5e7eb);
+}
+
+.chat-en .end-chat-btn svg,
+.chat-en .end-chat-btn {
+    color: #0f172a !important;
+}
+
+.chat-en .end-chat-btn svg {
+    stroke: #0f172a !important;
+    fill: none;
+}
+
+.chat-en .end-chat-btn:hover {
+    color: #0f172a !important;
+}
+
+.chat-en .end-chat-modal {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.chat-en .end-chat-modal__title {
+    color: #0f172a;
+}
+
+.chat-en .end-chat-modal__body {
+    color: #0f172a !important;
+}
+
+.chat-en .end-chat-modal button {
+    color: #0f172a;
+}
+
+.chat-en .end-chat-modal button.bg-destructive {
+    color: #ffffff;
+}
+
+.chat-en .chat-input {
+    color: inherit;
+}
+

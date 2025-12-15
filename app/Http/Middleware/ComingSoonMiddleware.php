@@ -1,0 +1,134 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\GlobalSetting;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use App\Services\TranslationService;
+
+class ComingSoonMiddleware
+{
+    public function handle(Request $request, Closure $next)
+    {
+        $comingSoonEnabled = filter_var(GlobalSetting::getSetting('coming_soon_enabled', false), FILTER_VALIDATE_BOOLEAN);
+
+        if (!$comingSoonEnabled) {
+            return $next($request);
+        }
+
+        // Allow admins to bypass coming soon
+        if (auth()->check() && auth()->user()->can('view-settings')) {
+            return $next($request);
+        }
+
+        $path = $request->path();
+
+        // Allow admin, api, auth, assets, and fonts routes
+        $ignoredPrefixes = [
+            'admin',
+            'api',
+            'login',
+            'register',
+            'forgot-password',
+            'reset-password',
+            'email',
+            'magic-link',
+            'sanctum',
+            // assets (prod + dev)
+            'fonts.css',
+            'storage',
+            'build',
+            'css',
+            'js',
+            'images',
+            'favicon.ico',
+            '@vite',          // dev: Vite client
+            'resources',      // dev: Vite served resources
+            'vite',           // dev: Vite hot endpoints
+            'hot',            // dev: Vite hot file
+            'node_modules',   // dev: Vite deps
+            'livewire',       // if livewire assets present
+        ];
+
+        foreach ($ignoredPrefixes as $prefix) {
+            if (Str::startsWith($path, $prefix)) {
+                return $next($request);
+            }
+        }
+
+        // Load translations and language data for coming soon page (non-Inertia)
+        /** @var TranslationService $translationService */
+        $translationService = app(TranslationService::class);
+        $currentLanguage = $translationService->getCurrentLanguage();
+
+        // Prefer frontend languages (same as Inertia shared data)
+        $languages = $translationService->getFrontendLanguages();
+
+        // Load frontend translations for current language
+        $frontendTranslations = $currentLanguage
+            ? $translationService->loadFrontendTranslationsForLanguage($currentLanguage->code)
+            : [];
+
+        // Load translations for all active frontend languages to allow client-side switching without reload
+        $allFrontendTranslations = [];
+        foreach ($languages as $lang) {
+            if ($lang->is_frontend_active) {
+                $allFrontendTranslations[$lang->code] = $translationService->loadFrontendTranslationsForLanguage($lang->code);
+            }
+        }
+
+        // Coming soon title/message – fallback to translation keys if available
+        $title = GlobalSetting::getSetting('coming_soon_title', $translationService->get('frontend.home.why.title', [], 'Coming Soon'));
+        $message = GlobalSetting::getSetting('coming_soon_message', $translationService->get('frontend.coming_soon.message', [], 'We are working hard to launch soon. Stay tuned!'));
+
+        $chatEnabledGlobal = filter_var(GlobalSetting::getSetting('chat_widget_enabled', true), FILTER_VALIDATE_BOOLEAN);
+        $chatShowOnComingSoon = filter_var(GlobalSetting::getSetting('chat_widget_show_on_coming_soon', true), FILTER_VALIDATE_BOOLEAN);
+        $chatEnabled = $chatEnabledGlobal && $chatShowOnComingSoon;
+
+        // Shape language data for frontend (align with Inertia shared props)
+        $languagesForFrontend = $languages->map(function ($language) {
+            return [
+                'id' => $language->id,
+                'name' => $language->name,
+                'native_name' => $language->native_name ?? $language->name,
+                'code' => $language->code,
+                'direction' => $language->is_rtl ? 'rtl' : 'ltr',
+                'is_active' => $language->is_active,
+                'is_frontend_active' => $language->is_frontend_active,
+                'is_frontend_default' => $language->is_frontend_default ?? false,
+                'is_default' => $language->is_default,
+                'is_rtl' => $language->is_rtl,
+                'flag_icon' => $language->flag_icon,
+                'flag_emoji' => $language->flag_emoji,
+            ];
+        })->values()->toArray();
+
+        $currentLanguageFrontend = $currentLanguage ? [
+            'id' => $currentLanguage->id,
+            'name' => $currentLanguage->name,
+            'native_name' => $currentLanguage->native_name ?? $currentLanguage->name,
+            'code' => $currentLanguage->code,
+            'direction' => $currentLanguage->is_rtl ? 'rtl' : 'ltr',
+            'is_active' => $currentLanguage->is_active,
+            'is_frontend_active' => $currentLanguage->is_frontend_active,
+            'is_frontend_default' => $currentLanguage->is_frontend_default ?? false,
+            'is_default' => $currentLanguage->is_default,
+            'is_rtl' => $currentLanguage->is_rtl,
+            'flag_icon' => $currentLanguage->flag_icon,
+            'flag_emoji' => $currentLanguage->flag_emoji,
+        ] : null;
+
+        return response()->view('coming-soon', [
+            'title' => $title,
+            'message' => $message,
+            'chatEnabled' => $chatEnabled,
+            'languages' => $languagesForFrontend,
+            'currentLanguage' => $currentLanguageFrontend,
+            'frontendTranslations' => $frontendTranslations,
+            'allFrontendTranslations' => $allFrontendTranslations,
+        ], 503);
+    }
+}
+

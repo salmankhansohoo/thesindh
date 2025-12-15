@@ -1,0 +1,166 @@
+/* Element Component Wrappers */
+.elementor-component-wrapper {
+  position: relative;
+  pointer-events: auto;
+  z-index: 1;
+}
+
+/* Ensure content is selectable */
+.elementor-component-wrapper:hover {
+  outline: 1px dashed rgba(59, 130, 246, 0.3);
+  outline-offset: 2px;
+}
+
+/* Page Builder Canvas Styles */
+.page-builder-container {
+  min-height: 120px;
+  position: relative;
+  transition: all 0.2s ease;
+  border: 2px dashed #e5e7eb;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 8px 0;
+  z-index: 0;
+}
+
+.page-builder-container.drag-over {
+  background-color: rgba(59, 130, 246, 0.15) !important;
+  border-color: #3b82f6 !important;
+  border-style: solid !important;
+  border-width: 3px !important;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+  transform: scale(1.01);
+  z-index: 5;
+}
+
+/* Ensure children can still receive events */
+.page-builder-container > * {
+  pointer-events: auto;
+  position: relative;
+  z-index: 2;
+}
+
+.page-builder-section {
+  min-height: 80px;
+  position: relative;
+  transition: all 0.2s ease;
+  border: 2px dashed #d1d5db;
+  border-radius: 4px;
+  margin: 4px 0;
+  z-index: 1;
+  pointer-events: auto;
+}
+
+.page-builder-section.drag-over {
+  background-color: rgba(16, 185, 129, 0.2) !important;
+  border-color: #10b981 !important;
+  border-style: solid !important;
+  border-width: 3px !important;
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2), inset 0 0 20px rgba(16, 185, 129, 0.1);
+  transform: scale(1.02);
+  z-index: 10;
+}
+
+.page-builder-row {
+  min-height: 50px;
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.page-builder-row.drag-over {
+  background-color: rgba(245, 158, 11, 0.1);
+  border-color: #f59e0b !important;
+  border-style: solid !important;
+  border-width: 2px !important;
+}
+
+/* Elementor-style selection and hover effects */
+.elementor-element {
+  position: relative;
+}
+
+.elementor-element-selected {
+  z-index: 10;
+}
+
+.elementor-selection-outline {
+  border: 2px solid #3b82f6;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.elementor-hover-outline {
+  border: 2px solid #60a5fa;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.elementor-controls {
+  z-index: 30;
+}
+
+.elementor-element-content {
+  position: relative;
+  z-index: 10;
+}
+
+.elementor-add-element {
+  z-index: 30;
+}
+
+/* Canvas drop zone */
+.canvas-drop-zone {
+  min-height: 200px;
+  border: 2px dashed #d1d5db;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.canvas-drop-zone.drag-over {
+  border-color: #3b82f6;
+  background-color: rgba(59, 130, 246, 0.05);
+}
+
+.canvas-drop-zone.has-elements {
+  min-height: auto;
+  border: none;
+  background: transparent;
+}
+
+/* Empty state styles */
+.empty-container,
+.empty-section,
+.empty-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #9ca3af;
+  font-size: 14px;
+  border: 1px dashed #d1d5db;
+  border-radius: 4px;
+  padding: 20px;
+  min-height: 60px;
+}
+
+.empty-container:hover,
+.empty-section:hover,
+.empty-row:hover {
+  border-color: #6b7280;
+  color: #6b7280;
+}
+
+/* Drag feedback */
+.dragging-over-container {
+  background-color: rgba(59, 130, 246, 0.1);
+}
+
+.dragging-over-section {
+  background-color: rgba(16, 185, 129, 0.1);
+}
+
+.dragging-over-row {
+  background-color: rgba(245, 158, 11, 0.1);
+}
