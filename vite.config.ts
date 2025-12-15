@@ -10,6 +10,7 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.tsx',
+                'resources/js/coming-soon.tsx',
                 'resources/js/coming-soon-chat.tsx',
             ],
             ssr: 'resources/js/ssr.tsx',
