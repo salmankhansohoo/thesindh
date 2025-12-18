@@ -7,6 +7,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use App\Services\TranslationService;
+use Inertia\Inertia;
 
 class ComingSoonMiddleware
 {
@@ -120,6 +121,13 @@ class ComingSoonMiddleware
             'flag_icon' => $currentLanguage->flag_icon,
             'flag_emoji' => $currentLanguage->flag_emoji,
         ] : null;
+
+        // If this is an Inertia/XHR request, return an Inertia location so the client
+        // performs a full page visit instead of treating the HTML as a partial response
+        // (which can cause Inertia to show the HTML in a modal).
+        if ($request->header('X-Inertia')) {
+            return Inertia::location(url('/'));
+        }
 
         return response()->view('coming-soon', [
             'title' => $title,
