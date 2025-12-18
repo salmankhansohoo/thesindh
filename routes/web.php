@@ -39,6 +39,29 @@ use App\Http\Controllers\Admin\AdminChatController;
 // Public Routes
 use App\Http\Controllers\Frontend\FrontendController;
 
+// Ensure favicon is always served with a 200 response (workaround for some server configs
+// that return a 404 status even when the file exists).
+Route::get('/favicon.ico', function () {
+    $path = public_path('favicon.ico');
+
+    if (file_exists($path)) {
+        return response()->file($path, ['Content-Type' => 'image/x-icon']);
+    }
+
+    abort(404);
+});
+
+// Alternate favicon path served by the application to ensure a 200 response
+Route::get('/app-favicon.ico', function () {
+    $path = public_path('favicon.ico');
+
+    if (file_exists($path)) {
+        return response()->file($path, ['Content-Type' => 'image/x-icon']);
+    }
+
+    abort(404);
+});
+
 Route::get('/', [FrontendController::class, 'home'])->name('public.home');
 Route::get('/history', [FrontendController::class, 'history'])->name('public.history');
 Route::get('/culture', [FrontendController::class, 'culture'])->name('public.culture');

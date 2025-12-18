@@ -44,6 +44,7 @@ class ComingSoonMiddleware
             'js',
             'images',
             'favicon.ico',
+            'app-favicon.ico',
             '@vite',          // dev: Vite client
             'resources',      // dev: Vite served resources
             'vite',           // dev: Vite hot endpoints
