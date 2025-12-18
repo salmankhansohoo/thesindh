@@ -78,24 +78,11 @@ function Input({ className, type: originalType, onChange: onChangeProp, leftIcon
           "absolute inset-y-0 flex items-center z-10",
           isRtl ? 'right-0 pr-3' : 'left-0 pl-3',
           // Decorative icons should not receive pointer events
-          // Password toggle (if placed here) will be a button and will override this
-          (!isPasswordType || (isPasswordType && !isRtl)) ? 'pointer-events-none' : ''
+          'pointer-events-none'
         )}>
           <div className="text-primary">
             {/* Start-side icon (mirrored for RTL) */}
-            {isPasswordType && isRtl ? (
-              // Password toggle placed on start side in RTL
-              <button
-                type="button"
-                onClick={togglePasswordVisibility}
-                className="text-sm leading-5 text-primary hover:text-primary/80 transition-colors duration-200"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-              </button>
-            ) : (
-              startIconNode
-            )}
+            {startIconNode}
           </div>
         </div>
       )}
@@ -123,7 +110,7 @@ function Input({ className, type: originalType, onChange: onChangeProp, leftIcon
           "absolute inset-y-0 flex items-center",
           isRtl ? 'left-0 pl-3' : 'right-0 pr-3'
         )}>
-          {isPasswordType && !isRtl ? (
+          {isPasswordType ? (
             <button
               type="button"
               onClick={togglePasswordVisibility}
