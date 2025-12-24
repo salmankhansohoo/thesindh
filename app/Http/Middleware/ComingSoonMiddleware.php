@@ -85,6 +85,35 @@ class ComingSoonMiddleware
         $title = GlobalSetting::getSetting('coming_soon_title', $translationService->get('frontend.home.why.title', [], 'Coming Soon'));
         $message = GlobalSetting::getSetting('coming_soon_message', $translationService->get('frontend.coming_soon.message', [], 'We are working hard to launch soon. Stay tuned!'));
 
+        // Get launch date from .env file (format: YYYY-MM-DD HH:MM:SS or YYYY-MM-DD)
+        // If not set, default to 30 days from now
+        $launchDateEnv = env('COMING_SOON_EXPIRY_DATE');
+        $launchDate = null;
+        if ($launchDateEnv) {
+            try {
+                // Remove quotes if present (in case .env has quotes around the value)
+                $launchDateEnv = trim($launchDateEnv, '"\'');
+                
+                // Try to parse the date and convert to ISO 8601 format for JavaScript
+                $parsedDate = \Carbon\Carbon::parse($launchDateEnv);
+                
+                // Ensure the date is in the future, otherwise it might cause issues
+                if ($parsedDate->isFuture()) {
+                    $launchDate = $parsedDate->toIso8601String();
+                } else {
+                    // If date is in the past, log a warning but still use it
+                    \Log::warning('COMING_SOON_EXPIRY_DATE is in the past: ' . $launchDateEnv);
+                    $launchDate = $parsedDate->toIso8601String();
+                }
+            } catch (\Exception $e) {
+                // If parsing fails, log the error
+                \Log::error('Failed to parse COMING_SOON_EXPIRY_DATE: ' . $e->getMessage(), [
+                    'value' => $launchDateEnv
+                ]);
+                $launchDate = null;
+            }
+        }
+
         $chatEnabledGlobal = filter_var(GlobalSetting::getSetting('chat_widget_enabled', true), FILTER_VALIDATE_BOOLEAN);
         $chatShowOnComingSoon = filter_var(GlobalSetting::getSetting('chat_widget_show_on_coming_soon', true), FILTER_VALIDATE_BOOLEAN);
         $chatEnabled = $chatEnabledGlobal && $chatShowOnComingSoon;
@@ -132,6 +161,7 @@ class ComingSoonMiddleware
         return response()->view('coming-soon', [
             'title' => $title,
             'message' => $message,
+            'launchDate' => $launchDate,
             'chatEnabled' => $chatEnabled,
             'languages' => $languagesForFrontend,
             'currentLanguage' => $currentLanguageFrontend,
