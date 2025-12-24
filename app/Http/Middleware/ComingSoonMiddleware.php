@@ -95,11 +95,16 @@ class ComingSoonMiddleware
                 $launchDateEnv = trim($launchDateEnv, '"\'');
                 
                 // Try to parse the date and convert to ISO 8601 format for JavaScript
-                // Parse in the application's timezone, then format as ISO 8601
-                $parsedDate = \Carbon\Carbon::parse($launchDateEnv, config('app.timezone'));
+                $parsedDate = \Carbon\Carbon::parse($launchDateEnv);
                 
-                // Format as ISO 8601 string that JavaScript can parse (includes timezone)
-                $launchDate = $parsedDate->toIso8601String();
+                // Ensure the date is in the future, otherwise it might cause issues
+                if ($parsedDate->isFuture()) {
+                    $launchDate = $parsedDate->toIso8601String();
+                } else {
+                    // If date is in the past, log a warning but still use it
+                    \Log::warning('COMING_SOON_EXPIRY_DATE is in the past: ' . $launchDateEnv);
+                    $launchDate = $parsedDate->toIso8601String();
+                }
             } catch (\Exception $e) {
                 // If parsing fails, log the error
                 \Log::error('Failed to parse COMING_SOON_EXPIRY_DATE: ' . $e->getMessage(), [
