@@ -1,0 +1,1 @@
+import{j as a}from"./client-DElnbx9j.js";import{H as e}from"./app-lyH50ciG.js";function x({children:s,title:r}){return a.jsxs(a.Fragment,{children:[a.jsx(e,{title:r}),a.jsx("div",{className:"min-h-screen bg-gray-50 dark:bg-gray-900",children:a.jsx("div",{className:"max-w-7xl mx-auto py-10 sm:px-6 lg:px-8",children:s})})]})}export{x as D};

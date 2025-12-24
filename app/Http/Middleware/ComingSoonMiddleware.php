@@ -85,6 +85,30 @@ class ComingSoonMiddleware
         $title = GlobalSetting::getSetting('coming_soon_title', $translationService->get('frontend.home.why.title', [], 'Coming Soon'));
         $message = GlobalSetting::getSetting('coming_soon_message', $translationService->get('frontend.coming_soon.message', [], 'We are working hard to launch soon. Stay tuned!'));
 
+        // Get launch date from .env file (format: YYYY-MM-DD HH:MM:SS or YYYY-MM-DD)
+        // If not set, default to 30 days from now
+        $launchDateEnv = env('COMING_SOON_EXPIRY_DATE');
+        $launchDate = null;
+        if ($launchDateEnv) {
+            try {
+                // Remove quotes if present (in case .env has quotes around the value)
+                $launchDateEnv = trim($launchDateEnv, '"\'');
+                
+                // Try to parse the date and convert to ISO 8601 format for JavaScript
+                // Parse in the application's timezone, then format as ISO 8601
+                $parsedDate = \Carbon\Carbon::parse($launchDateEnv, config('app.timezone'));
+                
+                // Format as ISO 8601 string that JavaScript can parse (includes timezone)
+                $launchDate = $parsedDate->toIso8601String();
+            } catch (\Exception $e) {
+                // If parsing fails, log the error
+                \Log::error('Failed to parse COMING_SOON_EXPIRY_DATE: ' . $e->getMessage(), [
+                    'value' => $launchDateEnv
+                ]);
+                $launchDate = null;
+            }
+        }
+
         $chatEnabledGlobal = filter_var(GlobalSetting::getSetting('chat_widget_enabled', true), FILTER_VALIDATE_BOOLEAN);
         $chatShowOnComingSoon = filter_var(GlobalSetting::getSetting('chat_widget_show_on_coming_soon', true), FILTER_VALIDATE_BOOLEAN);
         $chatEnabled = $chatEnabledGlobal && $chatShowOnComingSoon;
@@ -132,6 +156,7 @@ class ComingSoonMiddleware
         return response()->view('coming-soon', [
             'title' => $title,
             'message' => $message,
+            'launchDate' => $launchDate,
             'chatEnabled' => $chatEnabled,
             'languages' => $languagesForFrontend,
             'currentLanguage' => $currentLanguageFrontend,

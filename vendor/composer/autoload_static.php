@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit6d580901de64f9d577d8c139cea61306
+class ComposerStaticInit59d09b4d7643d05e6be90621c257c4f2
 {
     public static $files = array (
         '6e3fae29631ef280660b3cdad06f25a8' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -767,6 +767,7 @@ class ComposerStaticInit6d580901de64f9d577d8c139cea61306
         'App\\Enums\\StorageDiskType' => __DIR__ . '/../..' . '/app/Enums/StorageDiskType.php',
         'App\\Events\\AdminAvailable' => __DIR__ . '/../..' . '/app/Events/AdminAvailable.php',
         'App\\Events\\MessageSent' => __DIR__ . '/../..' . '/app/Events/MessageSent.php',
+        'App\\Events\\UserTyping' => __DIR__ . '/../..' . '/app/Events/UserTyping.php',
         'App\\Facades\\Translation' => __DIR__ . '/../..' . '/app/Facades/Translation.php',
         'App\\Http\\Controllers\\Admin\\AdminAuditController' => __DIR__ . '/../..' . '/app/Http/Controllers/Admin/AdminAuditController.php',
         'App\\Http\\Controllers\\Admin\\AdminBackupController' => __DIR__ . '/../..' . '/app/Http/Controllers/Admin/AdminBackupController.php',
@@ -832,6 +833,7 @@ class ComposerStaticInit6d580901de64f9d577d8c139cea61306
         'App\\Http\\Middleware\\CheckPermission' => __DIR__ . '/../..' . '/app/Http/Middleware/CheckPermission.php',
         'App\\Http\\Middleware\\CheckRole' => __DIR__ . '/../..' . '/app/Http/Middleware/CheckRole.php',
         'App\\Http\\Middleware\\CheckRoleOrPermission' => __DIR__ . '/../..' . '/app/Http/Middleware/CheckRoleOrPermission.php',
+        'App\\Http\\Middleware\\ComingSoonMiddleware' => __DIR__ . '/../..' . '/app/Http/Middleware/ComingSoonMiddleware.php',
         'App\\Http\\Middleware\\HandleAppearance' => __DIR__ . '/../..' . '/app/Http/Middleware/HandleAppearance.php',
         'App\\Http\\Middleware\\HandleInertiaRequests' => __DIR__ . '/../..' . '/app/Http/Middleware/HandleInertiaRequests.php',
         'App\\Http\\Middleware\\LanguageMiddleware' => __DIR__ . '/../..' . '/app/Http/Middleware/LanguageMiddleware.php',
@@ -8973,10 +8975,10 @@ class ComposerStaticInit6d580901de64f9d577d8c139cea61306
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit6d580901de64f9d577d8c139cea61306::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit6d580901de64f9d577d8c139cea61306::$prefixDirsPsr4;
-            $loader->prefixesPsr0 = ComposerStaticInit6d580901de64f9d577d8c139cea61306::$prefixesPsr0;
-            $loader->classMap = ComposerStaticInit6d580901de64f9d577d8c139cea61306::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit59d09b4d7643d05e6be90621c257c4f2::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit59d09b4d7643d05e6be90621c257c4f2::$prefixDirsPsr4;
+            $loader->prefixesPsr0 = ComposerStaticInit59d09b4d7643d05e6be90621c257c4f2::$prefixesPsr0;
+            $loader->classMap = ComposerStaticInit59d09b4d7643d05e6be90621c257c4f2::$classMap;
 
         }, null, ClassLoader::class);
     }

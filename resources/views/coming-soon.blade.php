@@ -34,6 +34,8 @@
         data-title="{{ $title ?? 'Coming Soon' }}"
         data-message="{{ $message ?? "We're working hard to bring you something amazing. Stay tuned!" }}"
         @if(!empty($launchDate)) data-launch-date="{{ $launchDate }}" @endif
+        {{-- Debug: Uncomment to see the launch date in HTML source --}}
+        {{-- <!-- Launch Date: {{ $launchDate ?? 'NOT SET' }} --> --}}
         data-show-countdown="{{ !empty($showCountdown) ? 'true' : 'true' }}"
         data-show-email-form="{{ !empty($showEmailForm) ? 'true' : 'false' }}"
         @if(!empty($languages)) data-languages="{{ base64_encode(json_encode($languages)) }}" @endif

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { getTranslation } from '@/utils/translation';
 import ChatWidget from '@/components/Chat/ChatWidget';
 
@@ -138,7 +138,27 @@ const ComingSoon: React.FC<ComingSoonProps> = ({
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const targetDate = launchDate ? new Date(launchDate) : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  // Calculate target date only once to prevent timer from resetting on re-renders
+  const targetDate = useMemo(() => {
+    console.log('launchDate received:', launchDate);
+    if (launchDate) {
+      const parsed = new Date(launchDate);
+      console.log('Parsed targetDate:', parsed);
+      console.log('Current date:', new Date());
+      console.log('Time difference (ms):', parsed.getTime() - new Date().getTime());
+      console.log('Time difference (days):', (parsed.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
+      if (isNaN(parsed.getTime())) {
+        console.error('Invalid date parsed from launchDate:', launchDate);
+        // Fall back to default
+        return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      }
+      return parsed;
+    }
+    // If no launch date provided, default to 30 days from initial render
+    // This ensures the date is fixed and doesn't change on re-renders
+    console.log('No launchDate provided, using default 30 days');
+    return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  }, [launchDate]);
   const [activeLangCode, setActiveLangCode] = useState<string>(currentLanguage?.code || languages[0]?.code || 'en');
   const activeLang =
     languages.find((l) => l.code === activeLangCode) ||
