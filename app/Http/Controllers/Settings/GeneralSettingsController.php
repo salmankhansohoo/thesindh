@@ -19,6 +19,8 @@ class GeneralSettingsController extends Controller
         $comingSoonEnabled = GlobalSetting::getSetting('coming_soon_enabled', false);
         $comingSoonTitle = GlobalSetting::getSetting('coming_soon_title', 'Coming Soon');
         $comingSoonMessage = GlobalSetting::getSetting('coming_soon_message', 'We are working hard to launch soon. Stay tuned!');
+        $comingSoonExpiryEnabled = filter_var(GlobalSetting::getSetting('coming_soon_expiry_enabled', false), FILTER_VALIDATE_BOOLEAN);
+        $comingSoonExpiryDate = GlobalSetting::getSetting('coming_soon_expiry_date', null);
         $chatWidgetEnabled = GlobalSetting::getSetting('chat_widget_enabled', true);
         $chatWidgetShowOnComingSoon = GlobalSetting::getSetting('chat_widget_show_on_coming_soon', true);
         return Inertia::render('Admin/Settings/General', [
@@ -28,6 +30,8 @@ class GeneralSettingsController extends Controller
             'comingSoonEnabled' => (bool) $comingSoonEnabled,
             'comingSoonTitle' => $comingSoonTitle,
             'comingSoonMessage' => $comingSoonMessage,
+            'comingSoonExpiryEnabled' => (bool) $comingSoonExpiryEnabled,
+            'comingSoonExpiryDate' => $comingSoonExpiryDate,
             'chatWidgetEnabled' => (bool) $chatWidgetEnabled,
             'chatWidgetShowOnComingSoon' => (bool) $chatWidgetShowOnComingSoon,
         ]);
@@ -75,6 +79,8 @@ class GeneralSettingsController extends Controller
             'enabled' => 'required|boolean',
             'title' => 'nullable|string|max:100',
             'message' => 'nullable|string|max:500',
+            'expiry_enabled' => 'nullable|boolean',
+            'expiry_date' => 'nullable|date',
         ]);
 
         GlobalSetting::setSetting('coming_soon_enabled', $validated['enabled']);
@@ -83,6 +89,17 @@ class GeneralSettingsController extends Controller
         }
         if (array_key_exists('message', $validated)) {
             GlobalSetting::setSetting('coming_soon_message', $validated['message'] ?? 'We are working hard to launch soon. Stay tuned!');
+        }
+
+        // Expiry settings
+        if (array_key_exists('expiry_enabled', $validated)) {
+            GlobalSetting::setSetting('coming_soon_expiry_enabled', $validated['expiry_enabled']);
+        }
+
+        if ($request->has('expiry_date')) {
+            // allow clearing expiry by sending null/empty
+            $expiry = $validated['expiry_date'] ?? null;
+            GlobalSetting::setSetting('coming_soon_expiry_date', $expiry);
         }
 
         return response()->json(['success' => true]);

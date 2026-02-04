@@ -85,32 +85,56 @@ class ComingSoonMiddleware
         $title = GlobalSetting::getSetting('coming_soon_title', $translationService->get('frontend.home.why.title', [], 'Coming Soon'));
         $message = GlobalSetting::getSetting('coming_soon_message', $translationService->get('frontend.coming_soon.message', [], 'We are working hard to launch soon. Stay tuned!'));
 
-        // Get launch date from .env file (format: YYYY-MM-DD HH:MM:SS or YYYY-MM-DD)
-        // If not set, default to 30 days from now
-        $launchDateEnv = env('COMING_SOON_EXPIRY_DATE');
+        // Prefer storing expiry in global settings so admins can manage it from the UI.
         $launchDate = null;
-        if ($launchDateEnv) {
+        $expiryEnabled = filter_var(GlobalSetting::getSetting('coming_soon_expiry_enabled', false), FILTER_VALIDATE_BOOLEAN);
+        $expiryDateSetting = GlobalSetting::getSetting('coming_soon_expiry_date', null);
+
+        if ($expiryEnabled && $expiryDateSetting) {
             try {
-                // Remove quotes if present (in case .env has quotes around the value)
-                $launchDateEnv = trim($launchDateEnv, '"\'');
-                
-                // Try to parse the date and convert to ISO 8601 format for JavaScript
-                $parsedDate = \Carbon\Carbon::parse($launchDateEnv);
-                
-                // Ensure the date is in the future, otherwise it might cause issues
-                if ($parsedDate->isFuture()) {
+                $expiryVal = trim($expiryDateSetting, '"\'');
+                $parsedDate = \Carbon\Carbon::parse($expiryVal);
+
+                // If expiry has passed, auto-disable coming soon for future requests and log it.
+                if ($parsedDate->isPast()) {
+                    \Log::info('Coming soon expiry reached, disabling coming soon. Expiry: ' . $expiryVal);
+                    // Persist the change so site stays live
+                    GlobalSetting::setSetting('coming_soon_enabled', false);
+                    $comingSoonEnabled = false;
                     $launchDate = $parsedDate->toIso8601String();
                 } else {
-                    // If date is in the past, log a warning but still use it
-                    \Log::warning('COMING_SOON_EXPIRY_DATE is in the past: ' . $launchDateEnv);
                     $launchDate = $parsedDate->toIso8601String();
                 }
             } catch (\Exception $e) {
-                // If parsing fails, log the error
-                \Log::error('Failed to parse COMING_SOON_EXPIRY_DATE: ' . $e->getMessage(), [
-                    'value' => $launchDateEnv
-                ]);
+                \Log::error('Failed to parse coming_soon_expiry_date from settings: ' . $e->getMessage(), ['value' => $expiryDateSetting]);
                 $launchDate = null;
+            }
+        } else {
+            // Fallback to .env if settings not set
+            $launchDateEnv = env('COMING_SOON_EXPIRY_DATE');
+            if ($launchDateEnv) {
+                try {
+                    // Remove quotes if present (in case .env has quotes around the value)
+                    $launchDateEnv = trim($launchDateEnv, '"\'');
+                    
+                    // Try to parse the date and convert to ISO 8601 format for JavaScript
+                    $parsedDate = \Carbon\Carbon::parse($launchDateEnv);
+                    
+                    // Ensure the date is in the future, otherwise it might cause issues
+                    if ($parsedDate->isFuture()) {
+                        $launchDate = $parsedDate->toIso8601String();
+                    } else {
+                        // If date is in the past, log a warning but still use it
+                        \Log::warning('COMING_SOON_EXPIRY_DATE is in the past: ' . $launchDateEnv);
+                        $launchDate = $parsedDate->toIso8601String();
+                    }
+                } catch (\Exception $e) {
+                    // If parsing fails, log the error
+                    \Log::error('Failed to parse COMING_SOON_EXPIRY_DATE: ' . $e->getMessage(), [
+                        'value' => $launchDateEnv
+                    ]);
+                    $launchDate = null;
+                }
             }
         }
 
