@@ -10,6 +10,12 @@ import { type BreadcrumbItem } from '@/types';
 import { toast } from 'sonner';
 import axios from 'axios';
 
+// Ant Design date picker for a better datetime experience
+import 'antd/dist/reset.css';
+import { DatePicker, Form as AntForm, Switch as AntSwitch, Input as AntInput, Button as AntButton, Space } from 'antd';
+import dayjs, { type Dayjs } from 'dayjs';
+import { SaveOutlined } from '@ant-design/icons';
+
 interface GeneralSettingsProps {
     pageBuilderEnabledPages: boolean;
     pageBuilderEnabledPosts: boolean;
@@ -18,6 +24,8 @@ interface GeneralSettingsProps {
     comingSoonEnabled: boolean;
     comingSoonTitle: string;
     comingSoonMessage: string;
+    comingSoonExpiryEnabled?: boolean;
+    comingSoonExpiryDate?: string | null;
     chatWidgetEnabled: boolean;
     chatWidgetShowOnComingSoon: boolean;
 }
@@ -34,7 +42,7 @@ function getCsrfToken() {
     return meta ? meta.getAttribute('content') : '';
 }
 
-export default function GeneralSettings({ pageBuilderEnabledPages: initialPages, pageBuilderEnabledPosts: initialPosts, pageBuilderEnabledContentTypes: initialContentTypes, comingSoonEnabled: comingSoonEnabledProp, comingSoonTitle: comingSoonTitleProp, comingSoonMessage: comingSoonMessageProp, chatWidgetEnabled: chatWidgetEnabledProp, chatWidgetShowOnComingSoon: chatWidgetShowOnComingSoonProp, auth }: GeneralSettingsProps) {
+export default function GeneralSettings({ pageBuilderEnabledPages: initialPages, pageBuilderEnabledPosts: initialPosts, pageBuilderEnabledContentTypes: initialContentTypes, comingSoonEnabled: comingSoonEnabledProp, comingSoonTitle: comingSoonTitleProp, comingSoonMessage: comingSoonMessageProp, comingSoonExpiryEnabled: comingSoonExpiryEnabledProp, comingSoonExpiryDate: comingSoonExpiryDateProp, chatWidgetEnabled: chatWidgetEnabledProp, chatWidgetShowOnComingSoon: chatWidgetShowOnComingSoonProp, auth }: GeneralSettingsProps) {
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dashboard', href: route('admin.dashboard') },
         { title: 'Settings', href: route('admin.settings.index') },
@@ -48,6 +56,14 @@ export default function GeneralSettings({ pageBuilderEnabledPages: initialPages,
     const [comingSoonEnabled, setComingSoonEnabled] = useState(comingSoonEnabledProp);
     const [comingSoonTitle, setComingSoonTitle] = useState(comingSoonTitleProp || 'Coming Soon');
     const [comingSoonMessage, setComingSoonMessage] = useState(comingSoonMessageProp || 'We are working hard to launch soon. Stay tuned!');
+    const [comingSoonExpiryEnabled, setComingSoonExpiryEnabled] = useState<boolean>(!!comingSoonExpiryEnabledProp);
+    const [comingSoonExpiryDate, setComingSoonExpiryDate] = useState<Dayjs | null>(() => {
+        try {
+            return comingSoonExpiryDateProp ? dayjs(comingSoonExpiryDateProp) : null;
+        } catch (e) {
+            return null;
+        }
+    });
     const [comingSoonSaving, setComingSoonSaving] = useState(false);
     const [chatWidgetEnabled, setChatWidgetEnabled] = useState(chatWidgetEnabledProp);
     const [chatWidgetShowOnComingSoon, setChatWidgetShowOnComingSoon] = useState(chatWidgetShowOnComingSoonProp);
@@ -99,10 +115,19 @@ export default function GeneralSettings({ pageBuilderEnabledPages: initialPages,
     const handleComingSoonSave = async () => {
         setComingSoonSaving(true);
         try {
+            // Prepare expiry payload
+            let expiry_date = null;
+            if (comingSoonExpiryEnabled && comingSoonExpiryDate) {
+                // comingSoonExpiryDate is a Dayjs object (local time) — save as ISO UTC
+                expiry_date = comingSoonExpiryDate.toISOString();
+            }
+
             await axios.post('/admin/settings/general/coming-soon', {
                 enabled: comingSoonEnabled,
                 title: comingSoonTitle,
                 message: comingSoonMessage,
+                expiry_enabled: comingSoonExpiryEnabled,
+                expiry_date: expiry_date,
             }, {
                 headers: {
                     'X-CSRF-TOKEN': getCsrfToken(),
@@ -151,36 +176,52 @@ export default function GeneralSettings({ pageBuilderEnabledPages: initialPages,
                         <CardDescription>Toggle maintenance/coming-soon mode and set the message shown to visitors.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="flex items-center justify-between py-2">
-                            <div>
-                                <div className="font-medium">Enable Coming Soon</div>
-                                <p className="text-sm text-muted-foreground">When enabled, public visitors see the coming soon page. Admins bypass automatically.</p>
+                        {/* Use Ant Design Form for cleaner structure */}
+                        <div className="space-y-4">
+                            <div className="flex items-start justify-between">
+                                <div>
+                                    <div className="font-medium">Enable Coming Soon</div>
+                                    <p className="text-sm text-muted-foreground">When enabled, public visitors see the coming soon page. Admins bypass automatically.</p>
+                                </div>
+                                {/* Use Ant Switch for consistent antd look */}
+                                <div>
+                                    <AntSwitch checked={comingSoonEnabled} onChange={(checked: boolean) => setComingSoonEnabled(checked)} disabled={comingSoonSaving} />
+                                </div>
                             </div>
-                            <Switch checked={comingSoonEnabled} onCheckedChange={setComingSoonEnabled} disabled={comingSoonSaving} />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium text-foreground/80">Title</label>
-                            <Input
-                                value={comingSoonTitle}
-                                onChange={(e) => setComingSoonTitle(e.target.value)}
-                                placeholder="Coming Soon"
-                                disabled={comingSoonSaving}
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium text-foreground/80">Message</label>
-                            <Textarea
-                                value={comingSoonMessage}
-                                onChange={(e) => setComingSoonMessage(e.target.value)}
-                                placeholder="We are working hard to launch soon. Stay tuned!"
-                                rows={3}
-                                disabled={comingSoonSaving}
-                            />
-                        </div>
-                        <div className="flex justify-end">
-                            <Button onClick={handleComingSoonSave} disabled={comingSoonSaving} className="min-w-[140px]">
-                                {comingSoonSaving ? 'Saving...' : 'Save Coming Soon'}
-                            </Button>
+
+                            <AntForm layout="vertical" colon={false}>
+                                <AntForm.Item label={<span className="text-sm font-medium">Title</span>}>
+                                    <AntInput value={comingSoonTitle} onChange={(e) => setComingSoonTitle(e.target.value)} placeholder="Coming Soon" disabled={comingSoonSaving} />
+                                </AntForm.Item>
+
+                                <AntForm.Item label={<span className="text-sm font-medium">Message</span>}>
+                                    <AntInput.TextArea value={comingSoonMessage} onChange={(e) => setComingSoonMessage(e.target.value)} placeholder="We are working hard to launch soon. Stay tuned!" rows={3} disabled={comingSoonSaving} />
+                                </AntForm.Item>
+
+                                <AntForm.Item label={<span className="text-sm font-medium">Auto-disable on date</span>}>
+                                    <div className="flex items-center gap-4">
+                                        <AntSwitch checked={comingSoonExpiryEnabled} onChange={(checked: boolean) => setComingSoonExpiryEnabled(checked)} disabled={comingSoonSaving} />
+                                        <DatePicker
+                                            showTime={{ format: 'HH:mm' }}
+                                            value={comingSoonExpiryDate}
+                                            onChange={(val) => setComingSoonExpiryDate(val ?? null)}
+                                            disabled={!comingSoonExpiryEnabled || comingSoonSaving}
+                                            format="YYYY-MM-DD HH:mm"
+                                            allowClear
+                                        />
+                                    </div>
+                                    <p className="text-sm text-muted-foreground mt-2">All times are saved in UTC (ISO). The picker shows local time; the configured date will auto-disable the coming soon mode when reached.</p>
+                                    {comingSoonExpiryDate && (
+                                        <p className="text-sm text-muted-foreground mt-1">Expiry set for: <span className="font-medium">{comingSoonExpiryDate.format('YYYY-MM-DD HH:mm')}</span> (local)</p>
+                                    )}
+                                </AntForm.Item>
+
+                                <div className="flex justify-end">
+                                    <AntButton type="primary" icon={<SaveOutlined />} onClick={handleComingSoonSave} loading={comingSoonSaving} style={{ minWidth: 140 }}>
+                                        Save Coming Soon
+                                    </AntButton>
+                                </div>
+                            </AntForm>
                         </div>
                     </CardContent>
                 </Card>
@@ -205,9 +246,9 @@ export default function GeneralSettings({ pageBuilderEnabledPages: initialPages,
                             <Switch checked={chatWidgetShowOnComingSoon} onCheckedChange={setChatWidgetShowOnComingSoon} disabled={chatSaving || !chatWidgetEnabled} />
                         </div>
                         <div className="flex justify-end">
-                            <Button onClick={handleChatWidgetSave} disabled={chatSaving} className="min-w-[140px]">
-                                {chatSaving ? 'Saving...' : 'Save Chat Widget'}
-                            </Button>
+                            <AntButton type="default" icon={<SaveOutlined />} onClick={handleChatWidgetSave} loading={chatSaving} style={{ minWidth: 140 }}>
+                                Save Chat Widget
+                            </AntButton>
                         </div>
                     </CardContent>
                 </Card>

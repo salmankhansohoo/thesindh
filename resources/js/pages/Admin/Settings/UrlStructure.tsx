@@ -75,7 +75,7 @@ export default function UrlStructureSettings({ currentSettings, availablePattern
     }
   };
 
-  const generatePreviewUrl = (pattern: string, type: 'post' | 'page') => {
+  const generatePreviewUrl = (pattern?: string, type: 'post' | 'page') => {
     const sampleData = {
       post: {
         title: 'My Awesome Post',
@@ -94,11 +94,18 @@ export default function UrlStructureSettings({ currentSettings, availablePattern
       }
     };
 
-    let preview = pattern;
-    const replacements = sampleData[type];
+    // If pattern is missing or invalid, return a sensible default preview
+    if (!pattern || typeof pattern !== 'string') {
+      const fallback = type === 'post' ? sampleData.post.slug : sampleData.page.slug;
+      return `/${fallback}`;
+    }
 
+    let preview = pattern;
+    const replacements = sampleData[type] || {};
+
+    // Use split/join to safely replace all occurrences and avoid calling replace on undefined
     Object.entries(replacements).forEach(([key, value]) => {
-      preview = preview.replace(`{${key}}`, value);
+      preview = String(preview).split(`{${key}}`).join(String(value));
     });
 
     return preview.startsWith('/') ? preview : `/${preview}`;
