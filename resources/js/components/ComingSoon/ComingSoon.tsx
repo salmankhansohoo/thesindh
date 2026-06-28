@@ -434,7 +434,7 @@ const ComingSoon: React.FC<ComingSoonProps> = ({
         {/* Chat widget inside React (position adjusted via RTL overrides in styles) */}
         {chatEnabled && (
           <div className="chat-widget-wrapper">
-            <ChatWidget />
+            <ChatWidget frontendTranslations={activeTranslations} />
           </div>
         )}
       </div>

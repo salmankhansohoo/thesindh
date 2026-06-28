@@ -95,7 +95,9 @@ export default function PublicLayout({ children, seo: localSeo, chatWidgetSuppre
             <FloatingEditButton />
             
             {/* Chat / comments widget: global setting + optional per-page suppression (e.g. CMS content rules) */}
-            {chatEnabled && !chatWidgetSuppressed && <ChatWidget />}
+            {chatEnabled && !chatWidgetSuppressed && (
+                <ChatWidget frontendTranslations={translations?.frontend as Record<string, unknown> | undefined} />
+            )}
 
             <Toaster richColors position={direction === 'rtl' ? 'top-left' : 'top-right'} />
             </FontProvider>
