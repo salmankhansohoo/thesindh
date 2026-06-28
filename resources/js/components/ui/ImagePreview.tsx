@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, FileImage } from 'lucide-react';
+import { MoreHorizontal, FileImage, Video, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import BetterCheckbox from './BetterCheckbox';
 
@@ -68,6 +68,7 @@ export default function ImagePreview({
   }
   
   const isImage = image.mime_type?.startsWith('image/');
+  const isVideo = image.mime_type?.startsWith('video/');
   const isSvg = image.mime_type === 'image/svg+xml';
   const isPdf = image.mime_type === 'application/pdf';
   const isDoc = image.mime_type === 'application/msword' || image.mime_type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -111,7 +112,7 @@ export default function ImagePreview({
       {/* File Type Badge */}
       <div className="absolute top-2 left-2 z-10">
         <div className="bg-black/70 text-white text-xs px-2 py-1 rounded-md flex items-center gap-1">
-          <FileImage size={12} />
+          {isVideo ? <Video size={12} /> : <FileImage size={12} />}
           {getFileExtension(image.file_name)}
         </div>
       </div>
@@ -175,6 +176,23 @@ export default function ImagePreview({
             onLoad={() => setImgLoaded(true)}
             onError={() => setImgError(true)}
           />
+        ) : isVideo && !imgError ? (
+          <>
+            <video
+              src={image.url}
+              className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${imgLoaded ? '' : 'invisible'}`}
+              muted
+              playsInline
+              preload="metadata"
+              onLoadedData={() => setImgLoaded(true)}
+              onError={() => setImgError(true)}
+            />
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-black/20 group-hover:bg-black/30 transition-colors">
+              <div className="rounded-full bg-black/60 p-2.5 shadow-lg">
+                <Play className="h-5 w-5 text-white fill-white" />
+              </div>
+            </div>
+          </>
         ) : isPdf ? (
           <div className="w-full h-full flex items-center justify-center bg-red-50 dark:bg-red-900">
             <FileImage size={48} className="text-red-500" />
@@ -185,12 +203,16 @@ export default function ImagePreview({
           </div>
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-gray-200 dark:bg-gray-700">
-            <FileImage size={48} className="text-gray-400 dark:text-gray-600" />
+            {isVideo ? (
+              <Video size={48} className="text-gray-400 dark:text-gray-600" />
+            ) : (
+              <FileImage size={48} className="text-gray-400 dark:text-gray-600" />
+            )}
           </div>
         )}
 
         {/* Loading skeleton */}
-        {!imgLoaded && !imgError && isImage && !isSvg && (
+        {!imgLoaded && !imgError && ((isImage && !isSvg) || isVideo) && (
           <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-gray-200/60 to-gray-100/80 dark:from-gray-800/60 dark:to-gray-900/80 flex items-center justify-center">
             <FileImage className="h-8 w-8 text-gray-300 dark:text-gray-700" />
           </div>

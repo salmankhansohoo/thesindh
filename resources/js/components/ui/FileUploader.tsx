@@ -1,7 +1,7 @@
-import React, { useCallback, useState, useRef } from 'react';
-import { useDropzone } from 'react-dropzone';
+import React, { useCallback, useState } from 'react';
+import { useDropzone, type FileRejection } from 'react-dropzone';
 import { Upload, X, CheckCircle, File as FileIcon, Image as ImageIcon } from 'lucide-react';
-import axios from 'axios';
+import axios, { isAxiosError } from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 
@@ -9,8 +9,10 @@ interface FileUploaderProps {
   uploadUrl: string;
   folderId?: number;
   accept?: Record<string, string[]>;
+  allowedExtensions?: string[];
   maxSize?: number;
-  onComplete?: () => void;
+  maxSizeLabel?: string;
+  onComplete?: (result: { successCount: number; errorCount: number }) => void;
   onFileUploaded?: () => void;
 }
 
@@ -24,9 +26,69 @@ interface UploadingFile {
   abortController?: AbortController;
 }
 
-export default function FileUploader({ uploadUrl, folderId, accept, maxSize = 20 * 1024 * 1024, onComplete, onFileUploaded }: FileUploaderProps) {
+export default function FileUploader({
+  uploadUrl,
+  folderId,
+  accept,
+  allowedExtensions = [],
+  maxSize = 10 * 1024 * 1024,
+  maxSizeLabel,
+  onComplete,
+  onFileUploaded,
+}: FileUploaderProps) {
   const [files, setFiles] = useState<UploadingFile[]>([]);
   const uploadingCount = files.filter(f => f.status === 'uploading').length;
+  const displayMaxSize = maxSizeLabel ?? `${(maxSize / 1024 / 1024).toFixed(0)}MB`;
+  const allowedTypesLabel = allowedExtensions.length > 0
+    ? allowedExtensions.map((ext) => ext.toUpperCase()).join(', ')
+    : 'images, videos, and documents';
+
+  const resolveUploadError = useCallback((error: unknown, fileName?: string): string => {
+    if (isAxiosError(error)) {
+      const status = error.response?.status;
+      const data = error.response?.data as { message?: string; errors?: Record<string, string[]> } | undefined;
+
+      if (status === 413) {
+        return data?.message || `File is too large. Maximum upload size is ${displayMaxSize}.`;
+      }
+
+      if (status === 422 && data?.errors) {
+        const messages = Object.values(data.errors).flat().filter(Boolean);
+        if (messages.length > 0) {
+          return messages.join(' ');
+        }
+      }
+
+      if (typeof data?.message === 'string' && data.message) {
+        return data.message;
+      }
+    }
+
+    if (fileName) {
+      return `"${fileName}" could not be uploaded. Please try again.`;
+    }
+
+    return 'Upload failed. Please try again.';
+  }, [displayMaxSize]);
+
+  const onDropRejected = useCallback((rejections: FileRejection[]) => {
+    rejections.forEach(({ file, errors }) => {
+      const tooLarge = errors.some((entry) => entry.code === 'file-too-large');
+      const invalidType = errors.some((entry) => entry.code === 'file-invalid-type');
+
+      if (tooLarge) {
+        toast.error(`"${file.name}" is too large. Maximum upload size is ${displayMaxSize}.`);
+        return;
+      }
+
+      if (invalidType) {
+        toast.error(`"${file.name}" is not an allowed file type. Allowed types: ${allowedTypesLabel}.`);
+        return;
+      }
+
+      toast.error(`"${file.name}" could not be uploaded.`);
+    });
+  }, [allowedTypesLabel, displayMaxSize]);
 
   // Generate preview for images
   const createPreview = (file: File) => {
@@ -57,6 +119,9 @@ export default function FileUploader({ uploadUrl, folderId, accept, maxSize = 20
 
   // Upload files sequentially
   const uploadFilesSequentially = useCallback(async (fileObjs: UploadingFile[]) => {
+    let successCount = 0;
+    let errorCount = 0;
+
     for (const fileObj of fileObjs) {
       // Skip already uploaded or canceled files
       if (fileObj.status !== 'pending') continue;
@@ -77,34 +142,22 @@ export default function FileUploader({ uploadUrl, folderId, accept, maxSize = 20
           },
         })
           .then(() => {
+            successCount += 1;
             setFiles(prev => prev.map(f => f.id === fileObj.id ? { ...f, progress: 100, status: 'success' } : f));
             if (onFileUploaded) onFileUploaded();
             resolve();
           })
           .catch((e) => {
-            let errorMsg = e?.message || 'Upload failed';
-            if (e?.response?.status === 422) {
-              // Laravel validation error
-              const errors = e.response.data?.errors;
-              if (errors && errors.media && Array.isArray(errors.media)) {
-                errorMsg = errors.media.join(' ');
-              } else if (typeof e.response.data?.message === 'string') {
-                errorMsg = e.response.data.message;
-              } else {
-                errorMsg = 'File type not allowed or validation failed.';
-              }
-            }
+            errorCount += 1;
+            const errorMsg = resolveUploadError(e, fileObj.file.name);
             setFiles(prev => prev.map(f => f.id === fileObj.id ? { ...f, status: 'error', error: errorMsg } : f));
-            // Only show toast for non-validation errors (network issues, etc.)
-            if (e?.response?.status !== 422) {
-              toast.error(errorMsg);
-            }
+            toast.error(errorMsg);
             resolve();
           });
       });
     }
-    if (onComplete) onComplete();
-  }, [uploadUrl, folderId, onComplete, onFileUploaded]);
+    if (onComplete) onComplete({ successCount, errorCount });
+  }, [uploadUrl, folderId, onComplete, onFileUploaded, resolveUploadError]);
 
   // Dropzone logic
   const onDrop = useCallback((acceptedFiles: File[]) => {
@@ -125,6 +178,7 @@ export default function FileUploader({ uploadUrl, folderId, accept, maxSize = 20
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
+    onDropRejected,
     accept,
     maxSize,
     multiple: true,
@@ -157,7 +211,7 @@ export default function FileUploader({ uploadUrl, folderId, accept, maxSize = 20
         ) : (
           <div>
             <p className="text-lg mb-2">Drag & drop files here, or click to browse</p>
-            <p className="text-sm text-gray-500">Support for images, videos, documents up to 20MB</p>
+            <p className="text-sm text-gray-500">Allowed types: {allowedTypesLabel} — up to {displayMaxSize}</p>
           </div>
         )}
       </div>
@@ -183,7 +237,7 @@ export default function FileUploader({ uploadUrl, folderId, accept, maxSize = 20
                 {/* Remove/cancel button */}
                 <button
                   type="button"
-                  className="absolute top-1 right-1 bg-white/80 dark:bg-neutral-900/80 rounded-full p-1 shadow hover:bg-red-100 hover:text-red-600 transition-colors z-10"
+                  className="absolute top-1 right-1 bg-white/80 dark:bg-neutral-900/80 rounded-full p-1 shadow hover:bg-red-100 hover:text-red-600 transition-colors z-10 cursor-pointer disabled:cursor-not-allowed"
                   onClick={() => removeFile(id)}
                   aria-label={status === 'uploading' ? 'Cancel upload' : 'Remove file'}
                   disabled={status === 'success'}
@@ -237,7 +291,7 @@ export default function FileUploader({ uploadUrl, folderId, accept, maxSize = 20
         <div className="flex gap-2 mt-6 justify-end">
           <button
             type="button"
-            className="px-4 py-2 rounded-lg bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 font-semibold shadow hover:bg-neutral-300 dark:hover:bg-neutral-700 transition"
+            className="px-4 py-2 rounded-lg bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 font-semibold shadow hover:bg-neutral-300 dark:hover:bg-neutral-700 transition cursor-pointer disabled:cursor-not-allowed"
             onClick={clearAll}
             disabled={uploadingCount > 0}
           >

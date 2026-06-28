@@ -2,11 +2,12 @@
 
 namespace App\Providers;
 
+use App\Models\ContentType;
 use App\Services\TranslationService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Route;
-use App\Models\ContentType;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -31,11 +32,24 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->shouldProhibitDestructiveDatabaseCommands()) {
+            DB::prohibitDestructiveCommands();
+        }
+
         // URL::forceScheme('https');
         // No custom cloud storage drivers to register if not using external packages.
         // Laravel's built-in s3, local, public drivers will be configured via config/filesystems.php
         Route::bind('contentType', function ($value) {
             return ContentType::where('api_id', $value)->firstOrFail();
         });
+    }
+
+    protected function shouldProhibitDestructiveDatabaseCommands(): bool
+    {
+        if ($this->app->runningUnitTests()) {
+            return false;
+        }
+
+        return ! config('database.allow_destructive_commands', false);
     }
 }

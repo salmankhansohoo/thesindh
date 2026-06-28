@@ -106,7 +106,12 @@ return [
     |
     */
 
+    /*
+    | Symbolic links are optional. For protected storage, files are served via
+    | Laravel routes (/media/*, /storage/*). Run `php artisan storage:link` only
+    | if you intentionally want direct public disk access (not recommended).
+    */
     'links' => [
-        public_path('storage') => storage_path('app/public'),
+        // public_path('storage') => storage_path('app/public'),
     ],
 ];

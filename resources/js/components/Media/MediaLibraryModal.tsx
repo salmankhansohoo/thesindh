@@ -606,6 +606,7 @@ export default function MediaLibraryModal({ open, onOpenChange, onSelect }: Medi
                                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 p-1">
                                             {items.map((item) => {
                                                 const isImg = item.mime_type.startsWith('image/');
+                                                const isVideo = item.mime_type.startsWith('video/');
                                                 const active = selectedId === item.id;
                                                 return (
                                                     <button
@@ -623,6 +624,14 @@ export default function MediaLibraryModal({ open, onOpenChange, onSelect }: Medi
                                                                     src={item.url}
                                                                     alt=""
                                                                     className="max-h-full max-w-full object-contain"
+                                                                />
+                                                            ) : isVideo ? (
+                                                                <video
+                                                                    src={item.url}
+                                                                    className="max-h-full max-w-full object-contain"
+                                                                    muted
+                                                                    playsInline
+                                                                    preload="metadata"
                                                                 />
                                                             ) : (
                                                                 <FileIcon className="h-10 w-10 text-muted-foreground" />

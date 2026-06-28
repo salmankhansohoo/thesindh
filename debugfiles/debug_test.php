@@ -1,11 +1,17 @@
 <?php
 
-require_once __DIR__ . '/vendor/autoload.php';
+require_once __DIR__ . '/../vendor/autoload.php';
 
-$app = require_once __DIR__ . '/bootstrap/app.php';
+$app = require_once __DIR__ . '/../bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
-// Clear and refresh database
+if (! config('database.allow_destructive_commands', false)) {
+    fwrite(STDERR, "Destructive database commands are disabled.\n");
+    fwrite(STDERR, "Set ALLOW_DESTRUCTIVE_DB_COMMANDS=true in .env to run this debug script.\n");
+    exit(1);
+}
+
+// Clear and refresh database (requires explicit ALLOW_DESTRUCTIVE_DB_COMMANDS=true)
 \Illuminate\Support\Facades\Artisan::call('migrate:fresh');
 \Illuminate\Support\Facades\Artisan::call('db:seed', ['--class' => 'RolePermissionSeeder']);
 

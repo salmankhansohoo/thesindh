@@ -34,6 +34,8 @@ use App\Http\Controllers\Frontend\RobotsController;
 use App\Http\Controllers\Frontend\SitemapController;
 use App\Http\Controllers\Auth\PendingAccountController;
 use App\Http\Controllers\Frontend\ComingSoonPasswordController;
+use App\Http\Controllers\ProtectedStorageController;
+use App\Http\Controllers\PublicMediaController;
 use App\Http\Controllers\Settings\GeneralSettingsController;
 // Public Routes
 use App\Http\Controllers\TagController;
@@ -63,6 +65,21 @@ Route::get('/app-favicon.ico', function () {
 
     abort(404);
 });
+
+// Legacy redirect for old media URLs
+Route::get('/storage/media/{path}', [PublicMediaController::class, 'redirectFromStorage'])
+    ->where('path', '.*')
+    ->name('media.storage-redirect');
+
+// Protected storage delivery (fonts/branding public; uploads/media require auth or signature)
+Route::get('/storage/{path}', [ProtectedStorageController::class, 'show'])
+    ->where('path', '.*')
+    ->name('storage.protected');
+
+// Public media files (masked URLs without /storage/)
+Route::get('/media/{path}', [PublicMediaController::class, 'show'])
+    ->where('path', '.*')
+    ->name('media.public');
 
 Route::get('/', [FrontendController::class, 'home'])->name('home');
 Route::get('/history', [FrontendController::class, 'history'])->name('public.history');

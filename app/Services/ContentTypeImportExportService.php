@@ -35,6 +35,7 @@ class ContentTypeImportExportService
                 'options' => $contentType->options,
                 'container_settings' => $contentType->container_settings,
                 'is_translatable' => $contentType->is_translatable,
+                'is_published' => $contentType->is_published,
                 'url_pattern' => $contentType->url_pattern,
                 'is_frontend_enabled' => $contentType->is_frontend_enabled,
                 'pagebuilder_enabled' => $contentType->pagebuilder_enabled,
@@ -96,7 +97,12 @@ class ContentTypeImportExportService
 
         $nextOrder = (int) ContentType::max('order') + 1;
 
-        $contentType = DB::transaction(function () use ($data, $overrides, $name, $apiId, $tableName, $nextOrder, $kind) {
+        $isTranslatable = $overrides['is_translatable'] ?? $data['is_translatable'] ?? false;
+        $isPublished = $overrides['is_published'] ?? false;
+        $supportsCategories = $overrides['supports_categories'] ?? $data['supports_categories'] ?? false;
+        $supportsTags = $overrides['supports_tags'] ?? $data['supports_tags'] ?? false;
+
+        $contentType = DB::transaction(function () use ($data, $overrides, $name, $apiId, $tableName, $nextOrder, $kind, $isTranslatable, $isPublished, $supportsCategories, $supportsTags) {
             $contentType = ContentType::create([
                 'name' => $name,
                 'api_id' => $apiId,
@@ -109,20 +115,20 @@ class ContentTypeImportExportService
                 'fields' => [],
                 'container_settings' => $data['container_settings'] ?? null,
                 'table_name' => $tableName,
-                'is_translatable' => $data['is_translatable'] ?? false,
+                'is_translatable' => $isTranslatable,
                 'frontend_slug' => null,
                 'url_pattern' => $data['url_pattern'] ?? null,
                 'is_frontend_enabled' => $data['is_frontend_enabled'] ?? true,
                 'pagebuilder_enabled' => $data['pagebuilder_enabled'] ?? false,
-                'is_published' => false,
+                'is_published' => $isPublished,
                 'is_system' => false,
                 'created_by' => Auth::id(),
                 'updated_by' => Auth::id(),
                 'order' => $nextOrder,
-                'supports_categories' => $data['supports_categories'] ?? false,
-                'supports_tags' => $data['supports_tags'] ?? false,
-                'category_settings' => $data['category_settings'] ?? null,
-                'tag_settings' => $data['tag_settings'] ?? null,
+                'supports_categories' => $supportsCategories,
+                'supports_tags' => $supportsTags,
+                'category_settings' => $supportsCategories ? ($data['category_settings'] ?? null) : null,
+                'tag_settings' => $supportsTags ? ($data['tag_settings'] ?? null) : null,
                 'related_content_types' => $data['related_content_types'] ?? null,
                 'filter_settings' => $data['filter_settings'] ?? null,
                 'collection_settings' => $data['collection_settings'] ?? null,

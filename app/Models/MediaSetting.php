@@ -106,6 +106,77 @@ class MediaSetting extends Model
     }
 
     /**
+     * Get maximum file size in kilobytes for Laravel validation rules.
+     */
+    public static function getMaxFileSizeKb(): int
+    {
+        return max(1, (int) floor(self::getMaxFileSize() / 1024));
+    }
+
+    /**
+     * Get the effective PHP server upload limit in bytes.
+     */
+    public static function getServerUploadLimitBytes(): int
+    {
+        $uploadMax = self::parseIniSize((string) ini_get('upload_max_filesize'));
+        $postMax = self::parseIniSize((string) ini_get('post_max_size'));
+
+        if ($uploadMax <= 0 && $postMax <= 0) {
+            return PHP_INT_MAX;
+        }
+
+        if ($uploadMax <= 0) {
+            return $postMax;
+        }
+
+        if ($postMax <= 0) {
+            return $uploadMax;
+        }
+
+        return min($uploadMax, $postMax);
+    }
+
+    /**
+     * @return array{max_file_size_mb: int, max_file_size_bytes: int, max_file_size_kb: int, allowed_file_types: array<int, string>, server_limit_bytes: int}
+     */
+    public static function getPublicUploadConfig(): array
+    {
+        return [
+            'max_file_size_mb' => (int) static::get('max_file_size', 10),
+            'max_file_size_bytes' => static::getMaxFileSize(),
+            'max_file_size_kb' => static::getMaxFileSizeKb(),
+            'allowed_file_types' => static::getAllowedFileTypes(),
+            'server_limit_bytes' => static::getServerUploadLimitBytes(),
+        ];
+    }
+
+    /**
+     * Parse a PHP ini size value (e.g. 10M, 2G) into bytes.
+     */
+    protected static function parseIniSize(string $value): int
+    {
+        $value = trim($value);
+
+        if ($value === '' || $value === '-1') {
+            return PHP_INT_MAX;
+        }
+
+        if (is_numeric($value)) {
+            return (int) $value;
+        }
+
+        $unit = strtoupper(substr($value, -1));
+        $number = (int) substr($value, 0, -1);
+
+        return match ($unit) {
+            'K' => $number * 1024,
+            'M' => $number * 1048576,
+            'G' => $number * 1073741824,
+            default => (int) $value,
+        };
+    }
+
+    /**
      * Get allowed file types.
      */
     public static function getAllowedFileTypes(): array
@@ -181,5 +252,15 @@ class MediaSetting extends Model
         return static::get('allowed_video_types', [
             'mp4', 'avi', 'mov', 'wmv', 'flv', 'webm', 'mkv', 'm4v', '3gp', 'ogv'
         ]);
+    }
+
+    public static function hasProtectMediaStorageSetting(): bool
+    {
+        return static::where('key', 'protect_media_storage')->exists();
+    }
+
+    public static function isMediaStorageProtected(): bool
+    {
+        return (bool) static::get('protect_media_storage', true);
     }
 }

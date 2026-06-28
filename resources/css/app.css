@@ -334,6 +334,26 @@
     h1, h2, h3, h4, h5, h6, .font-serif {
         font-family: var(--font-serif);
     }
+
+    a[href],
+    button:not(:disabled),
+    [role='button']:not([aria-disabled='true']),
+    label[for],
+    label:has(input[type='checkbox']),
+    label:has(input[type='radio']),
+    input[type='checkbox']:not(:disabled),
+    input[type='radio']:not(:disabled),
+    select:not(:disabled),
+    summary {
+        cursor: pointer;
+    }
+
+    button:disabled,
+    [aria-disabled='true'],
+    input:disabled,
+    select:disabled {
+        cursor: not-allowed;
+    }
 }
 
 @layer components {
@@ -586,6 +606,7 @@ input:focus {
     color: var(--primary-color);
     text-decoration: underline;
     transition: color 0.2s ease-in-out;
+    cursor: pointer;
 }
 
 .link:hover {
@@ -866,6 +887,7 @@ pre {
     transition-property: all;
     transition-duration: 200ms;
     transition-timing-function: ease-in-out;
+    cursor: pointer;
 }
 
 .nav-item-active {
@@ -970,6 +992,7 @@ pre {
     transition-property: all;
     transition-duration: 200ms;
     transition-timing-function: ease-in-out;
+    cursor: pointer;
 }
 
 .nav-child-item-active {

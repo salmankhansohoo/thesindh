@@ -179,4 +179,18 @@ return [
 
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Destructive Database Commands
+    |--------------------------------------------------------------------------
+    |
+    | When false (default), Artisan blocks migrate:fresh, migrate:refresh,
+    | migrate:reset, migrate:rollback, and db:wipe. Set
+    | ALLOW_DESTRUCTIVE_DB_COMMANDS=true in .env only when you intentionally
+    | want to wipe and reseed the database.
+    |
+    */
+
+    'allow_destructive_commands' => (bool) env('ALLOW_DESTRUCTIVE_DB_COMMANDS', false),
+
 ];

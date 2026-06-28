@@ -2,9 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\GlobalSetting;
-use Illuminate\Support\Facades\DB; // Import DB facade
+use Illuminate\Database\Seeder;
 
 class GlobalSettingSeeder extends Seeder
 {
@@ -15,12 +14,6 @@ class GlobalSettingSeeder extends Seeder
      */
     public function run(): void
     {
-        // Ensure the table is empty before seeding to avoid duplicate key errors if run multiple times
-        // Alternatively, use updateOrCreate within setSetting if you prefer that behavior for re-running seeds.
-        // The current GlobalSetting::setSetting uses updateOrCreate, so truncate might be redundant if you always want to upsert.
-        // However, for a clean seed, truncate is fine.
-        DB::table((new GlobalSetting)->getTable())->truncate(); // Get table name dynamically
-
         // Storage settings
         GlobalSetting::setSetting('default_storage_disk', 'public');
         

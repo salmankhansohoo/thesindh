@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import { Button } from '@/components/ui/button';
@@ -40,6 +40,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import ImagePreview from '@/components/ui/ImagePreview';
 import FileUploader from '@/components/ui/FileUploader';
 import Spinner from '@/components/ui/Spinner';
+import { buildDropzoneAccept } from '@/lib/media-upload';
 
 interface MediaItem {
   id: number;
@@ -96,6 +97,13 @@ interface MediaLibraryProps {
     type?: string;
     folder?: number;
   };
+  uploadSettings?: {
+    max_file_size_mb: number;
+    max_file_size_bytes: number;
+    max_file_size_kb: number;
+    allowed_file_types: string[];
+    server_limit_bytes: number;
+  };
   auth: {
     user: {
       id: number;
@@ -136,8 +144,13 @@ export default function MediaLibrary({
   currentFolder,
   folderBreadcrumbs = [],
   filters = {},
+  uploadSettings,
   auth
 }: MediaLibraryProps) {
+  const maxUploadBytes = uploadSettings?.max_file_size_bytes ?? 10 * 1024 * 1024;
+  const maxUploadMb = uploadSettings?.max_file_size_mb ?? 10;
+  const allowedExtensions = uploadSettings?.allowed_file_types ?? [];
+  const dropzoneAccept = useMemo(() => buildDropzoneAccept(allowedExtensions), [allowedExtensions]);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [selectedItems, setSelectedItems] = useState<number[]>([]);
   const [showUploadDialog, setShowUploadDialog] = useState(false);
@@ -440,9 +453,20 @@ export default function MediaLibrary({
                 <FileUploader
                   uploadUrl={route('admin.media.store')}
                   folderId={currentFolder?.id}
-                  maxSize={20 * 1024 * 1024}
-                  onComplete={() => {
-                    toast.success('File(s) uploaded successfully!');
+                  maxSize={maxUploadBytes}
+                  maxSizeLabel={`${maxUploadMb}MB`}
+                  accept={dropzoneAccept}
+                  allowedExtensions={allowedExtensions}
+                  onComplete={({ successCount, errorCount }) => {
+                    if (successCount > 0 && errorCount === 0) {
+                      toast.success(
+                        successCount === 1
+                          ? 'File uploaded successfully!'
+                          : `${successCount} file(s) uploaded successfully!`,
+                      );
+                    } else if (successCount > 0 && errorCount > 0) {
+                      toast.success(`${successCount} file(s) uploaded. ${errorCount} failed.`);
+                    }
                   }}
                   onFileUploaded={() => {
                     router.reload({ only: ['media'] });

@@ -40,6 +40,7 @@ class ComingSoonMiddleware
             // assets (prod + dev)
             'fonts.css',
             'storage',
+            'media',
             'build',
             'css',
             'js',

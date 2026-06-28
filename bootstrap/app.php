@@ -17,6 +17,7 @@ use App\Providers\DynamicRouteServiceProvider;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -62,6 +63,19 @@ return Application::configure(basePath: dirname(__DIR__))
         DynamicRouteServiceProvider::class,
     ])
     ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->render(function (PostTooLargeException $exception, Request $request) {
+            if (! $request->expectsJson() && ! $request->ajax()) {
+                return null;
+            }
+
+            $maxMb = (int) \App\Models\MediaSetting::get('max_file_size', 10);
+
+            return response()->json([
+                'success' => false,
+                'message' => "The uploaded file exceeds the server upload limit. Maximum allowed size is {$maxMb}MB (Media Settings).",
+            ], 413);
+        });
+
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
             $status = $response->getStatusCode();
 
