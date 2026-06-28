@@ -44,28 +44,34 @@ class DynamicRouteService
     protected function registerBasicRoutes(): void
     {
         // Home page - check if '/' is already registered
-        if (! Route::getRoutes()->hasNamedRoute('public.home') && ! $this->safelyMatchRoute('/')) {
+        if (! $this->namedRouteIsRegistered('public.home')
+            && ! $this->namedRouteIsRegistered('home')
+            && ! $this->safelyMatchRoute('/')) {
             Route::get('/', [FrontendController::class, 'home'])
                 ->name('public.home');
         }
 
-        // Blog listing
-        $blogPattern = GlobalSetting::getSetting('blog_url_pattern', '/blog');
-        if (! Route::getRoutes()->hasNamedRoute('public.blogs.index') && ! $this->safelyMatchRoute($blogPattern)) {
-            Route::get($blogPattern, [FrontendController::class, 'showBlog'])
-                ->name('public.blogs.index');
+        // Blog listing — routes/web.php registers /posts as public.blogs.*
+        if (! $this->namedRouteIsRegistered('public.blogs.index')
+            && ! $this->namedRouteIsRegistered('public.blogs.show')) {
+            $blogPattern = GlobalSetting::getSetting('blog_url_pattern', '/blog');
+            if (! $this->safelyMatchRoute($blogPattern)) {
+                Route::get($blogPattern, [FrontendController::class, 'showBlog'])
+                    ->name('public.blogs.index');
+            }
         }
 
         // Pages - dynamic based on URL structure
         $pagePattern = $this->getPageRoutePattern();
-        if (! Route::getRoutes()->hasNamedRoute('public.pages.show')) {
+        if (! $this->namedRouteIsRegistered('public.pages.show')) {
             Route::get($pagePattern, [FrontendController::class, 'showPage'])
                 ->name('public.pages.show');
         }
 
         // Posts - dynamic based on URL structure
         $postPattern = $this->getPostRoutePattern();
-        if (! Route::getRoutes()->hasNamedRoute('public.posts.show')) {
+        if (! $this->namedRouteIsRegistered('public.posts.show')
+            && ! $this->namedRouteIsRegistered('public.blogs.show')) {
             Route::get($postPattern, [FrontendController::class, 'showPost'])
                 ->name('public.posts.show');
         }
@@ -184,6 +190,23 @@ class DynamicRouteService
         $route = rtrim($route, '/'); // Remove trailing slash
 
         return $route ?: '/';
+    }
+
+    /**
+     * Check if a named route is already registered.
+     *
+     * Do not use RouteCollection::hasNamedRoute() here — during the booted
+     * callback the name lookup table may not be refreshed yet.
+     */
+    protected function namedRouteIsRegistered(string $name): bool
+    {
+        foreach (Route::getRoutes() as $route) {
+            if ($route->getName() === $name) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
