@@ -61,6 +61,7 @@ class ContentType extends Model implements Auditable
         'related_content_types',
         'filter_settings',
         'collection_settings',
+        'is_system',
     ];
 
     protected $casts = [
