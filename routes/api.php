@@ -19,10 +19,12 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-// Test route to verify API is working
-Route::get('/test', function () {
-    return response()->json(['message' => 'API is working']);
-});
+// Test route to verify API is working (local only)
+if (app()->environment('local')) {
+    Route::get('/test', function () {
+        return response()->json(['message' => 'API is working']);
+    });
+}
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
@@ -75,7 +77,7 @@ Route::middleware('auth:sanctum')->prefix('relations')->name('api.relations.')->
 });
 
 // Chat API Routes (public)
-Route::prefix('chat')->name('api.chat.')->group(function () {
+Route::prefix('chat')->name('api.chat.')->middleware('throttle:60,1')->group(function () {
     Route::post('send', [ChatController::class, 'sendMessage'])->name('send');
     Route::get('conversation/{id}', [ChatController::class, 'getConversation'])->name('conversation'); // Get by ID: /api/chat/conversation/{id}
     Route::get('conversation', [ChatController::class, 'getConversation'])->name('conversation.by-email'); // Get by email: /api/chat/conversation?email=...
