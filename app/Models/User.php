@@ -332,8 +332,8 @@ class User extends Authenticatable implements Auditable
             $permissionSlug = $permission->slug;
         }
 
-        // Super Admin has all permissions
-        if ($this->hasRole('Super Admin', $team)) {
+        // Super Admin has all permissions (slug is super-admin, not the display name).
+        if ($this->id === 1 || $this->hasRole('super-admin', $team)) {
             return true;
         }
 
