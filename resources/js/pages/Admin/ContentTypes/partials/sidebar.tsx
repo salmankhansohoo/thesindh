@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, FileText, Ellipsis, RotateCcw, RotateCw, Trash2 } from 'lucide-react';
+import { Plus, FileText, Ellipsis, RotateCcw, RotateCw, Trash2, Upload } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import DynamicLucideIcon from '@/components/DynamicLucideIcon';
 import { Button } from '@/components/ui/button';
@@ -37,7 +37,9 @@ interface SidebarProps {
   onEdit?: (ct: ContentType) => void;
   onDuplicate?: (ct: ContentType) => void;
   onConfigure?: (ct: ContentType) => void;
+  onExport?: (ct: ContentType) => void;
   onDelete?: (ct: ContentType) => void;
+  onImport?: () => void;
 }
 
 export default function ContentTypeSidebar({
@@ -60,6 +62,8 @@ export default function ContentTypeSidebar({
   onDuplicate,
   onConfigure,
   onDelete,
+  onExport,
+  onImport,
 }: SidebarProps) {
   const [search, setSearch] = React.useState('');
   const { menu, openMenu, closeMenu } = useContentTypeContextMenu();
@@ -150,6 +154,13 @@ export default function ContentTypeSidebar({
                   </Button>
                 </div>
                 <DropdownMenuSeparator />
+                <div
+                  onClick={onImport}
+                  className="flex items-center gap-2 px-2 py-1.5 text-sm cursor-pointer rounded-sm transition-colors hover:bg-accent"
+                >
+                  <Upload className="h-4 w-4" />
+                  <span>Import JSON</span>
+                </div>
                 <div onClick={onDiscard} className={`flex items-center justify-between px-2 py-1.5 text-sm cursor-pointer rounded-sm transition-colors text-red-600 ${!unsaved ? 'opacity-50 cursor-not-allowed' : 'hover:bg-accent'}`}>
                   <div className="flex items-center gap-2">
                     <Trash2 className="h-4 w-4" />
@@ -241,6 +252,7 @@ export default function ContentTypeSidebar({
         onEdit={(ct) => onEdit?.(ct)}
         onDuplicate={(ct) => onDuplicate?.(ct)}
         onConfigure={(ct) => onConfigure?.(ct)}
+        onExport={(ct) => onExport?.(ct)}
         onDelete={(ct) => onDelete?.(ct)}
         mode={mode}
       />

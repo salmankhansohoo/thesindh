@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ContentType;
 use App\Models\ContentTypeField;
+use App\Services\ContentTypeImportExportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -810,6 +811,53 @@ class ContentTypeController extends Controller
 
         return redirect()->route('admin.content-types.index', ['api_id' => $contentType->api_id])
             ->with('success', 'Content type duplicated successfully.');
+    }
+
+    /**
+     * Export a content type as JSON.
+     */
+    public function export($id, ContentTypeImportExportService $importExportService)
+    {
+        $contentType = ContentType::findOrFail($id);
+        $payload = $importExportService->export($contentType);
+        $filename = 'content-type-'.$contentType->api_id.'-'.now()->format('Y-m-d').'.json';
+
+        return response()->json($payload, 200, [
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * Import a content type from JSON.
+     */
+    public function import(Request $request, ContentTypeImportExportService $importExportService)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:json,txt|max:5120',
+            'name' => 'nullable|string|max:255',
+            'api_id' => 'nullable|string|max:255|regex:/^[a-z0-9_]+$/',
+            'singular_name' => 'nullable|string|max:255',
+            'plural_name' => 'nullable|string|max:255',
+        ]);
+
+        $raw = file_get_contents($request->file('file')->getRealPath());
+        $payload = json_decode($raw, true);
+
+        if (! is_array($payload)) {
+            return back()->withErrors(['file' => 'The uploaded file is not valid JSON.']);
+        }
+
+        $overrides = array_filter([
+            'name' => $request->input('name'),
+            'api_id' => $request->input('api_id'),
+            'singular_name' => $request->input('singular_name'),
+            'plural_name' => $request->input('plural_name'),
+        ], fn ($value) => $value !== null && $value !== '');
+
+        $contentType = $importExportService->import($payload, $overrides);
+
+        return redirect()->route('admin.content-types.index', ['api_id' => $contentType->api_id])
+            ->with('success', 'Content type imported successfully.');
     }
 
     /**

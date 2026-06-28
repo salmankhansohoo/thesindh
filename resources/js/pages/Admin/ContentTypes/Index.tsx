@@ -118,6 +118,19 @@ export default function ContentTypesIndex({
   });
   const [duplicateFormErrors, setDuplicateFormErrors] = useState<Record<string, string>>({});
   const [duplicateProcessing, setDuplicateProcessing] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importForm, setImportForm] = useState({
+    name: '',
+    api_id: '',
+    singular_name: '',
+    plural_name: '',
+    kind: 'collection' as 'collection' | 'single',
+  });
+  const [importFormErrors, setImportFormErrors] = useState<Record<string, string>>({});
+  const [importFileError, setImportFileError] = useState<string | null>(null);
+  const [importProcessing, setImportProcessing] = useState(false);
+  const importFileRef = React.useRef<HTMLInputElement>(null);
   const [requestOpenEdit, setRequestOpenEdit] = useState(false);
   const handleRequestOpenEditHandled = useCallback(() => {
     setRequestOpenEdit(false);
@@ -440,6 +453,122 @@ export default function ContentTypesIndex({
     });
   };
 
+  const handleImportOpen = () => {
+    setImportFile(null);
+    setImportForm({
+      name: '',
+      api_id: '',
+      singular_name: '',
+      plural_name: '',
+      kind: 'collection',
+    });
+    setImportFormErrors({});
+    setImportFileError(null);
+    if (importFileRef.current) {
+      importFileRef.current.value = '';
+    }
+    setImportModalOpen(true);
+  };
+
+  const handleImportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImportFile(file);
+    setImportFileError(null);
+
+    try {
+      const text = await file.text();
+      const payload = JSON.parse(text);
+      const ct = payload?.content_type;
+
+      if (!ct || !Array.isArray(ct.fields)) {
+        setImportFileError('Invalid export file: missing content_type or fields.');
+        return;
+      }
+
+      setImportForm({
+        name: ct.name ?? '',
+        api_id: ct.api_id ?? '',
+        singular_name: ct.singular_name ?? ct.name ?? '',
+        plural_name: ct.plural_name ?? `${ct.name ?? ''}s`,
+        kind: ct.kind === 'single' ? 'single' : 'collection',
+      });
+    } catch {
+      setImportFileError('The uploaded file is not valid JSON.');
+    }
+  };
+
+  const handleImportFormChange = (data: Partial<typeof importForm>) => {
+    setImportForm(prev => ({ ...prev, ...data }));
+  };
+
+  const handleImportSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!importFile) {
+      setImportFileError('Please choose a JSON export file.');
+      return;
+    }
+
+    setImportProcessing(true);
+    setImportFormErrors({});
+    setImportFileError(null);
+
+    const formData = new FormData();
+    formData.append('file', importFile);
+    formData.append('name', importForm.name);
+    formData.append('api_id', importForm.api_id);
+    formData.append('singular_name', importForm.singular_name);
+    formData.append('plural_name', importForm.plural_name);
+
+    router.post(route('admin.content-types.import'), formData, {
+      forceFormData: true,
+      onSuccess: () => {
+        setImportProcessing(false);
+        setImportModalOpen(false);
+        setImportFile(null);
+      },
+      onError: (errors) => {
+        setImportProcessing(false);
+        setImportFormErrors(errors as Record<string, string>);
+        const errorMessages = Object.values(errors).flat();
+        toast.error((errorMessages[0] as string) || 'Failed to import content type.');
+      },
+    });
+  };
+
+  const handleExport = async (ct: any) => {
+    try {
+      const response = await fetch(route('admin.content-types.export', ct.id), {
+        credentials: 'same-origin',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          Accept: 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Export failed');
+      }
+
+      const blob = await response.blob();
+      const disposition = response.headers.get('Content-Disposition');
+      const filenameMatch = disposition?.match(/filename="(.+)"/);
+      const filename = filenameMatch?.[1] ?? `content-type-${ct.api_id}.json`;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Content type exported.');
+    } catch {
+      toast.error('Failed to export content type.');
+    }
+  };
+
   // On mount, select type from URL path if present, otherwise select first CMS Dynamic Block (collection) and update URL
   useEffect(() => {
     // Match /admin/content-types/api::{api_id}
@@ -533,6 +662,8 @@ export default function ContentTypesIndex({
           onEdit={handleSidebarEdit}
           onDuplicate={handleDuplicateOpen}
           onConfigure={handleSidebarConfigure}
+          onExport={handleExport}
+          onImport={handleImportOpen}
           onDelete={handleDelete}
         />
       }
@@ -666,6 +797,72 @@ export default function ContentTypesIndex({
           <>
             <Button onClick={handleDuplicateSubmit} disabled={duplicateProcessing || !duplicateForm.name.trim()}>
               {duplicateProcessing ? 'Duplicating...' : 'Duplicate'}
+            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">Cancel</Button>
+            </DialogClose>
+          </>
+        }
+      />
+      {/* Modal for Import Content Type */}
+      <Modal
+        open={importModalOpen}
+        size="lg"
+        onOpenChange={setImportModalOpen}
+        header="Import Content Type"
+        content={
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              handleImportSubmit();
+            }}
+            className="space-y-4"
+          >
+            <p className="text-sm text-muted-foreground">
+              Upload a JSON export file. You can adjust the name and API ID before importing.
+            </p>
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="content-type-import-file">
+                JSON file
+              </label>
+              <input
+                ref={importFileRef}
+                id="content-type-import-file"
+                type="file"
+                accept=".json,application/json"
+                onChange={handleImportFileChange}
+                className="block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-primary file:px-4 file:py-2 file:text-sm file:font-medium file:text-primary-foreground hover:file:bg-primary/90"
+              />
+              {importFile && (
+                <p className="text-xs text-muted-foreground">Selected: {importFile.name}</p>
+              )}
+              {importFileError && (
+                <p className="text-sm text-destructive">{importFileError}</p>
+              )}
+            </div>
+            <ContentTypeBasicForm
+              value={{
+                ...importForm,
+                description: '',
+                is_translatable: false,
+                is_published: false,
+                supports_categories: false,
+                supports_tags: false,
+                icon: '',
+              }}
+              onChange={handleImportFormChange}
+              errors={importFormErrors}
+              onSubmit={handleImportSubmit}
+            />
+          </form>
+        }
+        footer={
+          <>
+            <Button
+              onClick={handleImportSubmit}
+              disabled={importProcessing || !importFile || !importForm.name.trim() || !importForm.api_id.trim()}
+            >
+              {importProcessing ? 'Importing...' : 'Import'}
             </Button>
             <DialogClose asChild>
               <Button type="button" variant="ghost">Cancel</Button>

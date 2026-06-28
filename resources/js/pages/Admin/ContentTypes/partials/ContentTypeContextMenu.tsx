@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { Copy, Edit, Settings, Trash2 } from 'lucide-react';
+import { Copy, Edit, Settings, Trash2, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const MENU_WIDTH = 192;
@@ -28,6 +28,7 @@ interface Props {
   onEdit: (ct: ContentType) => void;
   onDuplicate: (ct: ContentType) => void;
   onConfigure: (ct: ContentType) => void;
+  onExport?: (ct: ContentType) => void;
   onDelete: (ct: ContentType) => void;
   mode?: 'default' | 'config';
 }
@@ -63,6 +64,7 @@ export default function ContentTypeContextMenu({
   onEdit,
   onDuplicate,
   onConfigure,
+  onExport,
   onDelete,
   mode = 'default',
 }: Props) {
@@ -89,7 +91,7 @@ export default function ContentTypeContextMenu({
 
   const itemCount = mode === 'config'
     ? 1
-    : 3 + (menu.contentType.is_system ? 0 : 2);
+    : 4 + (menu.contentType.is_system ? 0 : 2);
 
   const position = getMenuPosition(menu.x, menu.y, itemCount);
 
@@ -132,6 +134,16 @@ export default function ContentTypeContextMenu({
             >
               <Settings className="h-4 w-4" />
               Configure the view
+            </button>
+            <button
+              type="button"
+              className={itemClass}
+              role="menuitem"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => handleMenuAction(e, () => onExport?.(menu.contentType))}
+            >
+              <Download className="h-4 w-4" />
+              Export JSON
             </button>
             {!menu.contentType.is_system && (
               <>
