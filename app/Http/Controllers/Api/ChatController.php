@@ -106,6 +106,17 @@ class ChatController extends Controller
     {
         // If ID is provided in route, use it
         if ($id) {
+            $validated = $this->validateApiRequest(
+                $request,
+                ChatRuleSet::conversationById(),
+                [],
+                ChatRuleSet::attributes(),
+            );
+
+            if ($validated instanceof JsonResponse) {
+                return $validated;
+            }
+
             $conversation = ChatConversation::where('id', $id)
                 ->with(['messages' => function ($query) {
                     $query->orderBy('created_at', 'asc');
@@ -117,6 +128,10 @@ class ChatController extends Controller
                     'success' => false,
                     'message' => 'Conversation not found',
                 ], 404);
+            }
+
+            if ($denied = $this->denyUnlessConversationOwner($conversation, $validated['email'])) {
+                return $denied;
             }
 
             return response()->json([
@@ -222,6 +237,20 @@ class ChatController extends Controller
             return $validated;
         }
 
+        if ($validated['sender_type'] === 'user') {
+            $conversation = ChatConversation::find($validated['conversation_id']);
+            if (! $conversation) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Conversation not found',
+                ], 404);
+            }
+
+            if ($denied = $this->denyUnlessConversationOwner($conversation, $validated['email'] ?? null)) {
+                return $denied;
+            }
+        }
+
         // Broadcast typing indicator
         broadcast(new UserTyping(
             $validated['conversation_id'],
@@ -239,7 +268,22 @@ class ChatController extends Controller
      */
     public function endConversation(Request $request, $conversationId)
     {
+        $validated = $this->validateApiRequest(
+            $request,
+            ChatRuleSet::endConversation(),
+            [],
+            ChatRuleSet::attributes(),
+        );
+
+        if ($validated instanceof JsonResponse) {
+            return $validated;
+        }
+
         $conversation = ChatConversation::findOrFail($conversationId);
+
+        if ($denied = $this->denyUnlessConversationOwner($conversation, $validated['email'])) {
+            return $denied;
+        }
         
         $conversation->update([
             'status' => 'closed',
@@ -268,6 +312,10 @@ class ChatController extends Controller
         }
 
         $conversation = ChatConversation::findOrFail($conversationId);
+
+        if ($denied = $this->denyUnlessConversationOwner($conversation, $validated['email'])) {
+            return $denied;
+        }
         
         $conversation->update([
             'rating' => $validated['rating'],
@@ -278,5 +326,20 @@ class ChatController extends Controller
             'success' => true,
             'message' => 'Review submitted successfully',
         ]);
+    }
+
+    /**
+     * Ensure the requester owns the conversation (matched by email).
+     */
+    private function denyUnlessConversationOwner(ChatConversation $conversation, ?string $email): ?JsonResponse
+    {
+        if (! $email || strcasecmp($conversation->email, $email) !== 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized',
+            ], 403);
+        }
+
+        return null;
     }
 }

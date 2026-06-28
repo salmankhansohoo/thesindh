@@ -67,13 +67,8 @@ class ContentApiController extends Controller
             ]);
         }
 
-        $query = DB::table($contentType->table_name);
-
-        // Filter by status (default to published)
-        $status = $request->get('status', 'published');
-        if ($status) {
-            $query->where('status', $status);
-        }
+        $query = DB::table($contentType->table_name)
+            ->where('status', 'published');
 
         // Add search functionality
         if ($request->has('search')) {
@@ -91,7 +86,7 @@ class ContentApiController extends Controller
 
         // Add sorting
         $sortBy = $request->get('sort_by', 'created_at');
-        $sortOrder = $request->get('sort_order', 'desc');
+        $sortOrder = strtolower((string) $request->get('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
 
         if (DB::getSchemaBuilder()->hasColumn($contentType->table_name, $sortBy)) {
             $query->orderBy($sortBy, $sortOrder);
@@ -161,6 +156,7 @@ class ContentApiController extends Controller
     {
         $contentType = ContentType::where('api_id', $apiId)
             ->where('is_published', true)
+            ->where('is_api_enabled', true)
             ->firstOrFail();
 
         if (!DB::getSchemaBuilder()->hasTable($contentType->table_name)) {

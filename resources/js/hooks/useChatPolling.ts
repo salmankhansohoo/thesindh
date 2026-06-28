@@ -181,12 +181,15 @@ export function useConversationMessagesPolling(
  */
 export function useFrontendChatPolling(
     conversationId: number | null,
+    email: string | null,
     enabled: boolean
 ) {
-    const endpoint = conversationId ? `/api/chat/conversation/${conversationId}` : '';
+    const endpoint = conversationId && email
+        ? `/api/chat/conversation/${conversationId}?email=${encodeURIComponent(email)}`
+        : '';
     
     return useChatPolling(endpoint, {
-        enabled: enabled && !!conversationId,
+        enabled: enabled && !!conversationId && !!email,
         interval: getPollingInterval(), // Use configurable interval
         onUpdate: (data: any) => {
             // This will be handled by the component

@@ -194,7 +194,11 @@ export default function ChatWidget({ email: initialEmail, name: initialName, fro
         if (!isChatActive || !conversationId) return;
 
         const pollMessages = () => {
-            axios.get(`/api/chat/conversation/${conversationId}`)
+            if (!email) return;
+
+            axios.get(`/api/chat/conversation/${conversationId}`, {
+                params: { email },
+            })
                 .then((response) => {
                     if (response.data.success && response.data.data && response.data.data.messages) {
                         const newMessages = response.data.data.messages;
@@ -298,7 +302,7 @@ export default function ChatWidget({ email: initialEmail, name: initialName, fro
         return () => {
             clearInterval(interval);
         };
-    }, [conversationId, isChatActive]); // Removed showThankYouMessage from dependencies to prevent constant restarts
+    }, [conversationId, email, isChatActive]); // Removed showThankYouMessage from dependencies to prevent constant restarts
 
 
     // Validate email format
@@ -352,10 +356,17 @@ export default function ChatWidget({ email: initialEmail, name: initialName, fro
         }
     };
 
-    const loadConversationById = async (id: number) => {
+    const loadConversationById = async (id: number, ownerEmail?: string) => {
+        const emailToVerify = ownerEmail || email;
+        if (!emailToVerify) {
+            return;
+        }
+
         try {
             setIsLoading(true);
-            const response = await axios.get(`/api/chat/conversation/${id}`);
+            const response = await axios.get(`/api/chat/conversation/${id}`, {
+                params: { email: emailToVerify },
+            });
             if (response.data.success && response.data.data) {
                 // If closed, reset so user can start fresh
                 if (response.data.data.status === 'closed') {
@@ -404,7 +415,7 @@ export default function ChatWidget({ email: initialEmail, name: initialName, fro
         if (conversationId && !hasAttemptedLoadById.current) {
             hasAttemptedLoadById.current = true;
             setChatStarted(true); // Ensure UI shows active chat while loading
-            loadConversationById(conversationId);
+            loadConversationById(conversationId, email || persistedState.email || undefined);
             return; // avoid double load
         }
 
@@ -582,7 +593,9 @@ export default function ChatWidget({ email: initialEmail, name: initialName, fro
         if (!conversationId) return;
 
         try {
-            const response = await axios.post(`/api/chat/conversation/${conversationId}/end`);
+            const response = await axios.post(`/api/chat/conversation/${conversationId}/end`, {
+                email,
+            });
             if (response.data.success) {
                 setConversationStatus('closed');
                 setShowEndConfirm(false);
@@ -608,6 +621,7 @@ export default function ChatWidget({ email: initialEmail, name: initialName, fro
         try {
             setIsSubmittingReview(true);
             const response = await axios.post(`/api/chat/conversation/${conversationId}/review`, {
+                email,
                 rating,
                 review: review.trim() || null,
             });

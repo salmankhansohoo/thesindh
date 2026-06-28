@@ -32,6 +32,7 @@ class ChatRuleSet
     {
         return [
             'conversation_id' => ['required', 'integer', 'exists:chat_conversations,id'],
+            'email' => ['required_if:sender_type,user', 'nullable', 'email', 'max:255'],
             'sender_type' => ['required', 'in:user,admin'],
             'is_typing' => ['required', 'boolean'],
         ];
@@ -40,8 +41,23 @@ class ChatRuleSet
     public static function review(): array
     {
         return [
+            'email' => ['required', 'email', 'max:255'],
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
             'review' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    public static function endConversation(): array
+    {
+        return [
+            'email' => ['required', 'email', 'max:255'],
+        ];
+    }
+
+    public static function conversationById(): array
+    {
+        return [
+            'email' => ['required', 'email', 'max:255'],
         ];
     }
 

@@ -83,27 +83,29 @@ Route::get('/author/{slug}', [FrontendController::class, 'authorShow'])->name('p
 
 // Dynamic content routes will be registered by DynamicRouteServiceProvider if needed
 
-// Debug route to check language status
-Route::get('/debug-lang', function () {
-    $translationService = app(TranslationService::class);
+if (app()->environment('local')) {
+    // Debug route to check language status (local only)
+    Route::get('/debug-lang', function () {
+        $translationService = app(TranslationService::class);
 
-    return response()->json([
-        'session_locale' => session('locale'),
-        'app_locale' => app()->getLocale(),
-        'current_language' => $translationService->getCurrentLanguage(),
-        'default_language' => $translationService->getDefaultLanguage(),
-        'is_rtl' => $translationService->isRtl(),
-        'direction' => $translationService->getDirection(),
-        'all_languages' => $translationService->getLanguages(),
-    ]);
-});
+        return response()->json([
+            'session_locale' => session('locale'),
+            'app_locale' => app()->getLocale(),
+            'current_language' => $translationService->getCurrentLanguage(),
+            'default_language' => $translationService->getDefaultLanguage(),
+            'is_rtl' => $translationService->isRtl(),
+            'direction' => $translationService->getDirection(),
+            'all_languages' => $translationService->getLanguages(),
+        ]);
+    });
 
-// Test route to clear session and check fresh state
-Route::get('/test-fresh', function () {
-    session()->flush();
+    // Test route to clear session and check fresh state (local only)
+    Route::get('/test-fresh', function () {
+        session()->flush();
 
-    return redirect('/debug-lang');
-});
+        return redirect('/debug-lang');
+    });
+}
 
 // Broadcasting authentication route (must be before auth middleware)
 Route::post('/broadcasting/auth', function () {
@@ -454,10 +456,12 @@ Route::post('/coming-soon/verify', [ComingSoonPasswordController::class, 'verify
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';
 
-// Test route
-Route::get('/test', function () {
-    return response()->json(['message' => 'Web routes are working']);
-});
+if (app()->environment('local')) {
+    // Test route (local only)
+    Route::get('/test', function () {
+        return response()->json(['message' => 'Web routes are working']);
+    });
 
-// Public Page Builder Test Routes (No Authentication Required)
-require __DIR__.'/dev.php';
+    // Public Page Builder Test Routes (local only — no authentication)
+    require __DIR__.'/dev.php';
+}
