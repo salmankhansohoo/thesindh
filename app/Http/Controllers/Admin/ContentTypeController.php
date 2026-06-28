@@ -736,6 +736,10 @@ class ContentTypeController extends Controller
             'api_id' => 'required|string|max:255|regex:/^[a-z0-9_]+$/|unique:content_types,api_id',
             'singular_name' => 'nullable|string|max:255',
             'plural_name' => 'nullable|string|max:255',
+            'is_translatable' => 'sometimes|boolean',
+            'is_published' => 'sometimes|boolean',
+            'supports_categories' => 'sometimes|boolean',
+            'supports_tags' => 'sometimes|boolean',
         ]);
 
         $apiId = $validated['api_id'];
@@ -744,8 +748,10 @@ class ContentTypeController extends Controller
             : 'content_'.$apiId;
 
         $nextOrder = (int) ContentType::max('order') + 1;
+        $supportsCategories = $request->boolean('supports_categories', $original->supports_categories);
+        $supportsTags = $request->boolean('supports_tags', $original->supports_tags);
 
-        $contentType = DB::transaction(function () use ($original, $validated, $apiId, $tableName, $nextOrder) {
+        $contentType = DB::transaction(function () use ($original, $validated, $apiId, $tableName, $nextOrder, $request, $supportsCategories, $supportsTags) {
             $contentType = ContentType::create([
                 'name' => $validated['name'],
                 'api_id' => $apiId,
@@ -758,20 +764,20 @@ class ContentTypeController extends Controller
                 'fields' => [],
                 'container_settings' => $original->container_settings,
                 'table_name' => $tableName,
-                'is_translatable' => $original->is_translatable,
+                'is_translatable' => $request->boolean('is_translatable', $original->is_translatable),
                 'frontend_slug' => null,
                 'url_pattern' => $original->url_pattern,
                 'is_frontend_enabled' => $original->is_frontend_enabled,
                 'pagebuilder_enabled' => $original->pagebuilder_enabled,
-                'is_published' => false,
+                'is_published' => $request->boolean('is_published', false),
                 'is_system' => false,
                 'created_by' => Auth::id(),
                 'updated_by' => Auth::id(),
                 'order' => $nextOrder,
-                'supports_categories' => $original->supports_categories,
-                'supports_tags' => $original->supports_tags,
-                'category_settings' => $original->category_settings,
-                'tag_settings' => $original->tag_settings,
+                'supports_categories' => $supportsCategories,
+                'supports_tags' => $supportsTags,
+                'category_settings' => $supportsCategories ? $original->category_settings : null,
+                'tag_settings' => $supportsTags ? $original->tag_settings : null,
                 'related_content_types' => $original->related_content_types,
                 'filter_settings' => $original->filter_settings,
                 'collection_settings' => $original->collection_settings,
@@ -838,6 +844,10 @@ class ContentTypeController extends Controller
             'api_id' => 'nullable|string|max:255|regex:/^[a-z0-9_]+$/',
             'singular_name' => 'nullable|string|max:255',
             'plural_name' => 'nullable|string|max:255',
+            'is_translatable' => 'sometimes|boolean',
+            'is_published' => 'sometimes|boolean',
+            'supports_categories' => 'sometimes|boolean',
+            'supports_tags' => 'sometimes|boolean',
         ]);
 
         $raw = file_get_contents($request->file('file')->getRealPath());
@@ -853,6 +863,12 @@ class ContentTypeController extends Controller
             'singular_name' => $request->input('singular_name'),
             'plural_name' => $request->input('plural_name'),
         ], fn ($value) => $value !== null && $value !== '');
+
+        foreach (['is_translatable', 'is_published', 'supports_categories', 'supports_tags'] as $field) {
+            if ($request->has($field)) {
+                $overrides[$field] = $request->boolean($field);
+            }
+        }
 
         $contentType = $importExportService->import($payload, $overrides);
 

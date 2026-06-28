@@ -71,6 +71,7 @@ class MediaController extends Controller
             'folders' => $folders ?? [],
             'currentFolder' => $currentFolder,
             'folderBreadcrumbs' => $breadcrumbs ?? [],
+            'uploadSettings' => MediaSetting::getPublicUploadConfig(),
             'filters' => [
                 'search' => $search,
                 'type' => $type,
@@ -84,9 +85,11 @@ class MediaController extends Controller
      */
     public function store(Request $request): JsonResponse|RedirectResponse
     {
+        $maxSizeKb = MediaSetting::getMaxFileSizeKb();
+
         $validator = Validator::make($request->all(), [
             'media' => 'required|array',
-            'media.*' => 'file|max:20480', // 20MB max per file
+            'media.*' => 'file|max:'.$maxSizeKb,
             'folder_id' => 'nullable|exists:media_folders,id',
             'alt' => 'nullable|string|max:255',
             'title' => 'nullable|string|max:255',
@@ -478,7 +481,7 @@ class MediaController extends Controller
      */
     public function apiUpload(Request $request): JsonResponse
     {
-        $maxSizeKb = max(1, (int) floor(MediaSetting::getMaxFileSize() / 1024));
+        $maxSizeKb = MediaSetting::getMaxFileSizeKb();
 
         $validator = Validator::make($request->all(), [
             'file' => 'required|file|max:'.$maxSizeKb,
@@ -550,7 +553,7 @@ class MediaController extends Controller
                     'id' => $media->id,
                     'name' => $media->name,
                     'original_name' => $media->original_name,
-                    'url' => Storage::disk('public')->url($media->path),
+                    'url' => $media->url,
                     'mime_type' => $media->mime_type,
                     'size' => $media->size,
                     'alt' => $media->alt,

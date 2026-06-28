@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ContentType;
 use App\Models\ContentTypeField;
 use App\Models\Language;
+use App\Models\Media;
 use App\Models\TranslatableContent;
 
 class ContentManagerFrontendPresenter
@@ -25,6 +26,7 @@ class ContentManagerFrontendPresenter
         }
 
         $display = $this->buildMergedFieldMap($contentType, $row);
+        $display = $this->signMediaUrlsInStructure($display);
 
         return array_merge($row, ['data' => $display]);
     }
@@ -174,5 +176,26 @@ class ContentManagerFrontendPresenter
         }
 
         return false;
+    }
+
+    /**
+     * @param  mixed  $value
+     * @return mixed
+     */
+    protected function signMediaUrlsInStructure(mixed $value): mixed
+    {
+        if (is_string($value)) {
+            return Media::ensureSignedMediaUrl($value);
+        }
+
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        foreach ($value as $key => $item) {
+            $value[$key] = $this->signMediaUrlsInStructure($item);
+        }
+
+        return $value;
     }
 }

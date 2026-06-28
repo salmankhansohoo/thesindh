@@ -18,7 +18,7 @@ export const BetterCheckbox: React.FC<BetterCheckboxProps> = ({ checked, onChang
   };
   return (
     <label
-      className={`inline-block relative w-8 h-8 ${className}`}
+      className={`inline-block relative w-8 h-8 cursor-pointer ${className}`}
       style={{ minWidth: 32, minHeight: 32 }}
       onClick={handleLabelClick}
     >

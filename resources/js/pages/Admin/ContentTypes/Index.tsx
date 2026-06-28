@@ -17,6 +17,23 @@ import Modal from '@/components/model';
 import RenderContentTypeDetails from './partials/renderContentTypeDetails';
 import { toast } from "sonner";
 
+function asBoolean(value: unknown, fallback = false): boolean {
+  if (typeof value === 'boolean') return value;
+  if (value === 1 || value === '1' || value === 'true') return true;
+  if (value === 0 || value === '0' || value === 'false') return false;
+  if (value == null) return fallback;
+  return Boolean(value);
+}
+
+function readContentTypeToggles(source: Record<string, unknown>) {
+  return {
+    is_translatable: asBoolean(source.is_translatable),
+    is_published: asBoolean(source.is_published),
+    supports_categories: asBoolean(source.supports_categories),
+    supports_tags: asBoolean(source.supports_tags),
+  };
+}
+
 interface PaginatedContentTypes {
   data: any[];
   current_page: number;
@@ -115,6 +132,13 @@ export default function ContentTypesIndex({
     api_id: '',
     singular_name: '',
     plural_name: '',
+    kind: 'collection' as 'collection' | 'single',
+    description: '',
+    is_translatable: false,
+    is_published: false,
+    supports_categories: false,
+    supports_tags: false,
+    icon: '',
   });
   const [duplicateFormErrors, setDuplicateFormErrors] = useState<Record<string, string>>({});
   const [duplicateProcessing, setDuplicateProcessing] = useState(false);
@@ -126,6 +150,12 @@ export default function ContentTypesIndex({
     singular_name: '',
     plural_name: '',
     kind: 'collection' as 'collection' | 'single',
+    description: '',
+    is_translatable: false,
+    is_published: false,
+    supports_categories: false,
+    supports_tags: false,
+    icon: '',
   });
   const [importFormErrors, setImportFormErrors] = useState<Record<string, string>>({});
   const [importFileError, setImportFileError] = useState<string | null>(null);
@@ -423,8 +453,20 @@ export default function ContentTypesIndex({
   };
 
   const handleDuplicateOpen = (ct: any) => {
-    setDuplicateSource(ct);
-    setDuplicateForm({ name: '', api_id: '', singular_name: '', plural_name: '' });
+    const source = contentTypes.find((item: any) => item.id === ct.id)
+      ?? (selectedType?.id === ct.id ? selectedType : ct);
+
+    setDuplicateSource(source);
+    setDuplicateForm({
+      name: '',
+      api_id: '',
+      singular_name: '',
+      plural_name: '',
+      kind: source.kind ?? 'collection',
+      description: source.description ?? '',
+      icon: source.icon ?? '',
+      ...readContentTypeToggles(source),
+    });
     setDuplicateFormErrors({});
     setDuplicateModalOpen(true);
   };
@@ -461,6 +503,12 @@ export default function ContentTypesIndex({
       singular_name: '',
       plural_name: '',
       kind: 'collection',
+      description: '',
+      is_translatable: false,
+      is_published: false,
+      supports_categories: false,
+      supports_tags: false,
+      icon: '',
     });
     setImportFormErrors({});
     setImportFileError(null);
@@ -493,6 +541,9 @@ export default function ContentTypesIndex({
         singular_name: ct.singular_name ?? ct.name ?? '',
         plural_name: ct.plural_name ?? `${ct.name ?? ''}s`,
         kind: ct.kind === 'single' ? 'single' : 'collection',
+        description: ct.description ?? '',
+        icon: ct.icon ?? '',
+        ...readContentTypeToggles(ct),
       });
     } catch {
       setImportFileError('The uploaded file is not valid JSON.');
@@ -520,6 +571,10 @@ export default function ContentTypesIndex({
     formData.append('api_id', importForm.api_id);
     formData.append('singular_name', importForm.singular_name);
     formData.append('plural_name', importForm.plural_name);
+    formData.append('is_translatable', importForm.is_translatable ? '1' : '0');
+    formData.append('is_published', importForm.is_published ? '1' : '0');
+    formData.append('supports_categories', importForm.supports_categories ? '1' : '0');
+    formData.append('supports_tags', importForm.supports_tags ? '1' : '0');
 
     router.post(route('admin.content-types.import'), formData, {
       forceFormData: true,
@@ -777,16 +832,7 @@ export default function ContentTypesIndex({
               All fields, settings, and layout configuration will be copied. Enter a name for the new content type.
             </p>
             <ContentTypeBasicForm
-              value={{
-                ...duplicateForm,
-                kind: duplicateSource?.kind ?? 'collection',
-                description: '',
-                is_translatable: false,
-                is_published: false,
-                supports_categories: false,
-                supports_tags: false,
-                icon: '',
-              }}
+              value={duplicateForm}
               onChange={handleDuplicateFormChange}
               errors={duplicateFormErrors}
               onSubmit={handleDuplicateSubmit}
@@ -841,15 +887,7 @@ export default function ContentTypesIndex({
               )}
             </div>
             <ContentTypeBasicForm
-              value={{
-                ...importForm,
-                description: '',
-                is_translatable: false,
-                is_published: false,
-                supports_categories: false,
-                supports_tags: false,
-                icon: '',
-              }}
+              value={importForm}
               onChange={handleImportFormChange}
               errors={importFormErrors}
               onSubmit={handleImportSubmit}

@@ -3,16 +3,14 @@
 namespace App\Models;
 
 use App\Enums\StorageDiskType;
+use App\Services\ProtectedStorageService;
 use App\Traits\FileUploadTrait;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo; // Added
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\App; // Added for environment check
-use Illuminate\Support\Facades\Request; // Added for request scheme check
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Auth;
 use OwenIt\Auditing\Contracts\Auditable;
 
 class Media extends Model implements Auditable
@@ -115,49 +113,95 @@ class Media extends Model implements Auditable
 
     /**
      * Get the publicly accessible URL for the media file.
-     *
-     * @return string
      */
     public function getUrlAttribute(): string
     {
-        $diskName = $this->storage_disk ?? GlobalSetting::getSetting('default_storage_disk', StorageDiskType::LOCAL->value);
-        $path = $this->path;
+        return static::publicUrl($this->path, $this->storage_disk);
+    }
 
-        if ($diskName === StorageDiskType::LOCAL->value && config('filesystems.disks.public.driver') === 'local') {
-            if (App::runningInConsole()) {
-                return Storage::disk('public')->url($path);
-            } else {
-                // Return without /storage/
-                return asset($path);
-            }
+    /**
+     * Build a public URL for a file on the public disk without exposing /storage/.
+     */
+    public static function publicUrl(?string $path, ?string $disk = null, bool $signed = false): string
+    {
+        if (blank($path)) {
+            return '';
         }
 
-        return Storage::disk($diskName)->url($path);
+        $path = ltrim($path, '/');
+        $disk = $disk ?: 'public';
+
+        if (! static::shouldUseMaskedPublicUrl($disk, $path)) {
+            return Storage::disk($disk)->url($path);
+        }
+
+        $relativePath = Str::after($path, 'media/');
+        $plainUrl = url($path);
+
+        if (! $signed && ! app(ProtectedStorageService::class)->isMediaProtectionEnabled()) {
+            return $plainUrl;
+        }
+
+        if ($signed && app(ProtectedStorageService::class)->isMediaProtectionEnabled()) {
+            return URL::temporarySignedRoute(
+                'media.public',
+                now()->addDays(app(ProtectedStorageService::class)->signedUrlDays()),
+                ['path' => $relativePath]
+            );
+        }
+
+        return $plainUrl;
+    }
+
+    /**
+     * Signed URL for embedding media on public (unauthenticated) pages.
+     */
+    public static function signedPublicUrl(?string $path, ?string $disk = null): string
+    {
+        return static::publicUrl($path, $disk, true);
+    }
+
+    /**
+     * Re-sign an existing media URL for public frontend output.
+     */
+    public static function ensureSignedMediaUrl(string $url): string
+    {
+        if (! app(ProtectedStorageService::class)->isMediaProtectionEnabled()) {
+            return $url;
+        }
+
+        $path = parse_url($url, PHP_URL_PATH);
+        if (! is_string($path) || ! str_contains($path, '/media/')) {
+            return $url;
+        }
+
+        $storagePath = 'media/'.ltrim(Str::after($path, '/media/'), '/');
+
+        return static::signedPublicUrl($storagePath);
+    }
+
+    /**
+     * @return bool Whether this path should be served from /media/... instead of /storage/...
+     */
+    protected static function shouldUseMaskedPublicUrl(string $disk, string $path): bool
+    {
+        if (! in_array($disk, ['public', StorageDiskType::LOCAL->value], true)) {
+            return false;
+        }
+
+        return str_starts_with($path, 'media/');
     }
 
     /**
      * Get the preview URL for video files.
-     *
-     * @return string|null
      */
     public function getPreviewUrlAttribute(): ?string
     {
-        if (!$this->preview_path) {
+        if (! $this->preview_path) {
             return null;
         }
 
-        $diskName = $this->storage_disk ?? GlobalSetting::getSetting('default_storage_disk', StorageDiskType::LOCAL->value);
-
-        if ($diskName === StorageDiskType::LOCAL->value && config('filesystems.disks.public.driver') === 'local') {
-            if (App::runningInConsole()) {
-                return Storage::disk('public')->url($this->preview_path);
-            } else {
-                // Return without /storage/
-                return asset($this->preview_path);
-            }
-        }
-
-        return Storage::disk($diskName)->url($this->preview_path);
+        return static::publicUrl($this->preview_path, $this->storage_disk);
     }
 
     /**

@@ -1,1 +1,0 @@
-import{a as e}from"./rolldown-runtime-CNC7AqOf.js";import{h as t}from"./dnd-Pf5g_E_v.js";import{a as n,i as r,o as i,r as a}from"./lucide-dynamic-DtGS0ldE.js";var o=e(t()),s=(e,t)=>{let s=(0,o.forwardRef)(({className:s,...c},l)=>(0,o.createElement)(a,{ref:l,iconNode:t,className:r(`lucide-${n(i(e))}`,`lucide-${e}`,s),...c}));return s.displayName=i(e),s};export{s as t};
