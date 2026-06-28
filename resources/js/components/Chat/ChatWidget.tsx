@@ -4,8 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import axios from 'axios';
-import { usePage } from '@inertiajs/react';
-import { type SharedData } from '@/types';
 import {
     chatStartRules,
     chatMessageRules,
@@ -26,6 +24,25 @@ interface Message {
 interface ChatWidgetProps {
     email?: string;
     name?: string;
+    /** Frontend translation map (`translations.frontend` from Inertia, or coming-soon payload). */
+    frontendTranslations?: Record<string, unknown>;
+}
+
+function resolveFrontendTranslations(
+    prop?: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+    if (prop && Object.keys(prop).length > 0) {
+        return prop;
+    }
+
+    if (typeof window !== 'undefined') {
+        const fromWindow = (window as { __comingSoonTranslations?: Record<string, unknown> }).__comingSoonTranslations;
+        if (fromWindow && Object.keys(fromWindow).length > 0) {
+            return fromWindow;
+        }
+    }
+
+    return undefined;
 }
 
 const CHAT_STORAGE_KEY = 'chat_widget_state';
@@ -41,9 +58,10 @@ interface ChatStorageState {
     chatStarted: boolean;
 }
 
-export default function ChatWidget({ email: initialEmail, name: initialName }: ChatWidgetProps) {
-    const { translations } = usePage<SharedData>().props;
-    const validationTranslate = createValidationTranslator(translations?.frontend as Record<string, unknown> | undefined);
+export default function ChatWidget({ email: initialEmail, name: initialName, frontendTranslations: frontendTranslationsProp }: ChatWidgetProps) {
+    const validationTranslate = createValidationTranslator(
+        resolveFrontendTranslations(frontendTranslationsProp),
+    );
 
     // Load persisted state from localStorage
     const loadPersistedState = (): Partial<ChatStorageState> => {
