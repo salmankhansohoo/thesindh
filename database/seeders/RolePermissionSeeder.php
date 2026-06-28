@@ -13,6 +13,12 @@ class RolePermissionSeeder extends Seeder
      */
     public function run(): void
     {
+        if (CmsRole::query()->exists()) {
+            $this->command?->info('Roles already exist. Skipping RolePermissionSeeder.');
+
+            return;
+        }
+
         // Create permissions first
         $permissions = [
             // User Management
@@ -240,8 +246,8 @@ class RolePermissionSeeder extends Seeder
         ];
 
         foreach ($roles as $roleData) {
-            $role = CmsRole::updateOrCreate(
-                ['slug' => $roleData['slug']], // Find by slug
+            $role = CmsRole::firstOrCreate(
+                ['slug' => $roleData['slug']],
                 [
                     'name' => $roleData['name'],
                     'description' => $roleData['description'],
@@ -252,6 +258,10 @@ class RolePermissionSeeder extends Seeder
                     'level' => $roleData['level'],
                 ]
             );
+
+            if (! $role->wasRecentlyCreated) {
+                continue;
+            }
 
             // Assign permissions to role
             if ($roleData['permissions'] === 'all') {

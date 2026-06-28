@@ -8,6 +8,10 @@ use Illuminate\Support\Facades\Schema;
 
 class ContentManagerNeighborResolver
 {
+    public function __construct(
+        protected UserContentVisibilityService $userContentVisibility,
+    ) {}
+
     /**
      * @return array{previous: ?array{slug: string, title: string, url: string, featured_image: ?string}, next: ?array{slug: string, title: string, url: string, featured_image: ?string}}
      */
@@ -35,6 +39,8 @@ class ContentManagerNeighborResolver
             if (Schema::hasColumn($table, 'deleted_at')) {
                 $q->whereNull('deleted_at');
             }
+
+            $this->userContentVisibility->applyPublicAuthorFilter($q, $table);
 
             return $q;
         };

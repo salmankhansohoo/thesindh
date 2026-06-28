@@ -134,7 +134,8 @@ export default function AuthSimpleLayout({ children, title, description }: Props
                             <div className="auth-border-box"></div>
 
                             {/* Main card content */}
-                            <div className="relative z-30 px-8 py-10 rounded-3xl shadow-2xl shadow-primary/5 transition-all duration-500">
+                            {/* Form card inherits LTR from auth layout — keeps field icons aligned */}
+                            <div className="relative z-30 px-8 py-10 rounded-3xl shadow-2xl shadow-primary/5 transition-all duration-500" dir="ltr">
                                 {/* Content area */}
                                 <div className="space-y-6">
                                     {children}

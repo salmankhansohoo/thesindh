@@ -1,1 +1,0 @@
-import{r as e}from"./rolldown-runtime-CNC7AqOf.js";import{t}from"./createLucideIcon-gVvpq3Jb.js";var n=e({__iconNode:()=>r,default:()=>i}),r=[[`path`,{d:`M3 5h18`,key:`1u36vt`}],[`path`,{d:`M3 12h18`,key:`1i2n21`}],[`path`,{d:`M3 19h18`,key:`awlh7x`}]],i=t(`text-align-justify`,r);export{n,i as t};

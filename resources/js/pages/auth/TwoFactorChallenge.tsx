@@ -88,24 +88,21 @@ const TwoFactorChallenge: React.FC = () => {
                                 <Label htmlFor="code" className="text-sm font-medium text-foreground">
                                     {t('auth.code', 'Code')}
                                 </Label>
-                                <div className="relative group">
-                                    <Input
-                                        id="code"
-                                        type="text"
-                                        inputMode="numeric"
-                                        pattern="[0-9]*"
-                                        value={codeForm.data.code}
-                                        onChange={(e) => codeForm.setData('code', e.target.value)}
-                                        disabled={codeForm.processing}
-                                        leftIcon={<Smartphone className="h-5 w-5" />}
-                                        className={`h-12 text-center text-lg tracking-widest bg-gradient-to-r from-card/50 to-card/30 border-border/50 focus:border-primary focus:ring-primary/20 rounded-xl transition-all duration-300 hover:shadow-md hover:shadow-primary/5 ${codeForm.errors.code ? 'border-destructive focus:border-destructive focus:ring-destructive/20' : ''}`}
-                                        placeholder="000000"
-                                        maxLength={6}
-                                        autoComplete="one-time-code"
-                                        autoFocus
-                                        required
-                                    />
-                                </div>
+                                <Input
+                                    id="code"
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    value={codeForm.data.code}
+                                    onChange={(e) => codeForm.setData('code', e.target.value)}
+                                    disabled={codeForm.processing}
+                                    className={`h-12 text-center text-lg tracking-[0.4em] bg-gradient-to-r from-card/50 to-card/30 border-border/50 focus:border-primary focus:ring-primary/20 rounded-xl transition-all duration-300 hover:shadow-md hover:shadow-primary/5 ${codeForm.errors.code ? 'border-destructive focus:border-destructive focus:ring-destructive/20' : ''}`}
+                                    placeholder="000000"
+                                    maxLength={6}
+                                    autoComplete="one-time-code"
+                                    autoFocus
+                                    required
+                                />
                                 {codeForm.errors.code && (
                                     <p className="text-sm text-destructive font-medium">{codeForm.errors.code}</p>
                                 )}

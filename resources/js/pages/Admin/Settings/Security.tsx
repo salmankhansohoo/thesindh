@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { ModernToggle } from '@/components/ui/modern-toggle';
 import { Separator } from '@/components/ui/separator';
-import { Shield, Key, Clock, Smartphone } from 'lucide-react';
+import { Shield, Key, Clock, Smartphone, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { type BreadcrumbItem } from '@/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface Settings {
   password_expiry?: boolean;
@@ -17,17 +18,31 @@ interface Settings {
   two_factor_authentication?: boolean;
 }
 
+interface VisibilityOption {
+  value: string;
+  label: string;
+  description: string;
+}
+
 interface Props {
   settings: Settings;
+  defaultSuspendedContentVisibility?: string;
+  suspendedContentVisibilities?: VisibilityOption[];
   auth: { user: any };
 }
 
-export default function SecuritySettings({ settings, auth }: Props) {
+export default function SecuritySettings({
+  settings,
+  auth,
+  defaultSuspendedContentVisibility = 'visible',
+  suspendedContentVisibilities = [],
+}: Props) {
   const { t } = useTranslation();
   const { data, setData, post, processing, errors } = useForm({
     password_expiry: Boolean(settings?.password_expiry ?? false),
     passwordless_login: Boolean(settings?.passwordless_login ?? true),
     two_factor_authentication: Boolean(settings?.two_factor_authentication ?? false),
+    default_suspended_content_visibility: defaultSuspendedContentVisibility,
   });
 
   const breadcrumbs: BreadcrumbItem[] = [
@@ -136,7 +151,40 @@ export default function SecuritySettings({ settings, auth }: Props) {
                 ))}
               </div>
 
-              <div className="flex justify-end pt-6 border-t border-gray-200 dark:border-gray-700">
+              <Separator />
+
+              <div className="space-y-3">
+                <div className="flex items-center space-x-3">
+                  <div className="rounded-lg bg-gray-50 p-2 dark:bg-gray-800">
+                    <Eye className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="default_suspended_content_visibility">
+                      Default publication visibility for suspended users
+                    </Label>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      Used when a Super Admin suspends or rejects a user without choosing a per-user override.
+                    </p>
+                  </div>
+                </div>
+                <Select
+                  value={data.default_suspended_content_visibility}
+                  onValueChange={(value) => setData('default_suspended_content_visibility', value)}
+                >
+                  <SelectTrigger id="default_suspended_content_visibility">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {suspendedContentVisibilities.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex justify-end border-t border-gray-200 pt-6 dark:border-gray-700">
                 <Button
                   type="submit"
                   disabled={processing}

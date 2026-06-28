@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\Team;
+use App\Enums\AccountStatus;
 use App\Models\User;
 use App\Models\CmsRole;
 use App\Models\UserRole;
@@ -14,63 +14,64 @@ class UsersSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->command->info('Creating users for all roles...');
+        if (User::query()->exists()) {
+            $this->command?->info('Users already exist. Skipping UsersSeeder.');
 
-        // Get all roles
-        $roles = CmsRole::all();
-
-        if ($roles->isEmpty()) {
-            $this->command->error('No roles found. Please run RolePermissionSeeder first.');
             return;
         }
 
-        // Step 1: Create Super Admin User first (self-created)
-        $superAdmin = User::firstOrCreate(
-            ['email' => 'superadmin@example.com'],
-            [
-                'name' => 'Super Administrator',
-                'first_name' => 'Super',
-                'last_name' => 'Administrator',
-                'password' => Hash::make('password'),
-                'email_verified_at' => now(),
-                'created_by' => null, // Self-created, no creator
-            ]
-        );
+        if (! CmsRole::query()->exists()) {
+            $this->command?->error('No roles found. Please run RolePermissionSeeder first.');
+
+            return;
+        }
+
+        $this->command?->info('Creating default users for all roles...');
+
+        $superAdmin = User::create([
+            'email' => 'superadmin@example.com',
+            'name' => 'Super Administrator',
+            'first_name' => 'Super',
+            'last_name' => 'Administrator',
+            'password' => Hash::make('password'),
+            'email_verified_at' => now(),
+            'account_status' => AccountStatus::Approved->value,
+            'approved_at' => now(),
+            'created_by' => null,
+        ]);
 
         $superAdminRole = CmsRole::where('slug', 'super-admin')->first();
-        if ($superAdminRole && !$superAdmin->hasRole('super-admin')) {
-            // Manually create role assignment for super admin (self-assigned)
-            UserRole::firstOrCreate([
+        if ($superAdminRole) {
+            UserRole::create([
                 'user_id' => $superAdmin->id,
                 'role_id' => $superAdminRole->id,
                 'team_id' => null,
-            ], [
-                'assigned_by' => $superAdmin->id, // Self-assigned
+                'assigned_by' => $superAdmin->id,
                 'expires_at' => null,
             ]);
-            $this->command->info('✓ Super Admin created: superadmin@example.com');
+            $this->command?->info('✓ Super Admin created: superadmin@example.com');
         }
 
         // Step 2: Authenticate as Super Admin for creating other users
         Auth::login($superAdmin);
 
         // Step 3: Create Admin User (created by Super Admin)
-        $admin = User::firstOrCreate(
-            ['email' => 'admin@example.com'],
-            [
-                'name' => 'John Administrator',
-                'first_name' => 'John',
-                'last_name' => 'Administrator',
-                'password' => Hash::make('password'),
-                'email_verified_at' => now(),
-                'created_by' => $superAdmin->id, // Created by Super Admin
-            ]
-        );
+        $admin = User::create([
+            'email' => 'admin@example.com',
+            'name' => 'John Administrator',
+            'first_name' => 'John',
+            'last_name' => 'Administrator',
+            'password' => Hash::make('password'),
+            'email_verified_at' => now(),
+            'account_status' => AccountStatus::Approved->value,
+            'approved_at' => now(),
+            'created_by' => $superAdmin->id,
+        ]);
 
         $adminRole = CmsRole::where('slug', 'admin')->first();
-        if ($adminRole && !$admin->hasRole('admin')) {
+        if ($adminRole) {
             $admin->assignRole($adminRole->slug);
-            $this->command->info('✓ Admin created: admin@example.com');
+            $this->command?->info('✓ Admin created: admin@example.com');
         }
 
         // Step 4: Create Editor Users (created by Super Admin)
@@ -91,21 +92,21 @@ class UsersSeeder extends Seeder
 
         $editorRole = CmsRole::where('slug', 'editor')->first();
         foreach ($editors as $editorData) {
-            $editor = User::firstOrCreate(
-                ['email' => $editorData['email']],
-                [
-                    'name' => $editorData['name'],
-                    'first_name' => $editorData['first_name'],
-                    'last_name' => $editorData['last_name'],
-                    'password' => Hash::make('password'),
-                    'email_verified_at' => now(),
-                    'created_by' => $superAdmin->id, // Created by Super Admin
-                ]
-            );
+            $editor = User::create([
+                'email' => $editorData['email'],
+                'name' => $editorData['name'],
+                'first_name' => $editorData['first_name'],
+                'last_name' => $editorData['last_name'],
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+                'account_status' => AccountStatus::Approved->value,
+                'approved_at' => now(),
+                'created_by' => $superAdmin->id,
+            ]);
 
-            if ($editorRole && !$editor->hasRole('editor')) {
+            if ($editorRole) {
                 $editor->assignRole($editorRole->slug);
-                $this->command->info('✓ Editor created: ' . $editorData['email']);
+                $this->command?->info('✓ Editor created: '.$editorData['email']);
             }
         }
 
@@ -133,21 +134,21 @@ class UsersSeeder extends Seeder
 
         $authorRole = CmsRole::where('slug', 'author')->first();
         foreach ($authors as $authorData) {
-            $author = User::firstOrCreate(
-                ['email' => $authorData['email']],
-                [
-                    'name' => $authorData['name'],
-                    'first_name' => $authorData['first_name'],
-                    'last_name' => $authorData['last_name'],
-                    'password' => Hash::make('password'),
-                    'email_verified_at' => now(),
-                    'created_by' => $superAdmin->id, // Created by Super Admin
-                ]
-            );
+            $author = User::create([
+                'email' => $authorData['email'],
+                'name' => $authorData['name'],
+                'first_name' => $authorData['first_name'],
+                'last_name' => $authorData['last_name'],
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+                'account_status' => AccountStatus::Approved->value,
+                'approved_at' => now(),
+                'created_by' => $superAdmin->id,
+            ]);
 
-            if ($authorRole && !$author->hasRole('author')) {
+            if ($authorRole) {
                 $author->assignRole($authorRole->slug);
-                $this->command->info('✓ Author created: ' . $authorData['email']);
+                $this->command?->info('✓ Author created: '.$authorData['email']);
             }
         }
 
@@ -169,21 +170,21 @@ class UsersSeeder extends Seeder
 
         $contributorRole = CmsRole::where('slug', 'contributor')->first();
         foreach ($contributors as $contributorData) {
-            $contributor = User::firstOrCreate(
-                ['email' => $contributorData['email']],
-                [
-                    'name' => $contributorData['name'],
-                    'first_name' => $contributorData['first_name'],
-                    'last_name' => $contributorData['last_name'],
-                    'password' => Hash::make('password'),
-                    'email_verified_at' => now(),
-                    'created_by' => $superAdmin->id, // Created by Super Admin
-                ]
-            );
+            $contributor = User::create([
+                'email' => $contributorData['email'],
+                'name' => $contributorData['name'],
+                'first_name' => $contributorData['first_name'],
+                'last_name' => $contributorData['last_name'],
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+                'account_status' => AccountStatus::Approved->value,
+                'approved_at' => now(),
+                'created_by' => $superAdmin->id,
+            ]);
 
-            if ($contributorRole && !$contributor->hasRole('contributor')) {
+            if ($contributorRole) {
                 $contributor->assignRole($contributorRole->slug);
-                $this->command->info('✓ Contributor created: ' . $contributorData['email']);
+                $this->command?->info('✓ Contributor created: '.$contributorData['email']);
             }
         }
 
@@ -211,31 +212,28 @@ class UsersSeeder extends Seeder
 
         $subscriberRole = CmsRole::where('slug', 'subscriber')->first();
         foreach ($subscribers as $subscriberData) {
-            $subscriber = User::firstOrCreate(
-                ['email' => $subscriberData['email']],
-                [
-                    'name' => $subscriberData['name'],
-                    'first_name' => $subscriberData['first_name'],
-                    'last_name' => $subscriberData['last_name'],
-                    'password' => Hash::make('password'),
-                    'email_verified_at' => now(),
-                    'created_by' => $superAdmin->id, // Created by Super Admin
-                ]
-            );
+            $subscriber = User::create([
+                'email' => $subscriberData['email'],
+                'name' => $subscriberData['name'],
+                'first_name' => $subscriberData['first_name'],
+                'last_name' => $subscriberData['last_name'],
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+                'account_status' => AccountStatus::Approved->value,
+                'approved_at' => now(),
+                'created_by' => $superAdmin->id,
+            ]);
 
-            if ($subscriberRole && !$subscriber->hasRole('subscriber')) {
+            if ($subscriberRole) {
                 $subscriber->assignRole($subscriberRole->slug);
-                $this->command->info('✓ Subscriber created: ' . $subscriberData['email']);
+                $this->command?->info('✓ Subscriber created: '.$subscriberData['email']);
             }
         }
 
-        // Step 8: Logout after seeding
         Auth::logout();
 
-        $this->command->info('');
-        $this->command->info('All users created with password: password');
-        $this->command->info('Total users created: ' . User::count());
-        $this->command->info('Tracking: All users (except Super Admin) created by Super Admin');
-        $this->command->info('Tracking: All roles assigned by Super Admin (self-assigned for Super Admin)');
+        $this->command?->info('');
+        $this->command?->info('Default users created with password: password');
+        $this->command?->info('Total users: '.User::count());
     }
 }

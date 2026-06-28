@@ -7,6 +7,7 @@ use App\Models\ContentType;
 use App\Services\DynamicContentTableService;
 use App\Services\SeoService;
 use App\Services\UrlStructureService;
+use App\Services\UserContentVisibilityService;
 use Carbon\Carbon;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Schema;
@@ -17,6 +18,7 @@ class SitemapController extends Controller
         protected SeoService $seoService,
         protected UrlStructureService $urlStructureService,
         protected DynamicContentTableService $dynamicContentTables,
+        protected UserContentVisibilityService $userContentVisibility,
     ) {}
 
     public function index(): Response
@@ -53,9 +55,14 @@ class SitemapController extends Controller
                 continue;
             }
 
-            $entries = $this->dynamicContentTables->query($type->table_name)
-                ?->where('status', 'published')
-                ->get() ?? collect();
+            $entriesQuery = $this->dynamicContentTables->query($type->table_name)
+                ?->where('status', 'published');
+
+            if ($entriesQuery) {
+                $this->userContentVisibility->applyPublicAuthorFilter($entriesQuery, $type->table_name);
+            }
+
+            $entries = $entriesQuery?->get() ?? collect();
 
             foreach ($entries as $entry) {
                 $urls[] = [
@@ -79,11 +86,16 @@ class SitemapController extends Controller
         $contentType = ContentType::whereIn('api_id', ['blog', 'post', 'blogs', 'posts'])->first();
 
         if ($contentType && Schema::hasTable($contentType->table_name)) {
-            $entries = $this->dynamicContentTables->query($contentType->table_name)
+            $entriesQuery = $this->dynamicContentTables->query($contentType->table_name)
                 ?->where('status', 'published')
                 ->where('published_at', '>=', now()->subHours(48))
-                ->orderByDesc('published_at')
-                ->get() ?? collect();
+                ->orderByDesc('published_at');
+
+            if ($entriesQuery) {
+                $this->userContentVisibility->applyPublicAuthorFilter($entriesQuery, $contentType->table_name);
+            }
+
+            $entries = $entriesQuery?->get() ?? collect();
 
             foreach ($entries as $entry) {
                 $data = is_string($entry->data ?? null) ? json_decode($entry->data, true) : ($entry->data ?? []);

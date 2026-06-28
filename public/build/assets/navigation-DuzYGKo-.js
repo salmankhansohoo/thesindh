@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-CNC7AqOf.js";import{t}from"./createLucideIcon-CATZ78T0.js";var n=e({__iconNode:()=>r,default:()=>i}),r=[[`polygon`,{points:`3 11 22 2 13 21 11 13 3 11`,key:`1ltx0t`}]],i=t(`navigation`,r);export{n,i as t};

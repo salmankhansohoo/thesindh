@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Enums\AccountStatus;
+use App\Models\CmsRole;
 use App\Models\User;
+use App\Services\AuthRedirectService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,12 +46,17 @@ class RegisteredUserController extends Controller
             'last_name' => $request->last_name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
+            'account_status' => AccountStatus::Pending->value,
         ]);
+
+        if ($editorRole = CmsRole::where('slug', 'editor')->where('is_active', true)->first()) {
+            $user->assignRole($editorRole);
+        }
 
         event(new Registered($user));
 
         Auth::login($user);
 
-        return to_route('admin.dashboard');
+        return AuthRedirectService::afterAuthentication($user);
     }
 }

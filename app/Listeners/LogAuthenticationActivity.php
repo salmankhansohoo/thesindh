@@ -27,14 +27,23 @@ class LogAuthenticationActivity
     public function handleLogin(Login $event): void
     {
         $user = $event->user;
-        LoginHistory::create([
-            'user_type' => get_class($user),
-            'user_id' => $user->id,
-            'ip_address' => $this->request->ip(),
-            'user_agent' => $this->request->userAgent(),
-            'login_successful' => true,
-            'login_at' => now(),
-        ]);
+
+        if (! $user) {
+            return;
+        }
+
+        try {
+            LoginHistory::create([
+                'user_type' => get_class($user),
+                'user_id' => $user->getKey(),
+                'ip_address' => $this->request->ip(),
+                'user_agent' => $this->request->userAgent(),
+                'login_successful' => true,
+                'login_at' => now(),
+            ]);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**
@@ -42,14 +51,22 @@ class LogAuthenticationActivity
      */
     public function handleFailedLogin(Failed $event): void
     {
-        LoginHistory::create([
-            'user_type' => $event->guard,
-            'user_id' => $event->user?->id,
-            'ip_address' => $this->request->ip(),
-            'user_agent' => $this->request->userAgent(),
-            'login_successful' => false,
-            'login_at' => now(),
-        ]);
+        if (! $event->user) {
+            return;
+        }
+
+        try {
+            LoginHistory::create([
+                'user_type' => get_class($event->user),
+                'user_id' => $event->user->getKey(),
+                'ip_address' => $this->request->ip(),
+                'user_agent' => $this->request->userAgent(),
+                'login_successful' => false,
+                'login_at' => now(),
+            ]);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**

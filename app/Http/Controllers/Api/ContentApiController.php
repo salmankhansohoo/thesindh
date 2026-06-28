@@ -4,12 +4,36 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\ContentType;
 use App\Http\Controllers\Controller;
+use App\Services\UserContentVisibilityService;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 
 class ContentApiController extends Controller
 {
+    public function __construct(
+        protected UserContentVisibilityService $userContentVisibility,
+    ) {}
+
+    protected function applyPublicEntryFilters(Builder $query, string $tableName): Builder
+    {
+        $query->where('status', 'published');
+        $this->userContentVisibility->applyPublicAuthorFilter($query, $tableName);
+
+        return $query;
+    }
+
+    protected function entryIsPubliclyVisible(object $entry): bool
+    {
+        if (($entry->status ?? null) !== 'published') {
+            return false;
+        }
+
+        $createdBy = isset($entry->created_by) ? (int) $entry->created_by : null;
+
+        return ! $this->userContentVisibility->shouldHideAuthorContent($createdBy);
+    }
     /**
      * Get all content types.
      */
@@ -67,8 +91,10 @@ class ContentApiController extends Controller
             ]);
         }
 
-        $query = DB::table($contentType->table_name)
-            ->where('status', 'published');
+        $query = $this->applyPublicEntryFilters(
+            DB::table($contentType->table_name),
+            $contentType->table_name
+        );
 
         // Add search functionality
         if ($request->has('search')) {
@@ -135,7 +161,7 @@ class ContentApiController extends Controller
             ->where('status', 'published')
             ->first();
 
-        if (!$entry) {
+        if (! $entry || ! $this->entryIsPubliclyVisible($entry)) {
             abort(404, 'Content not found');
         }
 
@@ -174,7 +200,7 @@ class ContentApiController extends Controller
             ->where('status', 'published')
             ->first();
 
-        if (!$entry) {
+        if (! $entry || ! $this->entryIsPubliclyVisible($entry)) {
             abort(404, 'Content not found');
         }
 
@@ -213,6 +239,10 @@ class ContentApiController extends Controller
         $entry = DB::table($contentType->table_name)
             ->where('status', 'published')
             ->first();
+
+        if ($entry && ! $this->entryIsPubliclyVisible($entry)) {
+            $entry = null;
+        }
 
         return response()->json([
             'data' => $entry,
@@ -264,8 +294,10 @@ class ContentApiController extends Controller
                 continue;
             }
 
-            $dbQuery = DB::table($contentType->table_name)
-                ->where('status', 'published');
+            $dbQuery = $this->applyPublicEntryFilters(
+                DB::table($contentType->table_name),
+                $contentType->table_name
+            );
 
             $dbQuery->where(function ($q) use ($searchableFields, $query) {
                 foreach ($searchableFields as $field) {
@@ -342,8 +374,7 @@ class ContentApiController extends Controller
             ]);
         }
 
-        $query = DB::table($tableName)
-            ->where('status', 'published')
+        $query = $this->applyPublicEntryFilters(DB::table($tableName), $tableName)
             ->orderBy('created_at', 'desc');
 
         $entries = $query->paginate($perPage);
@@ -384,8 +415,7 @@ class ContentApiController extends Controller
             ]);
         }
 
-        $query = DB::table($tableName)
-            ->where('status', 'published')
+        $query = $this->applyPublicEntryFilters(DB::table($tableName), $tableName)
             ->orderBy('created_at', 'desc');
 
         // Search in common fields that might exist

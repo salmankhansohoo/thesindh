@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Mail\MagicLoginLink;
+use App\Enums\AccountStatus;
+use App\Models\CmsRole;
 use App\Models\User;
+use App\Services\AuthRedirectService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +55,12 @@ class MagicLinkController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'email_verified_at' => now(),
+            'account_status' => AccountStatus::Pending->value,
         ]);
+
+        if ($editorRole = CmsRole::where('slug', 'editor')->where('is_active', true)->first()) {
+            $user->assignRole($editorRole);
+        }
 
         $this->sendLoginLink($user, true);
 
@@ -124,7 +131,7 @@ class MagicLinkController extends Controller
         auth()->guard('web')->login($user);
         $request->session()->regenerate();
 
-        return redirect()->intended(config('fortify.home'))
+        return AuthRedirectService::afterAuthentication($user)
             ->with('success', 'Welcome back! You have been successfully logged in.');
     }
 }
