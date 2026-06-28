@@ -1,7 +1,7 @@
 import React from 'react';
 import { Plus, FileText, Ellipsis, RotateCcw, RotateCw, Trash2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { allLucideIconMap } from '@/lib/allLucideIcons';
+import DynamicLucideIcon from '@/components/DynamicLucideIcon';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -102,8 +102,8 @@ export default function ContentTypeSidebar({
                 className={`flex items-center gap-2 px-2 sm:px-3 py-2 rounded-lg w-full text-left transition-colors font-medium text-sm
                   ${selectedType && selectedType.id === ct.id ? 'bg-primary/10 text-primary shadow' : 'hover:bg-muted/60'}`}
               >
-                {ct.icon && allLucideIconMap[ct.icon] ? (
-                  React.createElement(allLucideIconMap[ct.icon], { className: 'h-4 w-4 text-primary flex-shrink-0' })
+                {ct.icon ? (
+                  <DynamicLucideIcon name={ct.icon} fallback={FileText} className="h-4 w-4 text-primary flex-shrink-0" />
                 ) : (
                   <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                 )}
@@ -133,8 +133,8 @@ export default function ContentTypeSidebar({
                 className={`flex items-center gap-2 px-2 sm:px-3 py-2 rounded-lg w-full text-left transition-colors font-medium text-sm
                   ${selectedType && selectedType.id === ct.id ? 'bg-primary/10 text-primary shadow' : 'hover:bg-muted/60'}`}
               >
-                {ct.icon && allLucideIconMap[ct.icon] ? (
-                  React.createElement(allLucideIconMap[ct.icon], { className: 'h-4 w-4 text-primary flex-shrink-0' })
+                {ct.icon ? (
+                  <DynamicLucideIcon name={ct.icon} fallback={FileText} className="h-4 w-4 text-primary flex-shrink-0" />
                 ) : (
                   <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                 )}

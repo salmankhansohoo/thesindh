@@ -1,13 +1,16 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import PublicLayout from '@/layouts/PublicLayout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Typography } from '@/components/Frontend/Typography';
 import FontProvider from '@/components/Frontend/FontProvider';
 import { getTranslation } from '@/utils/translation';
 import { type SharedData } from '@/types';
-import { Calendar, User, ArrowRight, BookOpen, Clock } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { format } from 'date-fns';
+import AnimatedSection, { FadeIn } from '@/components/Frontend/AnimatedSection';
+import { motion } from 'framer-motion';
+import PublicContentList from '@/components/Public/PublicContentList';
+import BlogListItem from '@/components/Public/items/BlogListItem';
 
 interface BlogPost {
     id: number;
@@ -16,7 +19,9 @@ interface BlogPost {
     excerpt: string;
     content: string;
     featured_image?: string;
-    published_at: string;
+    published_at: string | null;
+    created_at: string | null;
+    updated_at: string | null;
     author: {
         name: string;
         avatar?: string;
@@ -26,6 +31,7 @@ interface BlogPost {
         slug: string;
     };
     tags?: Array<{
+        id?: number;
         name: string;
         slug: string;
     }>;
@@ -47,9 +53,17 @@ interface BlogsIndexProps {
         count: number;
     }>;
     selectedCategory?: string;
+    filters?: {
+        search?: string;
+        from?: string;
+        to?: string;
+        category?: string;
+        tag?: string;
+
+    };
 }
 
-export default function BlogsIndex({ posts, categories = [], selectedCategory }: BlogsIndexProps) {
+export default function BlogsIndex({ posts, categories = [], selectedCategory, filters }: BlogsIndexProps) {
     const { translations } = usePage<SharedData>().props;
     const t = (key: string, fallback?: string) => getTranslation(translations?.frontend, key, fallback);
 
@@ -60,196 +74,118 @@ export default function BlogsIndex({ posts, categories = [], selectedCategory }:
             return dateString;
         }
     };
+    console.log('BlogsIndex render with posts:', posts, 'categories:', categories.length, 'selectedCategory:', selectedCategory, 'filters:', filters);
 
     return (
         <FontProvider>
             <PublicLayout>
-            <Head title={t('blogs.title', 'Blogs - Jeay Sindh')} />
+            <Head title={t('blogs.title', 'Blogs - The Sindh')} />
 
-            {/* Hero Section */}
-            <section className="relative overflow-hidden bg-gradient-to-br from-primary/10 via-background to-secondary/10">
-                <div className="container mx-auto px-4 py-20">
-                    <div className="max-w-4xl mx-auto text-center space-y-6">
-                        <Badge variant="secondary" className="px-4 py-1.5">
-                            <BookOpen className="h-3 w-3 me-2 inline" />
-                            {t('blogs.hero.badge', 'Stories & Insights')}
-                        </Badge>
-                        
-                        <h1 className="text-4xl md:text-6xl font-bold leading-tight">
-                            {t('blogs.hero.title', 'Our Blogs')}
-                        </h1>
-                        
-                        <p className="text-xl text-muted-foreground leading-relaxed">
-                            {t('blogs.hero.subtitle', 'Explore articles, stories, and insights about Sindh\'s rich heritage, culture, and contemporary issues.')}
-                        </p>
+            {/* Hero Section — scale matches History / Culture landings */}
+            <section
+                className="relative overflow-hidden min-h-[min(85dvh,44rem)] flex items-center bg-fixed bg-cover bg-center"
+                style={{ backgroundImage: "url('/images/sindh/culture/sufi-shrine.png')" }}
+            >
+                <div className="absolute inset-0 z-10 bg-jewel-gradient opacity-40 mix-blend-overlay" />
+                <div className="absolute inset-0 z-10 bg-gradient-to-b from-[#000020]/90 via-[#000020]/45 to-[#000020]/85" />
+                <div className="absolute inset-0 z-10 bg-[radial-gradient(circle_at_center,_transparent_0%,_#000020_100%)] opacity-50" />
+
+                <div className="container mx-auto px-4 relative z-20 py-16 md:py-20">
+                    <div className="max-w-4xl mx-auto text-center space-y-6 md:space-y-8">
+                        <motion.div
+                            className="mb-2"
+                            initial={{ opacity: 0, y: -12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.6 }}
+                        >
+                            <Badge className="bg-[#DAA520] text-[#000080] border-0 font-black px-6 py-2.5 md:px-8 md:py-3 rounded-lg shadow-2xl uppercase tracking-[0.25em] text-[10px] md:text-[11px]">
+                                <BookOpen className="h-3.5 w-3.5 md:h-4 md:w-4 me-2 inline" />
+                                <Typography variant="span" className="text-inherit font-inherit">
+                                    {t('blogs.hero.badge', 'Journal')}
+                                </Typography>
+                            </Badge>
+                        </motion.div>
+
+                        <motion.div
+                            className="space-y-5 md:space-y-6"
+                            initial={{ opacity: 0, scale: 0.98 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ delay: 0.12, duration: 0.75 }}
+                        >
+                            <Typography variant="h1" className="text-white drop-shadow-2xl font-black">
+                                {t('blogs.hero.title', 'Stories from Sindh')}
+                            </Typography>
+                            <Typography
+                                variant="p"
+                                className="text-[#F5F5DC]/90 max-w-2xl mx-auto text-base md:text-lg leading-relaxed font-medium"
+                            >
+                                {t(
+                                    'blogs.hero.subtitle',
+                                    'Long-form pieces on heritage, culture, places, and life along the Indus—written for readers worldwide.'
+                                )}
+                            </Typography>
+                        </motion.div>
                     </div>
+                </div>
+
+                <div className="absolute bottom-8 md:bottom-12 left-1/2 -translate-x-1/2 z-20">
+                    <motion.div
+                        className="flex flex-col items-center gap-3"
+                        animate={{ y: [0, 8, 0] }}
+                        transition={{ repeat: Infinity, duration: 2 }}
+                    >
+                        <Typography variant="span" className="text-[#DAA520] text-[10px] md:text-xs font-black tracking-[0.35em] uppercase">
+                            {t('blogs.hero.scroll_text', 'Browse articles')}
+                        </Typography>
+                        <div className="w-8 h-12 border-2 border-[#DAA520]/40 rounded-full flex justify-center p-2 bg-black/20 backdrop-blur-md">
+                            <div className="w-1.5 h-3 bg-[#DAA520] rounded-full" />
+                        </div>
+                    </motion.div>
                 </div>
             </section>
 
-            {/* Categories Filter */}
-            {categories.length > 0 && (
-                <section className="border-b bg-muted/30">
-                    <div className="container mx-auto px-4 py-6">
-                        <div className="flex flex-wrap gap-2 justify-center">
-                            <Link href={route('public.blogs.index')}>
-                                <Badge 
-                                    variant={!selectedCategory ? "default" : "outline"}
-                                    className="cursor-pointer px-4 py-2"
-                                >
-                                    {t('blogs.categories.all', 'All')}
-                                </Badge>
-                            </Link>
-                            {categories.map((category) => (
-                                <Link 
-                                    key={category.id} 
-                                    href={route('public.blogs.index', { category: category.slug })}
-                                >
-                                    <Badge 
-                                        variant={selectedCategory === category.slug ? "default" : "outline"}
-                                        className="cursor-pointer px-4 py-2"
-                                    >
-                                        {category.name} ({category.count})
-                                    </Badge>
-                                </Link>
-                            ))}
-                        </div>
-                    </div>
-                </section>
-            )}
-
             {/* Blog Posts Grid */}
-            <section className="container mx-auto px-4 py-20">
-                {posts.data.length === 0 ? (
-                    <div className="text-center py-20">
-                        <BookOpen className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-                        <h3 className="text-2xl font-bold mb-2">
-                            {t('blogs.no_posts.title', 'No posts found')}
-                        </h3>
-                        <p className="text-muted-foreground">
-                            {t('blogs.no_posts.message', 'Check back later for new content')}
-                        </p>
-                    </div>
-                ) : (
-                    <>
-                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-                            {posts.data.map((post) => (
-                                <Card key={post.id} className="group hover:shadow-xl transition-all duration-300 flex flex-col">
-                                    {/* Featured Image */}
-                                    {post.featured_image ? (
-                                        <div className="aspect-video overflow-hidden rounded-t-lg">
-                                            <img 
-                                                src={post.featured_image} 
-                                                alt={post.title}
-                                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                            />
-                                        </div>
-                                    ) : (
-                                        <div className="aspect-video bg-gradient-to-br from-primary/20 to-secondary/20 rounded-t-lg flex items-center justify-center">
-                                            <BookOpen className="h-12 w-12 text-primary/40" />
-                                        </div>
-                                    )}
-
-                                    <CardHeader className="flex-1">
-                                        {/* Category Badge */}
-                                        {post.category && (
-                                            <Badge variant="secondary" className="w-fit mb-3">
-                                                {post.category.name}
-                                            </Badge>
-                                        )}
-
-                                        {/* Title */}
-                                        <CardTitle className="text-xl leading-tight group-hover:text-primary transition-colors">
-                                            <Link href={route('public.blogs.show', post.slug)}>
-                                                {post.title}
-                                            </Link>
-                                        </CardTitle>
-                                    </CardHeader>
-
-                                    <CardContent className="space-y-4">
-                                        {/* Excerpt */}
-                                        <p className="text-muted-foreground line-clamp-3">
-                                            {post.excerpt}
-                                        </p>
-
-                                        {/* Meta Info */}
-                                        <div className="flex items-center justify-between text-sm text-muted-foreground pt-4 border-t">
-                                            <div className="flex items-center space-x-4 rtl:space-x-reverse">
-                                                <div className="flex items-center">
-                                                    <User className="h-4 w-4 me-1" />
-                                                    <span>{post.author.name}</span>
-                                                </div>
-                                                {post.reading_time && (
-                                                    <div className="flex items-center">
-                                                        <Clock className="h-4 w-4 me-1" />
-                                                        <span>{post.reading_time} {t('blogs.min_read', 'min')}</span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center text-sm text-muted-foreground">
-                                            <Calendar className="h-4 w-4 me-1" />
-                                            <time>{formatDate(post.published_at)}</time>
-                                        </div>
-
-                                        {/* Read More Button */}
-                                        <Link href={route('public.blogs.show', post.slug)}>
-                                            <Button variant="ghost" className="w-full group/btn">
-                                                {t('blogs.read_more', 'Read More')}
-                                                <ArrowRight className="ms-2 h-4 w-4 group-hover/btn:translate-x-1 transition-transform" />
-                                            </Button>
-                                        </Link>
-                                    </CardContent>
-                                </Card>
-                            ))}
-                        </div>
-
-                        {/* Pagination */}
-                        {posts.last_page > 1 && (
-                            <div className="flex justify-center items-center space-x-2 rtl:space-x-reverse mt-12">
-                                {posts.current_page > 1 && (
-                                    <Link href={route('public.blogs.index', { page: posts.current_page - 1, ...(selectedCategory && { category: selectedCategory }) })}>
-                                        <Button variant="outline">
-                                            {t('pagination.previous', 'Previous')}
-                                        </Button>
-                                    </Link>
-                                )}
-
-                                <div className="flex items-center space-x-2 rtl:space-x-reverse">
-                                    {Array.from({ length: posts.last_page }, (_, i) => i + 1)
-                                        .filter(page => {
-                                            return page === 1 || 
-                                                   page === posts.last_page || 
-                                                   (page >= posts.current_page - 1 && page <= posts.current_page + 1);
-                                        })
-                                        .map((page, index, array) => (
-                                            <span key={page}>
-                                                {index > 0 && array[index - 1] !== page - 1 && (
-                                                    <span className="px-2">...</span>
-                                                )}
-                                                <Link href={route('public.blogs.index', { page, ...(selectedCategory && { category: selectedCategory }) })}>
-                                                    <Button
-                                                        variant={page === posts.current_page ? "default" : "outline"}
-                                                        size="sm"
-                                                    >
-                                                        {page}
-                                                    </Button>
-                                                </Link>
-                                            </span>
-                                        ))}
-                                </div>
-
-                                {posts.current_page < posts.last_page && (
-                                    <Link href={route('public.blogs.index', { page: posts.current_page + 1, ...(selectedCategory && { category: selectedCategory }) })}>
-                                        <Button variant="outline">
-                                            {t('pagination.next', 'Next')}
-                                        </Button>
-                                    </Link>
-                                )}
-                            </div>
+            <section className="bg-gradient-to-br from-[#880808]/5 via-white to-[#000080]/5 py-24 relative overflow-hidden flex-1">
+                <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[#000080]/5 rounded-full blur-3xl -z-10 translate-x-1/3 -translate-y-1/3"></div>
+                <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-[#DAA520]/5 rounded-full blur-3xl -z-10 -translate-x-1/3 translate-y-1/3"></div>
+                
+                <div className="container mx-auto px-4 relative z-10">
+                    <PublicContentList<BlogPost>
+                        items={posts}
+                        routeName="public.blogs.index"
+                        search={filters?.search || ''}
+                        from={filters?.from || ''}
+                        to={filters?.to || ''}
+                        searchPlaceholder={t('blogs.search', 'Search stories…')}
+                        categories={categories}
+                        selectedCategory={selectedCategory || null}
+                        labels={{
+                            apply: t('common.filters.apply', 'Apply'),
+                            all: t('common.filters.all', 'All'),
+                            previous: t('common.pagination.previous', 'Previous'),
+                            next: t('common.pagination.next', 'Next'),
+                            clearSearch: t('common.filters.clear_search', 'Clear search'),
+                            clearFilters: t('common.filters.clear_filters', 'Clear filters'),
+                            from: t('common.filters.from', 'From'),
+                            to: t('common.filters.to', 'To'),
+                            tagsLabel: t('common.filters.tags', 'Tags'),
+                        }}
+                        emptyTitle={t('blogs.no_posts.title', 'No posts found')}
+                        emptyMessage={t('blogs.no_posts.message', 'Check back later for new content')}
+                        renderItem={(post, index) => (
+                            <FadeIn key={post.id} delay={index * 0.1}>
+                                <BlogListItem
+                                    post={post}
+                                    formatDate={formatDate}
+                                    authorLabel={t('blogs.author_label', 'Author')}
+                                    readingSuffix={t('blogs.reading_time_suffix', 'Min')}
+                                    readMoreLabel={t('blogs.read_more', 'Read Story')}
+                                />
+                            </FadeIn>
                         )}
-                    </>
-                )}
+                        className="max-w-7xl mx-auto"
+                    />
+                </div>
             </section>
         </PublicLayout>
         </FontProvider>

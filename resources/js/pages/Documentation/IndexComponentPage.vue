@@ -138,7 +138,7 @@ const pageHeaderCode = ref(`<PageHeader
     </template>
 </PageHeader>`)
 
-const switchCode = ref(`<Switch
+const switchCode = ref(`<ModernToggle
     v-model="isEnabled"
     label="Enable notifications"
 />`)
@@ -1063,7 +1063,7 @@ const logoCode = ref(`<Logo size="3.5rem" />`)
                         <div class="grid md:grid-cols-2 gap-8">
                             <div class="space-y-4">
                                 <h4 class="font-medium text-gray-800 dark:text-white">Example</h4>
-                                <Switch v-model="demoIsEnabled" label="Enable notifications" />
+                                <ModernToggle v-model="demoIsEnabled" label="Enable notifications" />
                             </div>
 
                             <div class="bg-gray-800 rounded-lg p-4 relative group">

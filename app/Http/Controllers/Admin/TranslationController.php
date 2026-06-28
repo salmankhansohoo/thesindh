@@ -85,8 +85,8 @@ class TranslationController extends Controller
             'by_language' => $byLanguage,
         ];
 
-        // Get recent translations
-        $recentTranslations = TranslatableContent::with(['language', 'translatable'])
+        // Get recent translations (do not eager-load 'translatable' as old morph aliases may not resolve to classes)
+        $recentTranslations = TranslatableContent::with(['language'])
                                                 ->orderBy('updated_at', 'desc')
                                                 ->limit(10)
                                                 ->get()

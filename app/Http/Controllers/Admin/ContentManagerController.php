@@ -2,19 +2,28 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Controller;
+use App\Models\Category;
 use App\Models\ContentType;
 use App\Models\ContentTypeField;
-use App\Models\ContentManager;
-use App\Http\Controllers\Controller;
+use App\Models\Language;
+use App\Models\Tag;
+use App\Models\TranslatableContent;
+use App\PageBuilder\Models\PageBuilderData;
+use App\Services\ContentManagerArticleDiscoveryResolver;
+use App\Services\ContentManagerFrontendPresenter;
+use App\Services\ContentManagerNeighborResolver;
+use App\Services\ContentManagerPublicChatPolicy;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Models\GlobalSetting;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Pagination\LengthAwarePaginator;
 
 class ContentManagerController extends Controller
 {
@@ -37,13 +46,13 @@ class ContentManagerController extends Controller
         if ($search) {
             $collectionQuery->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('api_id', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
+                    ->orWhere('api_id', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%");
             });
             $singleQuery->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('api_id', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
+                    ->orWhere('api_id', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%");
             });
         }
 
@@ -62,6 +71,7 @@ class ContentManagerController extends Controller
             }
             $contentType->order = $contentType->order ?? 0;
             $contentType->icon = $contentType->icon ?? null;
+
             return $contentType;
         };
 
@@ -77,13 +87,15 @@ class ContentManagerController extends Controller
         // Merge both paginated lists into one array and return as a single object
         $mergedData = array_merge($collectionPaginator->items(), $singlePaginator->items());
         // Optionally sort mergedData as needed (e.g., by kind, order, name)
-        usort($mergedData, function($a, $b) {
+        usort($mergedData, function ($a, $b) {
             if ($a->kind === $b->kind) {
                 if ($a->order === $b->order) {
                     return strcmp($a->name, $b->name);
                 }
+
                 return $a->order <=> $b->order;
             }
+
             return $a->kind === 'collection' ? -1 : 1;
         });
         // Use the larger paginator for pagination info
@@ -96,6 +108,7 @@ class ContentManagerController extends Controller
             'total' => $mainPaginator->total() + $singlePaginator->total(),
             'links' => $mainPaginator->toArray()['links'],
         ];
+
         return Inertia::render('Admin/ContentManager/Index', [
             'contentTypes' => $contentTypes,
             'tabCounts' => $tabCounts,
@@ -145,17 +158,18 @@ class ContentManagerController extends Controller
 
         // Add categories and tags data for collections
         if ($contentType->supportsCategories()) {
-            $data['categories'] = \App\Models\Category::orderBy('name')->get()->map(function ($category) {
+            $data['categories'] = Category::orderBy('name')->get()->map(function ($category) {
                 return [
                     'id' => $category->id,
                     'name' => $category->name,
                     'slug' => $category->slug,
+                    'parent_id' => $category->parent_id,
                 ];
             });
         }
 
         if ($contentType->supportsTags()) {
-            $data['tags'] = \App\Models\Tag::orderBy('name')->get()->map(function ($tag) {
+            $data['tags'] = Tag::orderBy('name')->get()->map(function ($tag) {
                 return [
                     'id' => $tag->id,
                     'name' => $tag->name,
@@ -174,20 +188,31 @@ class ContentManagerController extends Controller
     {
         $fields = $contentType->contentTypeFields()->with('contentType')->get();
         $rules = ['status' => 'required|in:draft,published'];
-        
+
         // Build validation rules from fields
         foreach ($fields as $field) {
             $rules[$field->api_id] = $field->getValidationRules();
         }
 
         // Add slug validation if not already present
-        if (!isset($rules['slug'])) {
+        if (! isset($rules['slug'])) {
             if (empty($contentType->table_name)) {
                 // If table_name is empty, skip slug validation or use a fallback
                 $rules['slug'] = 'nullable|string|max:255';
             } else {
-                $rules['slug'] = 'nullable|string|max:255|unique:' . $contentType->table_name . ',slug';
+                $rules['slug'] = 'nullable|string|max:255|unique:'.$contentType->table_name.',slug';
             }
+        }
+
+        // Add categories and tags validation
+        if ($contentType->supportsCategories()) {
+            $rules['category_ids'] = 'nullable|array';
+            $rules['category_ids.*'] = 'integer|exists:categories,id';
+        }
+
+        if ($contentType->supportsTags()) {
+            $rules['tag_ids'] = 'nullable|array';
+            $rules['tag_ids.*'] = 'integer|exists:tags,id';
         }
 
         $validator = Validator::make($request->all(), $rules);
@@ -201,15 +226,15 @@ class ContentManagerController extends Controller
         unset($data['status']);
 
         // Handle slug generation if not provided
-        if (empty($data['slug']) && !empty($data['title'])) {
-            $data['slug'] = \Illuminate\Support\Str::slug($data['title']);
-            
+        if (empty($data['slug']) && ! empty($data['title'])) {
+            $data['slug'] = Str::slug($data['title']);
+
             // Ensure slug uniqueness only if table_name exists
-            if (!empty($contentType->table_name)) {
+            if (! empty($contentType->table_name)) {
                 $baseSlug = $data['slug'];
                 $counter = 1;
                 while (DB::table($contentType->table_name)->where('slug', $data['slug'])->exists()) {
-                    $data['slug'] = $baseSlug . '-' . $counter;
+                    $data['slug'] = $baseSlug.'-'.$counter;
                     $counter++;
                 }
             }
@@ -223,6 +248,10 @@ class ContentManagerController extends Controller
         ];
         unset($data['meta_title'], $data['meta_description'], $data['meta_keywords']);
 
+        // Extract manual published_at override before it gets into generic data
+        $manualPublishedAt = $request->input('published_at');
+        unset($data['published_at']);
+
         try {
             DB::beginTransaction();
 
@@ -232,8 +261,13 @@ class ContentManagerController extends Controller
             $entryData['seo_settings'] = json_encode($seo_settings);
             $entryData['created_by'] = Auth::id();
             $entryData['updated_by'] = Auth::id();
-            
-            if ($status === 'published') {
+
+            if ($manualPublishedAt) {
+                // Manual override always wins
+                $entryData['published_at'] = $manualPublishedAt;
+                $entryData['published_by'] = Auth::id();
+            } elseif ($status === 'published') {
+                // Auto-set only on first publish (never overwrite existing date)
                 $entryData['published_at'] = now();
                 $entryData['published_by'] = Auth::id();
             }
@@ -244,13 +278,13 @@ class ContentManagerController extends Controller
             DB::commit();
 
             return redirect()->route('admin.content-manager.index', $contentType)
-                ->with('success', ucfirst($contentType->singular_name) . ' created successfully!');
+                ->with('success', ucfirst($contentType->singular_name).' created successfully!');
 
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             return back()->withErrors([
-                'error' => 'Failed to create entry: ' . $e->getMessage()
+                'error' => 'Failed to create entry: '.$e->getMessage(),
             ])->withInput();
         }
     }
@@ -261,15 +295,15 @@ class ContentManagerController extends Controller
     public function show(ContentType $contentType, $id): Response
     {
         $entry = $contentType->getEntry($id);
-        
-        if (!$entry) {
+
+        if (! $entry) {
             abort(404, 'Entry not found');
         }
 
         $fields = $contentType->contentTypeFields()->with('contentType')->orderBy('order')->get();
         $entryArr = (array) $entry;
         // Populate SEO fields from seo_settings if present
-        if (!empty($entryArr['seo_settings'])) {
+        if (! empty($entryArr['seo_settings'])) {
             $seo = is_array($entryArr['seo_settings']) ? $entryArr['seo_settings'] : json_decode($entryArr['seo_settings'], true);
             $entryArr['meta_title'] = $seo['meta_title'] ?? '';
             $entryArr['meta_description'] = $seo['meta_description'] ?? '';
@@ -324,15 +358,15 @@ class ContentManagerController extends Controller
     public function edit(ContentType $contentType, $id): Response
     {
         $entry = $contentType->getEntry($id);
-        
-        if (!$entry) {
+
+        if (! $entry) {
             abort(404, 'Entry not found');
         }
 
         $fields = $contentType->contentTypeFields()->with('contentType')->orderBy('order')->get();
         $entryArr = (array) $entry;
         // Populate SEO fields from seo_settings if present
-        if (!empty($entryArr['seo_settings'])) {
+        if (! empty($entryArr['seo_settings'])) {
             $seo = is_array($entryArr['seo_settings']) ? $entryArr['seo_settings'] : json_decode($entryArr['seo_settings'], true);
             $entryArr['meta_title'] = $seo['meta_title'] ?? '';
             $entryArr['meta_description'] = $seo['meta_description'] ?? '';
@@ -387,17 +421,18 @@ class ContentManagerController extends Controller
 
         // Add categories and tags data for collections
         if ($contentType->supportsCategories()) {
-            $data['categories'] = \App\Models\Category::orderBy('name')->get()->map(function ($category) {
+            $data['categories'] = Category::orderBy('name')->get()->map(function ($category) {
                 return [
                     'id' => $category->id,
                     'name' => $category->name,
                     'slug' => $category->slug,
+                    'parent_id' => $category->parent_id,
                 ];
             });
         }
 
         if ($contentType->supportsTags()) {
-            $data['tags'] = \App\Models\Tag::orderBy('name')->get()->map(function ($tag) {
+            $data['tags'] = Tag::orderBy('name')->get()->map(function ($tag) {
                 return [
                     'id' => $tag->id,
                     'name' => $tag->name,
@@ -405,6 +440,8 @@ class ContentManagerController extends Controller
                 ];
             });
         }
+
+        $data = array_merge($data, $this->buildContentManagerEditTranslationProps($contentType, $id));
 
         return Inertia::render('Admin/ContentManager/Edit', $data);
     }
@@ -416,39 +453,53 @@ class ContentManagerController extends Controller
     {
         $fields = $contentType->contentTypeFields()->with('contentType')->get();
         $rules = ['status' => 'required|in:draft,published'];
-        
+
         // Check if entry exists
         $entry = $contentType->getEntry($id);
-        
-        if (!$entry) {
+
+        if (! $entry) {
             abort(404, 'Entry not found');
         }
-        
+
         // Build validation rules from fields
         foreach ($fields as $field) {
             $validationRules = $field->getValidationRules();
-            
+
             // For unique fields, exclude current entry from validation
             if ($field->is_unique) {
-                $validationRules = array_map(function ($rule) use ($contentType, $id, $field) {
+                $validationRules = array_map(function ($rule) use ($id, $field) {
                     if (str_starts_with($rule, 'unique:')) {
-                        return $rule . ',' . $field->api_id . ',' . $id;
+                        // Laravel unique rule format: unique:table,column,except,idColumn
+                        // We exclude the current row by its primary key (id).
+                        return $rule.','.$id.',id';
                     }
+
                     return $rule;
                 }, $validationRules);
             }
-            
+
             $rules[$field->api_id] = $validationRules;
         }
 
         // Add slug validation if not already present
-        if (!isset($rules['slug'])) {
+        if (! isset($rules['slug'])) {
             if (empty($contentType->table_name)) {
                 // If table_name is empty, skip slug validation or use a fallback
                 $rules['slug'] = 'nullable|string|max:255';
             } else {
-                $rules['slug'] = 'nullable|string|max:255|unique:' . $contentType->table_name . ',slug,' . $id;
+                $rules['slug'] = 'nullable|string|max:255|unique:'.$contentType->table_name.',slug,'.$id.',id';
             }
+        }
+
+        // Add categories and tags validation
+        if ($contentType->supportsCategories()) {
+            $rules['category_ids'] = 'nullable|array';
+            $rules['category_ids.*'] = 'integer|exists:categories,id';
+        }
+
+        if ($contentType->supportsTags()) {
+            $rules['tag_ids'] = 'nullable|array';
+            $rules['tag_ids.*'] = 'integer|exists:tags,id';
         }
 
         $validator = Validator::make($request->all(), $rules);
@@ -462,15 +513,15 @@ class ContentManagerController extends Controller
         unset($data['status']);
 
         // Handle slug generation if not provided
-        if (empty($data['slug']) && !empty($data['title'])) {
-            $data['slug'] = \Illuminate\Support\Str::slug($data['title']);
-            
+        if (empty($data['slug']) && ! empty($data['title'])) {
+            $data['slug'] = Str::slug($data['title']);
+
             // Ensure slug uniqueness only if table_name exists
-            if (!empty($contentType->table_name)) {
+            if (! empty($contentType->table_name)) {
                 $baseSlug = $data['slug'];
                 $counter = 1;
                 while (DB::table($contentType->table_name)->where('slug', $data['slug'])->where('id', '!=', $id)->exists()) {
-                    $data['slug'] = $baseSlug . '-' . $counter;
+                    $data['slug'] = $baseSlug.'-'.$counter;
                     $counter++;
                 }
             }
@@ -484,6 +535,10 @@ class ContentManagerController extends Controller
         ];
         unset($data['meta_title'], $data['meta_description'], $data['meta_keywords']);
 
+        // Extract manual published_at override (never let it pass through generic data)
+        $manualPublishedAt = $request->input('published_at');
+        unset($data['published_at']);
+
         try {
             DB::beginTransaction();
 
@@ -493,28 +548,39 @@ class ContentManagerController extends Controller
             $entryData['seo_settings'] = json_encode($seo_settings);
             $entryData['updated_by'] = Auth::id();
             $entryData['updated_at'] = now();
-            
-            if ($status === 'published' && $entry->status !== 'published') {
+
+            if ($manualPublishedAt) {
+                // Explicit manual override always wins
+                $entryData['published_at'] = $manualPublishedAt;
+                $entryData['published_by'] = Auth::id();
+            } elseif ($status === 'published' && empty($entry->published_at)) {
+                // Auto-set only the FIRST time a post is published — never overwrite
                 $entryData['published_at'] = now();
                 $entryData['published_by'] = Auth::id();
-            } elseif ($status !== 'published') {
-                $entryData['published_at'] = null;
-                $entryData['published_by'] = null;
             }
+            // When going back to draft: published_at is intentionally preserved
 
             // Update the entry
             $contentType->updateEntry($id, $entryData);
 
+            $this->syncContentManagerEntryTranslations(
+                $contentType,
+                (int) $id,
+                $request->input('locale_translations'),
+                $fields,
+                $this->resolveDefaultFrontendLanguageCode()
+            );
+
             DB::commit();
 
             return redirect()->route('admin.content-manager.show', [$contentType, $id])
-                ->with('success', ucfirst($contentType->singular_name) . ' updated successfully!');
+                ->with('success', ucfirst($contentType->singular_name).' updated successfully!');
 
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             return back()->withErrors([
-                'error' => 'Failed to update entry: ' . $e->getMessage()
+                'error' => 'Failed to update entry: '.$e->getMessage(),
             ])->withInput();
         }
     }
@@ -525,8 +591,8 @@ class ContentManagerController extends Controller
     public function destroy(ContentType $contentType, $id)
     {
         $entry = $contentType->getEntry($id);
-        
-        if (!$entry) {
+
+        if (! $entry) {
             abort(404, 'Entry not found');
         }
 
@@ -534,11 +600,11 @@ class ContentManagerController extends Controller
             if (isset($entry->deleted_at) && $entry->deleted_at) {
                 // Permanently delete if already trashed
                 $contentType->forceDeleteEntry($id);
-                $msg = ucfirst($contentType->singular_name) . ' permanently deleted!';
+                $msg = ucfirst($contentType->singular_name).' permanently deleted!';
             } else {
                 // Soft delete (move to trash)
                 $contentType->deleteEntry($id);
-                $msg = ucfirst($contentType->singular_name) . ' moved to trash!';
+                $msg = ucfirst($contentType->singular_name).' moved to trash!';
             }
 
             return redirect()->route('admin.content-manager.index', $contentType)
@@ -546,7 +612,7 @@ class ContentManagerController extends Controller
 
         } catch (\Exception $e) {
             return back()->withErrors([
-                'error' => 'Failed to delete entry: ' . $e->getMessage()
+                'error' => 'Failed to delete entry: '.$e->getMessage(),
             ]);
         }
     }
@@ -557,18 +623,19 @@ class ContentManagerController extends Controller
     public function restore(ContentType $contentType, $id, Request $request)
     {
         $entry = $contentType->getEntry($id);
-        if (!$entry) {
+        if (! $entry) {
             abort(404, 'Entry not found');
         }
         try {
             $contentType->restoreEntry($id);
             // Preserve the tab if provided, default to 'published'
             $tab = $request->get('tab', 'published');
+
             return redirect()->route('admin.content-manager.index', [$contentType, 'tab' => $tab])
-                ->with('success', ucfirst($contentType->singular_name) . ' restored successfully!');
+                ->with('success', ucfirst($contentType->singular_name).' restored successfully!');
         } catch (\Exception $e) {
             return back()->withErrors([
-                'error' => 'Failed to restore entry: ' . $e->getMessage()
+                'error' => 'Failed to restore entry: '.$e->getMessage(),
             ]);
         }
     }
@@ -579,8 +646,8 @@ class ContentManagerController extends Controller
     public function togglePublished(ContentType $contentType, $id)
     {
         $entry = $contentType->getEntry($id);
-        
-        if (!$entry) {
+
+        if (! $entry) {
             abort(404, 'Entry not found');
         }
 
@@ -599,7 +666,7 @@ class ContentManagerController extends Controller
 
         $status = $newStatus === 'published' ? 'published' : 'unpublished';
 
-        return back()->with('success', ucfirst($contentType->singular_name) . " {$status} successfully!");
+        return back()->with('success', ucfirst($contentType->singular_name)." {$status} successfully!");
     }
 
     /**
@@ -610,7 +677,7 @@ class ContentManagerController extends Controller
         $validator = Validator::make($request->all(), [
             'action' => 'required|in:publish,unpublish,delete,duplicate',
             'entries' => 'required|array|min:1',
-            'entries.*' => 'integer|exists:' . $contentType->table_name . ',id',
+            'entries.*' => 'integer|exists:'.$contentType->table_name.',id',
         ]);
 
         if ($validator->fails()) {
@@ -652,7 +719,7 @@ class ContentManagerController extends Controller
                                 $data['created_by_name'], $data['updated_by_name'], $data['published_by_name']
                             );
                             if (isset($data['slug'])) {
-                                $data['slug'] = $data['slug'] . '-copy-' . time() . '-' . rand(1000,9999);
+                                $data['slug'] = $data['slug'].'-copy-'.time().'-'.rand(1000, 9999);
                             }
                             // Append ' (Copy)' to title if present
                             if (isset($data['title'])) {
@@ -678,9 +745,9 @@ class ContentManagerController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             return back()->withErrors([
-                'error' => 'Failed to perform bulk action: ' . $e->getMessage()
+                'error' => 'Failed to perform bulk action: '.$e->getMessage(),
             ]);
         }
     }
@@ -691,7 +758,7 @@ class ContentManagerController extends Controller
     public function duplicate(ContentType $contentType, $id)
     {
         $entry = $contentType->getEntry($id);
-        if (!$entry) {
+        if (! $entry) {
             abort(404, 'Entry not found');
         }
         $data = (array) $entry;
@@ -703,7 +770,7 @@ class ContentManagerController extends Controller
         );
         // Remove slug if present (to avoid unique constraint)
         if (isset($data['slug'])) {
-            $data['slug'] = $data['slug'] . '-copy-' . time();
+            $data['slug'] = $data['slug'].'-copy-'.time();
         }
         // Append ' (Copy)' to title if present
         if (isset($data['title'])) {
@@ -714,10 +781,12 @@ class ContentManagerController extends Controller
         try {
             $contentType->createEntry($data);
         } catch (\Exception $e) {
-            \Log::error('Duplicate failed: ' . $e->getMessage(), ['exception' => $e]);
+            \Log::error('Duplicate failed: '.$e->getMessage(), ['exception' => $e]);
+
             return redirect()->route('admin.content-manager.index', $contentType)
-                ->with('error', 'Failed to duplicate entry: ' . $e->getMessage());
+                ->with('error', 'Failed to duplicate entry: '.$e->getMessage());
         }
+
         return redirect()->route('admin.content-manager.index', $contentType)
             ->with('success', 'Entry duplicated successfully!');
     }
@@ -732,7 +801,7 @@ class ContentManagerController extends Controller
         ]);
 
         $entry = $contentType->getEntry($id);
-        if (!$entry) {
+        if (! $entry) {
             return back()->with('error', 'Entry not found.');
         }
 
@@ -751,12 +820,13 @@ class ContentManagerController extends Controller
      */
     public function categories(ContentType $contentType): Response
     {
-        if (!$contentType->supportsCategories()) {
+        if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
 
         // Get categories with hierarchical structure
-        $categories = \App\Models\Category::with('children', 'parent')
+        $categories = Category::with('children', 'parent')
+            ->where('content_type', $contentType->api_id)
             ->whereNull('parent_id')
             ->orderBy('order')
             ->orderBy('name')
@@ -776,7 +846,7 @@ class ContentManagerController extends Controller
                 'plural_name' => $contentType->plural_name,
             ],
             'categories' => $hierarchicalCategories,
-            'flatCategories' => \App\Models\Category::orderBy('name')->get()->map(function ($category) {
+            'flatCategories' => Category::where('content_type', $contentType->api_id)->orderBy('name')->get()->map(function ($category) {
                 return [
                     'id' => $category->id,
                     'name' => $category->name,
@@ -819,7 +889,7 @@ class ContentManagerController extends Controller
      */
     public function createCategory(ContentType $contentType): Response
     {
-        if (!$contentType->supportsCategories()) {
+        if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
 
@@ -831,7 +901,7 @@ class ContentManagerController extends Controller
                 'singular_name' => $contentType->singular_name,
                 'plural_name' => $contentType->plural_name,
             ],
-            'flatCategories' => \App\Models\Category::orderBy('name')->get()->map(function ($category) {
+            'flatCategories' => Category::where('content_type', $contentType->api_id)->orderBy('name')->get()->map(function ($category) {
                 return [
                     'id' => $category->id,
                     'name' => $category->name,
@@ -846,11 +916,11 @@ class ContentManagerController extends Controller
      */
     public function storeCategory(Request $request, ContentType $contentType)
     {
-        if (!$contentType->supportsCategories()) {
+        if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
 
-        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+        $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'slug' => 'nullable|string|max:255|unique:categories,slug',
             'description' => 'nullable|string',
@@ -862,12 +932,13 @@ class ContentManagerController extends Controller
             return back()->withErrors($validator)->withInput();
         }
 
-        $category = \App\Models\Category::create([
+        $category = Category::create([
             'name' => $request->input('name'),
-            'slug' => $request->input('slug') ?: \Illuminate\Support\Str::slug($request->input('name')),
+            'slug' => $request->input('slug') ?: Str::slug($request->input('name')),
             'description' => $request->input('description'),
             'parent_id' => $request->input('parent_id'),
             'order' => $request->input('order', 0),
+            'content_type' => $contentType->api_id,
         ]);
 
         return redirect()->route('admin.content-manager.categories.index', $contentType)
@@ -877,9 +948,9 @@ class ContentManagerController extends Controller
     /**
      * Show the form for editing a category.
      */
-    public function editCategory(ContentType $contentType, \App\Models\Category $category): Response
+    public function editCategory(ContentType $contentType, Category $category): Response
     {
-        if (!$contentType->supportsCategories()) {
+        if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
 
@@ -899,7 +970,7 @@ class ContentManagerController extends Controller
                 'parent_id' => $category->parent_id,
                 'order' => $category->order,
             ],
-            'flatCategories' => \App\Models\Category::where('id', '!=', $category->id)
+            'flatCategories' => Category::where('id', '!=', $category->id)
                 ->orderBy('name')
                 ->get()
                 ->map(function ($cat) {
@@ -915,15 +986,15 @@ class ContentManagerController extends Controller
     /**
      * Update the specified category.
      */
-    public function updateCategory(Request $request, ContentType $contentType, \App\Models\Category $category)
+    public function updateCategory(Request $request, ContentType $contentType, Category $category)
     {
-        if (!$contentType->supportsCategories()) {
+        if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
 
-        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+        $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'slug' => 'nullable|string|max:255|unique:categories,slug,' . $category->id,
+            'slug' => 'nullable|string|max:255|unique:categories,slug,'.$category->id,
             'description' => 'nullable|string',
             'parent_id' => 'nullable|exists:categories,id',
             'order' => 'nullable|integer|min:0',
@@ -935,7 +1006,7 @@ class ContentManagerController extends Controller
 
         $category->update([
             'name' => $request->input('name'),
-            'slug' => $request->input('slug') ?: \Illuminate\Support\Str::slug($request->input('name')),
+            'slug' => $request->input('slug') ?: Str::slug($request->input('name')),
             'description' => $request->input('description'),
             'parent_id' => $request->input('parent_id'),
             'order' => $request->input('order', 0),
@@ -948,9 +1019,9 @@ class ContentManagerController extends Controller
     /**
      * Remove the specified category.
      */
-    public function destroyCategory(ContentType $contentType, \App\Models\Category $category)
+    public function destroyCategory(ContentType $contentType, Category $category)
     {
-        if (!$contentType->supportsCategories()) {
+        if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
 
@@ -967,12 +1038,13 @@ class ContentManagerController extends Controller
      */
     public function tags(ContentType $contentType): Response
     {
-        if (!$contentType->supportsTags()) {
+        if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
 
         // Get tags with hierarchical structure
-        $tags = \App\Models\Tag::with('children', 'parent')
+        $tags = Tag::with('children', 'parent')
+            ->where('content_type', $contentType->api_id)
             ->whereNull('parent_id')
             ->orderBy('order')
             ->orderBy('name')
@@ -992,7 +1064,7 @@ class ContentManagerController extends Controller
                 'plural_name' => $contentType->plural_name,
             ],
             'tags' => $hierarchicalTags,
-            'flatTags' => \App\Models\Tag::orderBy('name')->get()->map(function ($tag) {
+            'flatTags' => Tag::where('content_type', $contentType->api_id)->orderBy('name')->get()->map(function ($tag) {
                 return [
                     'id' => $tag->id,
                     'name' => $tag->name,
@@ -1035,7 +1107,7 @@ class ContentManagerController extends Controller
      */
     public function createTag(ContentType $contentType): Response
     {
-        if (!$contentType->supportsTags()) {
+        if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
 
@@ -1047,7 +1119,7 @@ class ContentManagerController extends Controller
                 'singular_name' => $contentType->singular_name,
                 'plural_name' => $contentType->plural_name,
             ],
-            'flatTags' => \App\Models\Tag::orderBy('name')->get()->map(function ($tag) {
+            'flatTags' => Tag::where('content_type', $contentType->api_id)->orderBy('name')->get()->map(function ($tag) {
                 return [
                     'id' => $tag->id,
                     'name' => $tag->name,
@@ -1062,11 +1134,11 @@ class ContentManagerController extends Controller
      */
     public function storeTag(Request $request, ContentType $contentType)
     {
-        if (!$contentType->supportsTags()) {
+        if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
 
-        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+        $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'slug' => 'nullable|string|max:255|unique:tags,slug',
             'description' => 'nullable|string',
@@ -1078,12 +1150,13 @@ class ContentManagerController extends Controller
             return back()->withErrors($validator)->withInput();
         }
 
-        $tag = \App\Models\Tag::create([
+        $tag = Tag::create([
             'name' => $request->input('name'),
-            'slug' => $request->input('slug') ?: \Illuminate\Support\Str::slug($request->input('name')),
+            'slug' => $request->input('slug') ?: Str::slug($request->input('name')),
             'description' => $request->input('description'),
             'parent_id' => $request->input('parent_id'),
             'order' => $request->input('order', 0),
+            'content_type' => $contentType->api_id,
         ]);
 
         return redirect()->route('admin.content-manager.tags.index', $contentType)
@@ -1093,9 +1166,9 @@ class ContentManagerController extends Controller
     /**
      * Show the form for editing a tag.
      */
-    public function editTag(ContentType $contentType, \App\Models\Tag $tag): Response
+    public function editTag(ContentType $contentType, Tag $tag): Response
     {
-        if (!$contentType->supportsTags()) {
+        if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
 
@@ -1115,7 +1188,7 @@ class ContentManagerController extends Controller
                 'parent_id' => $tag->parent_id,
                 'order' => $tag->order,
             ],
-            'flatTags' => \App\Models\Tag::where('id', '!=', $tag->id)
+            'flatTags' => Tag::where('id', '!=', $tag->id)
                 ->orderBy('name')
                 ->get()
                 ->map(function ($t) {
@@ -1131,15 +1204,15 @@ class ContentManagerController extends Controller
     /**
      * Update the specified tag.
      */
-    public function updateTag(Request $request, ContentType $contentType, \App\Models\Tag $tag)
+    public function updateTag(Request $request, ContentType $contentType, Tag $tag)
     {
-        if (!$contentType->supportsTags()) {
+        if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
 
-        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+        $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'slug' => 'nullable|string|max:255|unique:tags,slug,' . $tag->id,
+            'slug' => 'nullable|string|max:255|unique:tags,slug,'.$tag->id,
             'description' => 'nullable|string',
             'parent_id' => 'nullable|exists:tags,id',
             'order' => 'nullable|integer|min:0',
@@ -1151,7 +1224,7 @@ class ContentManagerController extends Controller
 
         $tag->update([
             'name' => $request->input('name'),
-            'slug' => $request->input('slug') ?: \Illuminate\Support\Str::slug($request->input('name')),
+            'slug' => $request->input('slug') ?: Str::slug($request->input('name')),
             'description' => $request->input('description'),
             'parent_id' => $request->input('parent_id'),
             'order' => $request->input('order', 0),
@@ -1164,9 +1237,9 @@ class ContentManagerController extends Controller
     /**
      * Remove the specified tag.
      */
-    public function destroyTag(ContentType $contentType, \App\Models\Tag $tag)
+    public function destroyTag(ContentType $contentType, Tag $tag)
     {
-        if (!$contentType->supportsTags()) {
+        if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
 
@@ -1191,12 +1264,14 @@ class ContentManagerController extends Controller
             ->orderBy('name')
             ->get();
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
-        
+
         $perPage = min($request->get('per_page', 10), 100);
         $search = $request->get('search', '');
+        $categorySlug = $request->get('category');
+        $tagSlug = $request->get('tag');
         $tab = $request->get('tab', 'all');
 
-        $query = DB::table($contentType->table_name . ' as e')
+        $query = DB::table($contentType->table_name.' as e')
             ->leftJoin('users as created_user', 'e.created_by', '=', 'created_user.id')
             ->leftJoin('users as updated_user', 'e.updated_by', '=', 'updated_user.id')
             ->leftJoin('users as published_user', 'e.published_by', '=', 'published_user.id')
@@ -1206,6 +1281,22 @@ class ContentManagerController extends Controller
                 'updated_user.name as updated_by_name',
                 'published_user.name as published_by_name'
             );
+
+        // Apply category filter
+        if ($categorySlug && $contentType->supportsCategories()) {
+            $query->join('content_categories as cc', 'e.id', '=', 'cc.categorizable_id')
+                ->join('categories as c', 'cc.category_id', '=', 'c.id')
+                ->where('cc.content_type', $api_id)
+                ->where('c.slug', $categorySlug);
+        }
+
+        // Apply tag filter
+        if ($tagSlug && $contentType->supportsTags()) {
+            $query->join('content_tags as ct', 'e.id', '=', 'ct.taggable_id')
+                ->join('tags as t', 'ct.tag_id', '=', 't.id')
+                ->where('ct.content_type', $api_id)
+                ->where('t.slug', $tagSlug);
+        }
 
         // Apply tab filtering
         if ($tab === 'all') {
@@ -1223,12 +1314,52 @@ class ContentManagerController extends Controller
             $fields = $contentType->contentTypeFields()->whereIn('type', ['text', 'textarea', 'richtext', 'email'])->pluck('api_id');
             $query->where(function ($q) use ($fields, $search) {
                 foreach ($fields as $field) {
-                    $q->orWhere('e.' . $field, 'LIKE', "%{$search}%");
+                    $q->orWhere('e.'.$field, 'LIKE', "%{$search}%");
                 }
             });
         }
 
-        $entries = $query->orderByDesc('e.created_at')->paginate($perPage);
+        $entries = $query->orderByDesc('e.created_at')->paginate($perPage)->withQueryString();
+
+        $entryIds = $entries->pluck('id')->toArray();
+        $categoriesByEntry = [];
+        $tagsByEntry = [];
+
+        if (! empty($entryIds)) {
+            if ($contentType->supportsCategories()) {
+                $cats = DB::table('content_categories')
+                    ->join('categories', 'content_categories.category_id', '=', 'categories.id')
+                    ->where('content_categories.content_type', $api_id)
+                    ->whereIn('content_categories.categorizable_id', $entryIds)
+                    ->select('content_categories.categorizable_id as entry_id', 'categories.id', 'categories.name', 'categories.slug')
+                    ->get();
+
+                foreach ($cats as $cat) {
+                    $categoriesByEntry[$cat->entry_id][] = [
+                        'id' => $cat->id,
+                        'name' => $cat->name,
+                        'slug' => $cat->slug,
+                    ];
+                }
+            }
+
+            if ($contentType->supportsTags()) {
+                $tgs = DB::table('content_tags')
+                    ->join('tags', 'content_tags.tag_id', '=', 'tags.id')
+                    ->where('content_tags.content_type', $api_id)
+                    ->whereIn('content_tags.taggable_id', $entryIds)
+                    ->select('content_tags.taggable_id as entry_id', 'tags.id', 'tags.name', 'tags.slug')
+                    ->get();
+
+                foreach ($tgs as $tg) {
+                    $tagsByEntry[$tg->entry_id][] = [
+                        'id' => $tg->id,
+                        'name' => $tg->name,
+                        'slug' => $tg->slug,
+                    ];
+                }
+            }
+        }
 
         // Get tab counts
         $allCount = DB::table($contentType->table_name)->whereNull('deleted_at')->count();
@@ -1247,9 +1378,18 @@ class ContentManagerController extends Controller
                 'pagebuilder_enabled' => (bool) $contentType->pagebuilder_enabled,
                 'frontend_slug' => $contentType->frontend_slug,
                 'is_frontend_enabled' => (bool) $contentType->is_frontend_enabled,
+                'supports_categories' => (bool) $contentType->supports_categories,
+                'supports_tags' => (bool) $contentType->supports_tags,
+                'collection_settings' => [
+                    'allow_comments' => (bool) data_get($contentType->collection_settings, 'allow_comments', true),
+                ],
             ],
-            'entries' => $entries->getCollection()->map(function ($entry) {
-                return (array) $entry;
+            'entries' => $entries->getCollection()->map(function ($entry) use ($categoriesByEntry, $tagsByEntry) {
+                $entryArr = (array) $entry;
+                $entryArr['categories'] = $categoriesByEntry[$entry->id] ?? [];
+                $entryArr['tags'] = $tagsByEntry[$entry->id] ?? [];
+
+                return $entryArr;
             }),
             'pagination' => [
                 'current_page' => $entries->currentPage(),
@@ -1259,6 +1399,8 @@ class ContentManagerController extends Controller
                 'links' => $entries->toArray()['links'],
             ],
             'search' => $search,
+            'category' => $categorySlug,
+            'tag' => $tagSlug,
             'per_page' => $perPage,
             'tabCounts' => [
                 'all' => $allCount,
@@ -1278,11 +1420,156 @@ class ContentManagerController extends Controller
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
         $fields = $contentType->contentTypeFields()->orderBy('order')->get();
 
+        $categories = [];
+        if ($contentType->supportsCategories()) {
+            $categories = Category::where('content_type', $api_id)->get();
+        }
+        $tags = [];
+        if ($contentType->supportsTags()) {
+            $tags = Tag::where('content_type', $api_id)->get();
+        }
+
         return Inertia::render('Admin/ContentManager/Create', [
             'contentType' => $contentType,
             'fields' => $fields,
             'container_settings' => $contentType->container_settings ?? [],
+            'categories' => $categories,
+            'tags' => $tags,
         ]);
+    }
+
+    /**
+     * Create a minimal draft row and send the editor to the edit screen (matches multilingual Edit UX).
+     */
+    public function collectionQuickStore(Request $request, string $api_id)
+    {
+        $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+
+        if (! Schema::hasTable($contentType->table_name)) {
+            return back()->withErrors(['error' => 'Content table does not exist yet for this type.']);
+        }
+
+        $fields = $contentType->contentTypeFields()->orderBy('order')->get();
+
+        $slug = 'draft-'.Str::lower((string) Str::ulid());
+        while (DB::table($contentType->table_name)->where('slug', $slug)->exists()) {
+            $slug = 'draft-'.Str::lower((string) Str::ulid());
+        }
+
+        $row = [
+            'slug' => $slug,
+            'status' => 'draft',
+        ];
+
+        foreach ($fields as $field) {
+            if ($field->api_id === 'slug') {
+                continue;
+            }
+            $row[$field->api_id] = $this->quickCreateDefaultForField($field);
+        }
+
+        $titleForSeo = '';
+        if (isset($row['title']) && is_string($row['title'])) {
+            $titleForSeo = $row['title'];
+        } elseif (isset($row['name']) && is_string($row['name'])) {
+            $titleForSeo = $row['name'];
+        }
+
+        $row['seo_settings'] = json_encode([
+            'meta_title' => $titleForSeo,
+            'meta_description' => '',
+            'meta_keywords' => '',
+        ]);
+        $row['created_by'] = Auth::id();
+        $row['updated_by'] = Auth::id();
+        $row['created_at'] = now();
+        $row['updated_at'] = now();
+        $row['published_at'] = null;
+        $row['published_by'] = null;
+
+        if (Schema::hasColumn($contentType->table_name, 'is_featured')) {
+            $row['is_featured'] = false;
+        }
+
+        $columns = array_flip(Schema::getColumnListing($contentType->table_name));
+        $row = array_intersect_key($row, $columns);
+
+        try {
+            $entryId = DB::table($contentType->table_name)->insertGetId($row);
+        } catch (\Throwable $e) {
+            return back()->withErrors([
+                'error' => 'Could not create a draft automatically. Use the full create form or check required relations: '.$e->getMessage(),
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.content-manager.collection.edit', [$api_id, $entryId])
+            ->with('success', ucfirst($contentType->singular_name).' draft created — you can edit all languages here.');
+    }
+
+    /**
+     * Default DB value for one field when quick-creating a draft.
+     */
+    protected function quickCreateDefaultForField(ContentTypeField $field): mixed
+    {
+        $optionalValue = match ($field->type) {
+            'boolean' => false,
+            default => null,
+        };
+
+        if (! $field->is_required) {
+            return $optionalValue;
+        }
+
+        return match ($field->type) {
+            'boolean' => false,
+            'number', 'integer' => (int) ($field->options['min'] ?? 0),
+            'decimal', 'float' => (string) ($field->options['min'] ?? '0.00'),
+            'date' => now()->toDateString(),
+            'datetime' => now()->toDateTimeString(),
+            'time' => '00:00',
+            'email' => 'draft@example.com',
+            'url' => 'https://example.com',
+            'json' => '{}',
+            'enumeration' => $field->options['values'][0] ?? 'active',
+            'relation' => $this->quickCreateRelationPlaceholder($field),
+            'media', 'image' => '',
+            default => $this->quickCreateTextPlaceholder($field),
+        };
+    }
+
+    protected function quickCreateTextPlaceholder(ContentTypeField $field): string
+    {
+        $isLong = in_array($field->type, ['textarea', 'longtext', 'richtext', 'markdown'], true);
+
+        $base = match ($field->api_id) {
+            'title', 'name', 'heading', 'subject' => __('Untitled'),
+            default => $isLong ? '' : '—',
+        };
+
+        if ($isLong && $base === '') {
+            $base = '<p></p>';
+        }
+
+        $min = isset($field->options['min_length']) ? (int) $field->options['min_length'] : 0;
+        if ($min > 0 && strlen($base) < $min) {
+            $base = str_pad($base, $min, '—');
+        }
+
+        return $base;
+    }
+
+    protected function quickCreateRelationPlaceholder(ContentTypeField $field): ?int
+    {
+        $target = $field->options['target_table'] ?? null;
+        if ($target && Schema::hasTable($target)) {
+            $id = DB::table($target)->orderBy('id')->value('id');
+            if ($id !== null) {
+                return (int) $id;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -1291,22 +1578,22 @@ class ContentManagerController extends Controller
     public function collectionStore(Request $request, $api_id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
-        
+
         $fields = $contentType->contentTypeFields()->with('contentType')->get();
         $rules = ['status' => 'required|in:draft,published'];
-        
+
         // Build validation rules from fields
         foreach ($fields as $field) {
             $rules[$field->api_id] = $field->getValidationRules();
         }
 
         // Add slug validation if not already present
-        if (!isset($rules['slug'])) {
+        if (! isset($rules['slug'])) {
             if (empty($contentType->table_name)) {
                 // If table_name is empty, skip slug validation or use a fallback
                 $rules['slug'] = 'nullable|string|max:255';
             } else {
-                $rules['slug'] = 'nullable|string|max:255|unique:' . $contentType->table_name . ',slug';
+                $rules['slug'] = 'nullable|string|max:255|unique:'.$contentType->table_name.',slug';
             }
         }
 
@@ -1321,15 +1608,15 @@ class ContentManagerController extends Controller
         unset($data['status']);
 
         // Handle slug generation if not provided
-        if (empty($data['slug']) && !empty($data['title'])) {
-            $data['slug'] = \Illuminate\Support\Str::slug($data['title']);
-            
+        if (empty($data['slug']) && ! empty($data['title'])) {
+            $data['slug'] = Str::slug($data['title']);
+
             // Ensure slug uniqueness only if table_name exists
-            if (!empty($contentType->table_name)) {
+            if (! empty($contentType->table_name)) {
                 $baseSlug = $data['slug'];
                 $counter = 1;
                 while (DB::table($contentType->table_name)->where('slug', $data['slug'])->exists()) {
-                    $data['slug'] = $baseSlug . '-' . $counter;
+                    $data['slug'] = $baseSlug.'-'.$counter;
                     $counter++;
                 }
             }
@@ -1347,6 +1634,10 @@ class ContentManagerController extends Controller
             DB::beginTransaction();
 
             // Prepare entry data
+            $categoryIds = $request->input('category_ids', []);
+            $tagIds = $request->input('tag_ids', []);
+            unset($data['category_ids'], $data['tag_ids']);
+
             $entryData = $data;
             $entryData['status'] = $status;
             $entryData['seo_settings'] = json_encode($seo_settings);
@@ -1354,7 +1645,17 @@ class ContentManagerController extends Controller
             $entryData['updated_by'] = Auth::id();
             $entryData['created_at'] = now();
             $entryData['updated_at'] = now();
-            
+
+            // Normalize structured payloads before insert (JSON / Gallery fields may arrive as arrays/objects)
+            foreach ($fields as $field) {
+                if (! array_key_exists($field->api_id, $entryData)) {
+                    continue;
+                }
+                if (in_array($field->type, ['json', 'gallery'], true) && ! is_null($entryData[$field->api_id]) && ! is_string($entryData[$field->api_id])) {
+                    $entryData[$field->api_id] = json_encode($entryData[$field->api_id]);
+                }
+            }
+
             if ($status === 'published') {
                 $entryData['published_at'] = now();
                 $entryData['published_by'] = Auth::id();
@@ -1363,16 +1664,44 @@ class ContentManagerController extends Controller
             // Create the entry
             $entryId = DB::table($contentType->table_name)->insertGetId($entryData);
 
+            // Sync Categories
+            if (! empty($categoryIds)) {
+                foreach ($categoryIds as $catId) {
+                    DB::table('content_categories')->insert([
+                        'category_id' => $catId,
+                        'categorizable_type' => 'App\Models\ContentManager',
+                        'categorizable_id' => $entryId,
+                        'content_type' => $api_id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            // Sync Tags
+            if (! empty($tagIds)) {
+                foreach ($tagIds as $tagId) {
+                    DB::table('content_tags')->insert([
+                        'tag_id' => $tagId,
+                        'taggable_type' => 'App\Models\ContentManager',
+                        'taggable_id' => $entryId,
+                        'content_type' => $api_id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
             DB::commit();
 
             return redirect()->route('admin.content-manager.collection.index', $api_id)
-                ->with('success', ucfirst($contentType->singular_name) . ' created successfully!');
+                ->with('success', ucfirst($contentType->singular_name).' created successfully!');
 
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             return back()->withErrors([
-                'error' => 'Failed to create entry: ' . $e->getMessage()
+                'error' => 'Failed to create entry: '.$e->getMessage(),
             ])->withInput();
         }
     }
@@ -1383,9 +1712,9 @@ class ContentManagerController extends Controller
     public function collectionShow(Request $request, $api_id, $id): Response
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
-        
+
         // Get entry with user names using joins
-        $entry = DB::table($contentType->table_name . ' as e')
+        $entry = DB::table($contentType->table_name.' as e')
             ->leftJoin('users as created_user', 'e.created_by', '=', 'created_user.id')
             ->leftJoin('users as updated_user', 'e.updated_by', '=', 'updated_user.id')
             ->leftJoin('users as published_user', 'e.published_by', '=', 'published_user.id')
@@ -1397,8 +1726,8 @@ class ContentManagerController extends Controller
             )
             ->where('e.id', $id)
             ->first();
-        
-        if (!$entry) {
+
+        if (! $entry) {
             abort(404);
         }
 
@@ -1415,9 +1744,9 @@ class ContentManagerController extends Controller
     public function collectionEdit(Request $request, $api_id, $id): Response
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
-        
+
         // Get entry with user names using joins
-        $entry = DB::table($contentType->table_name . ' as e')
+        $entry = DB::table($contentType->table_name.' as e')
             ->leftJoin('users as created_user', 'e.created_by', '=', 'created_user.id')
             ->leftJoin('users as updated_user', 'e.updated_by', '=', 'updated_user.id')
             ->leftJoin('users as published_user', 'e.published_by', '=', 'published_user.id')
@@ -1429,19 +1758,49 @@ class ContentManagerController extends Controller
             )
             ->where('e.id', $id)
             ->first();
-            
+
         $fields = $contentType->contentTypeFields()->with('contentType')->orderBy('order')->get();
-        
-        if (!$entry) {
+
+        $categories = [];
+        $selectedCategoryIds = [];
+        if ($contentType->supportsCategories()) {
+            $categories = Category::where('content_type', $api_id)->get();
+            $selectedCategoryIds = DB::table('content_categories')
+                ->where('categorizable_type', 'App\Models\ContentManager')
+                ->where('categorizable_id', $id)
+                ->where('content_type', $api_id)
+                ->pluck('category_id')
+                ->toArray();
+        }
+
+        $tags = [];
+        $selectedTagIds = [];
+        if ($contentType->supportsTags()) {
+            $tags = Tag::where('content_type', $api_id)->get();
+            $selectedTagIds = DB::table('content_tags')
+                ->where('taggable_type', 'App\Models\ContentManager')
+                ->where('taggable_id', $id)
+                ->where('content_type', $api_id)
+                ->pluck('tag_id')
+                ->toArray();
+        }
+
+        if (! $entry) {
             abort(404);
         }
 
-        return Inertia::render('Admin/ContentManager/Edit', [
+        return Inertia::render('Admin/ContentManager/Edit', array_merge([
             'contentType' => $contentType,
             'entry' => (array) $entry,
             'fields' => $fields,
             'container_settings' => $contentType->container_settings ?? [],
-        ]);
+            'categories' => $categories,
+            'tags' => $tags,
+            'selectedCategoryIds' => $selectedCategoryIds,
+            'selectedTagIds' => $selectedTagIds,
+            'collection_allow_comments' => (bool) data_get($contentType->collection_settings, 'allow_comments', true),
+            'entry_supports_comments_override' => Schema::hasColumn($contentType->table_name, 'comments_override'),
+        ], $this->buildContentManagerEditTranslationProps($contentType, $id)));
     }
 
     /**
@@ -1450,39 +1809,45 @@ class ContentManagerController extends Controller
     public function collectionUpdate(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
-        
+
         $entry = DB::table($contentType->table_name)->find($id);
-        if (!$entry) {
+        if (! $entry) {
             abort(404, 'Entry not found');
         }
 
         $fields = $contentType->contentTypeFields()->with('contentType')->get();
-        $rules = ['status' => 'required|in:draft,published'];
-        
+        $rules = [
+            'status' => 'required|in:draft,published',
+            'comments_override' => 'nullable|string|in:inherit,show,hide',
+        ];
+
         // Build validation rules from fields
         foreach ($fields as $field) {
             $validationRules = $field->getValidationRules();
-            
+
             // For unique fields, exclude current entry from validation
             if ($field->is_unique) {
-                $validationRules = array_map(function ($rule) use ($contentType, $id, $field) {
+                $validationRules = array_map(function ($rule) use ($id, $field) {
                     if (str_starts_with($rule, 'unique:')) {
-                        return $rule . ',' . $field->api_id . ',' . $id;
+                        // Laravel unique rule format: unique:table,column,except,idColumn
+                        // Exclude the current row by its primary key (id).
+                        return $rule.','.$id.',id';
                     }
+
                     return $rule;
                 }, $validationRules);
             }
-            
+
             $rules[$field->api_id] = $validationRules;
         }
 
         // Add slug validation if not already present
-        if (!isset($rules['slug'])) {
+        if (! isset($rules['slug'])) {
             if (empty($contentType->table_name)) {
                 // If table_name is empty, skip slug validation or use a fallback
                 $rules['slug'] = 'nullable|string|max:255';
             } else {
-                $rules['slug'] = 'nullable|string|max:255|unique:' . $contentType->table_name . ',slug,' . $id;
+                $rules['slug'] = 'nullable|string|max:255|unique:'.$contentType->table_name.',slug,'.$id.',id';
             }
         }
 
@@ -1496,16 +1861,19 @@ class ContentManagerController extends Controller
         $status = $data['status'];
         unset($data['status']);
 
+        $commentsOverrideInput = $data['comments_override'] ?? 'inherit';
+        unset($data['comments_override']);
+
         // Handle slug generation if not provided
-        if (empty($data['slug']) && !empty($data['title'])) {
-            $data['slug'] = \Illuminate\Support\Str::slug($data['title']);
-            
+        if (empty($data['slug']) && ! empty($data['title'])) {
+            $data['slug'] = Str::slug($data['title']);
+
             // Ensure slug uniqueness only if table_name exists
-            if (!empty($contentType->table_name)) {
+            if (! empty($contentType->table_name)) {
                 $baseSlug = $data['slug'];
                 $counter = 1;
                 while (DB::table($contentType->table_name)->where('slug', $data['slug'])->where('id', '!=', $id)->exists()) {
-                    $data['slug'] = $baseSlug . '-' . $counter;
+                    $data['slug'] = $baseSlug.'-'.$counter;
                     $counter++;
                 }
             }
@@ -1523,12 +1891,30 @@ class ContentManagerController extends Controller
             DB::beginTransaction();
 
             // Prepare entry data
+            $categoryIds = $request->input('category_ids', []);
+            $tagIds = $request->input('tag_ids', []);
+            unset($data['category_ids'], $data['tag_ids']);
+
             $entryData = $data;
             $entryData['status'] = $status;
             $entryData['seo_settings'] = json_encode($seo_settings);
             $entryData['updated_by'] = Auth::id();
             $entryData['updated_at'] = now();
-            
+
+            // Normalize structured payloads before DB update (JSON / Gallery fields may arrive as arrays/objects)
+            foreach ($fields as $field) {
+                if (! array_key_exists($field->api_id, $entryData)) {
+                    continue;
+                }
+                if (in_array($field->type, ['json', 'gallery'], true) && ! is_null($entryData[$field->api_id]) && ! is_string($entryData[$field->api_id])) {
+                    $entryData[$field->api_id] = json_encode($entryData[$field->api_id]);
+                }
+            }
+
+            if (Schema::hasColumn($contentType->table_name, 'comments_override')) {
+                $entryData['comments_override'] = $commentsOverrideInput === 'inherit' ? null : $commentsOverrideInput;
+            }
+
             if ($status === 'published' && $entry->status !== 'published') {
                 $entryData['published_at'] = now();
                 $entryData['published_by'] = Auth::id();
@@ -1540,16 +1926,65 @@ class ContentManagerController extends Controller
             // Update the entry
             DB::table($contentType->table_name)->where('id', $id)->update($entryData);
 
+            $this->syncContentManagerEntryTranslations(
+                $contentType,
+                (int) $id,
+                $request->input('locale_translations'),
+                $fields,
+                $this->resolveDefaultFrontendLanguageCode()
+            );
+
+            // Sync Categories
+            DB::table('content_categories')
+                ->where('categorizable_type', 'App\Models\ContentManager')
+                ->where('categorizable_id', $id)
+                ->where('content_type', $api_id)
+                ->delete();
+
+            if (! empty($categoryIds)) {
+                foreach ($categoryIds as $catId) {
+                    DB::table('content_categories')->insert([
+                        'category_id' => $catId,
+                        'categorizable_type' => 'App\Models\ContentManager',
+                        'categorizable_id' => $id,
+                        'content_type' => $api_id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            // Sync Tags
+            DB::table('content_tags')
+                ->where('taggable_type', 'App\Models\ContentManager')
+                ->where('taggable_id', $id)
+                ->where('content_type', $api_id)
+                ->delete();
+
+            if (! empty($tagIds)) {
+                foreach ($tagIds as $tagId) {
+                    DB::table('content_tags')->insert([
+                        'tag_id' => $tagId,
+                        'taggable_type' => 'App\Models\ContentManager',
+                        'taggable_id' => $id,
+                        'content_type' => $api_id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
             DB::commit();
 
-            return redirect()->route('admin.content-manager.collection.index', [$api_id, $id])
-                ->with('success', ucfirst($contentType->singular_name) . ' updated successfully!');
+            return redirect()
+                ->route('admin.content-manager.collection.edit', [$api_id, $id])
+                ->with('success', ucfirst($contentType->singular_name).' updated successfully!');
 
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             return back()->withErrors([
-                'error' => 'Failed to update entry: ' . $e->getMessage()
+                'error' => 'Failed to update entry: '.$e->getMessage(),
             ])->withInput();
         }
     }
@@ -1560,9 +1995,9 @@ class ContentManagerController extends Controller
     public function collectionDestroy(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
-        
+
         $entry = DB::table($contentType->table_name)->find($id);
-        if (!$entry) {
+        if (! $entry) {
             abort(404, 'Entry not found');
         }
 
@@ -1570,11 +2005,11 @@ class ContentManagerController extends Controller
             if (isset($entry->deleted_at) && $entry->deleted_at) {
                 // Permanently delete if already trashed
                 DB::table($contentType->table_name)->where('id', $id)->delete();
-                $msg = ucfirst($contentType->singular_name) . ' permanently deleted!';
+                $msg = ucfirst($contentType->singular_name).' permanently deleted!';
             } else {
                 // Soft delete (move to trash)
                 DB::table($contentType->table_name)->where('id', $id)->update(['deleted_at' => now()]);
-                $msg = ucfirst($contentType->singular_name) . ' moved to trash!';
+                $msg = ucfirst($contentType->singular_name).' moved to trash!';
             }
 
             return redirect()->route('admin.content-manager.collection.index', $api_id)
@@ -1582,7 +2017,7 @@ class ContentManagerController extends Controller
 
         } catch (\Exception $e) {
             return back()->withErrors([
-                'error' => 'Failed to delete entry: ' . $e->getMessage()
+                'error' => 'Failed to delete entry: '.$e->getMessage(),
             ]);
         }
     }
@@ -1593,16 +2028,51 @@ class ContentManagerController extends Controller
     public function collectionTogglePublished(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
-        
+
         $entry = DB::table($contentType->table_name)->find($id);
-        if (!$entry) {
+        if (! $entry) {
             abort(404);
         }
 
         $newStatus = $entry->status === 'published' ? 'draft' : 'published';
         DB::table($contentType->table_name)->where('id', $id)->update(['status' => $newStatus]);
-        
+
         return redirect()->back()->with('success', 'Status updated successfully.');
+    }
+
+    /**
+     * Toggle featured status for collection entry.
+     */
+    public function collectionToggleFeatured(Request $request, $api_id, $id)
+    {
+        $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+
+        $entry = DB::table($contentType->table_name)->find($id);
+        if (! $entry) {
+            abort(404);
+        }
+
+        $newStatus = ! $entry->is_featured;
+        DB::table($contentType->table_name)->where('id', $id)->update(['is_featured' => $newStatus]);
+
+        return redirect()->back()->with('success', 'Featured status updated successfully.');
+    }
+
+    /**
+     * Update whether the floating chat/comments widget is allowed by default for this collection (per-entry overrides still apply).
+     */
+    public function collectionPatchAllowComments(Request $request, string $api_id)
+    {
+        $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        $validated = $request->validate([
+            'allow_comments' => 'required|boolean',
+        ]);
+        $settings = $contentType->collection_settings ?? [];
+        $settings['allow_comments'] = $validated['allow_comments'];
+        $contentType->collection_settings = $settings;
+        $contentType->save();
+
+        return redirect()->back()->with('success', 'Comment widget default updated.');
     }
 
     /**
@@ -1613,7 +2083,7 @@ class ContentManagerController extends Controller
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
         $action = $request->input('action');
         $entryIds = $request->input('entries', []);
-        
+
         if (empty($entryIds)) {
             return redirect()->back()->with('error', 'No entries selected.');
         }
@@ -1653,7 +2123,7 @@ class ContentManagerController extends Controller
                         $data['title'] .= ' (Copy)';
                     }
                     if (isset($data['slug'])) {
-                        $data['slug'] .= '-copy-' . uniqid();
+                        $data['slug'] .= '-copy-'.uniqid();
                     }
 
                     $data['created_at'] = now();
@@ -1666,7 +2136,7 @@ class ContentManagerController extends Controller
                 DB::table($contentType->table_name)->whereIn('id', $entryIds)->delete();
                 break;
         }
-        
+
         return redirect()->back()->with('success', 'Bulk action completed successfully.');
     }
 
@@ -1676,9 +2146,9 @@ class ContentManagerController extends Controller
     public function collectionRestore(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
-        
+
         DB::table($contentType->table_name)->where('id', $id)->update(['deleted_at' => null]);
-        
+
         return redirect()->back()->with('success', 'Entry restored successfully.');
     }
 
@@ -1688,9 +2158,9 @@ class ContentManagerController extends Controller
     public function collectionDuplicate(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
-        
+
         $entry = DB::table($contentType->table_name)->find($id);
-        if (!$entry) {
+        if (! $entry) {
             abort(404, 'Entry not found');
         }
 
@@ -1698,30 +2168,30 @@ class ContentManagerController extends Controller
             // Duplicate logic here
             $newEntry = (array) $entry;
             unset($newEntry['id'], $newEntry['created_at'], $newEntry['updated_at'], $newEntry['deleted_at'],
-                  $newEntry['published_at'], $newEntry['published_by'], $newEntry['created_by'], $newEntry['updated_by']);
-            
+                $newEntry['published_at'], $newEntry['published_by'], $newEntry['created_by'], $newEntry['updated_by']);
+
             // Remove slug if present (to avoid unique constraint)
             if (isset($newEntry['slug'])) {
-                $newEntry['slug'] = $newEntry['slug'] . '-copy-' . time() . '-' . rand(1000,9999);
+                $newEntry['slug'] = $newEntry['slug'].'-copy-'.time().'-'.rand(1000, 9999);
             }
-            
+
             // Append ' (Copy)' to title if present
             if (isset($newEntry['title'])) {
                 $newEntry['title'] .= ' (Copy)';
             }
-            
+
             $newEntry['status'] = 'draft';
             $newEntry['created_at'] = now();
             $newEntry['updated_at'] = now();
             $newEntry['created_by'] = Auth::id();
             $newEntry['updated_by'] = Auth::id();
-            
+
             DB::table($contentType->table_name)->insert($newEntry);
-            
+
             return redirect()->back()->with('success', 'Entry duplicated successfully.');
-            
+
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to duplicate entry: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Failed to duplicate entry: '.$e->getMessage());
         }
     }
 
@@ -1734,27 +2204,50 @@ class ContentManagerController extends Controller
      */
     public function singleIndex(Request $request, $api_id): Response
     {
-        // Single query to get all content types with their relationships
-        $contentTypes = ContentType::with(['createdBy', 'updatedBy', 'contentTypeFields'])
-            ->whereNull('deleted_at')
-            ->orderBy('order')
-            ->orderBy('name')
-            ->get();
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'single')->firstOrFail();
-        $fields = $contentType->contentTypeFields()->with('contentType')->orderBy('order')->get();
-        
-        // Get the single entry data
-        $entry = null;
-        if (Schema::hasTable($contentType->table_name)) {
-            $entry = DB::table($contentType->table_name)->first();
+        $fields = $contentType->contentTypeFields()->orderBy('order')->get();
+        $entry = DB::table($contentType->table_name)->first();
+
+        $contentTypes = ContentType::orderBy('order')->orderBy('name')->get();
+
+        $categories = [];
+        $selectedCategoryIds = [];
+        if ($contentType->supportsCategories()) {
+            $categories = Category::where('content_type', $api_id)->get();
+            if ($entry) {
+                $selectedCategoryIds = DB::table('content_categories')
+                    ->where('categorizable_type', 'App\Models\ContentManager')
+                    ->where('categorizable_id', $entry->id)
+                    ->where('content_type', $api_id)
+                    ->pluck('category_id')
+                    ->toArray();
+            }
+        }
+
+        $tags = [];
+        $selectedTagIds = [];
+        if ($contentType->supportsTags()) {
+            $tags = Tag::where('content_type', $api_id)->get();
+            if ($entry) {
+                $selectedTagIds = DB::table('content_tags')
+                    ->where('taggable_type', 'App\Models\ContentManager')
+                    ->where('taggable_id', $entry->id)
+                    ->where('content_type', $api_id)
+                    ->pluck('tag_id')
+                    ->toArray();
+            }
         }
 
         return Inertia::render('Admin/ContentManager/SingleIndex', [
             'contentType' => $contentType,
-            'fields' => $fields,
             'entry' => $entry ? (array) $entry : null,
-            'contentTypes' => $contentTypes,
+            'fields' => $fields,
             'container_settings' => $contentType->container_settings ?? [],
+            'contentTypes' => $contentTypes,
+            'categories' => $categories,
+            'tags' => $tags,
+            'selectedCategoryIds' => $selectedCategoryIds,
+            'selectedTagIds' => $selectedTagIds,
         ]);
     }
 
@@ -1764,24 +2257,24 @@ class ContentManagerController extends Controller
     public function singleUpdate(Request $request, $api_id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'single')->firstOrFail();
-        
+
         // Get fields for validation
         $fields = $contentType->contentTypeFields()->orderBy('order')->get();
-        
+
         // Build validation rules
         $validationRules = [];
         $fieldData = [];
-        
+
         foreach ($fields as $field) {
             $rules = [];
-            
+
             // Required validation
             if ($field->is_required) {
                 $rules[] = 'required';
             } else {
                 $rules[] = 'nullable';
             }
-            
+
             // Type-specific validation
             switch ($field->type) {
                 case 'text':
@@ -1824,16 +2317,16 @@ class ContentManagerController extends Controller
                 default:
                     $rules[] = 'string';
             }
-            
+
             // Unique validation
             if ($field->is_unique) {
-                $rules[] = 'unique:' . $contentType->table_name . ',' . $field->api_id;
+                $rules[] = 'unique:'.$contentType->table_name.','.$field->api_id;
             }
-            
+
             $validationRules[$field->api_id] = $rules;
             $fieldData[$field->api_id] = $request->input($field->api_id);
         }
-        
+
         // Add slug validation if slug is provided
         if ($request->has('slug') && $request->input('slug')) {
             $validationRules['slug'] = [
@@ -1842,26 +2335,28 @@ class ContentManagerController extends Controller
                 'regex:/^[a-z0-9-]+$/',
             ];
         }
-        
+
         // Validate the request
         $validator = Validator::make($request->all(), $validationRules);
-        
+
         if ($validator->fails()) {
             return back()->withErrors($validator)->withInput();
         }
-        
+
         try {
+            DB::beginTransaction();
+
             // Check if entry exists
             $existingEntry = null;
             if (Schema::hasTable($contentType->table_name)) {
                 $existingEntry = DB::table($contentType->table_name)->first();
             }
-            
+
             // Prepare data for insert/update
             $data = [];
             foreach ($fields as $field) {
                 $value = $request->input($field->api_id);
-                
+
                 // Handle different field types
                 switch ($field->type) {
                     case 'boolean':
@@ -1883,7 +2378,7 @@ class ContentManagerController extends Controller
                         $data[$field->api_id] = $value;
                 }
             }
-            
+
             // Handle slug field separately (it might not be in the field configuration)
             if ($request->has('slug')) {
                 $slug = $request->input('slug');
@@ -1895,48 +2390,96 @@ class ContentManagerController extends Controller
                             return $query->where('id', '!=', $existingEntry->id);
                         })
                         ->exists();
-                    
+
                     if ($slugExists) {
                         return back()->withErrors(['slug' => 'This slug is already in use.'])->withInput();
                     }
-                    
+
                     $data['slug'] = $slug;
                 }
             }
-            
+
             // Add metadata
             $data['updated_at'] = now();
             $data['updated_by'] = Auth::id();
-            
+
+            // Get taxonomy IDs
+            $categoryIds = $request->input('category_ids', []);
+            $tagIds = $request->input('tag_ids', []);
+
             if ($existingEntry) {
                 // Update existing entry
                 DB::table($contentType->table_name)
                     ->where('id', $existingEntry->id)
                     ->update($data);
-                    
+                $id = $existingEntry->id;
                 $message = 'Content updated successfully.';
             } else {
                 // Create new entry
                 $data['created_at'] = now();
                 $data['created_by'] = Auth::id();
                 $data['status'] = 'published'; // Default status for single types
-                
-                DB::table($contentType->table_name)->insert($data);
+
+                $id = DB::table($contentType->table_name)->insertGetId($data);
                 $message = 'Content created successfully.';
             }
-            
+
+            // Sync Categories
+            DB::table('content_categories')
+                ->where('categorizable_type', 'App\Models\ContentManager')
+                ->where('categorizable_id', $id)
+                ->where('content_type', $api_id)
+                ->delete();
+
+            if (! empty($categoryIds)) {
+                foreach ($categoryIds as $catId) {
+                    DB::table('content_categories')->insert([
+                        'category_id' => $catId,
+                        'categorizable_type' => 'App\Models\ContentManager',
+                        'categorizable_id' => $id,
+                        'content_type' => $api_id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            // Sync Tags
+            DB::table('content_tags')
+                ->where('taggable_type', 'App\Models\ContentManager')
+                ->where('taggable_id', $id)
+                ->where('content_type', $api_id)
+                ->delete();
+
+            if (! empty($tagIds)) {
+                foreach ($tagIds as $tagId) {
+                    DB::table('content_tags')->insert([
+                        'tag_id' => $tagId,
+                        'taggable_type' => 'App\Models\ContentManager',
+                        'taggable_id' => $id,
+                        'content_type' => $api_id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            DB::commit();
+
             return redirect()->route('admin.content-manager.single.index', $api_id)
                 ->with('success', $message);
-                
+
         } catch (\Exception $e) {
-            return back()->withErrors(['error' => 'Failed to save content: ' . $e->getMessage()])->withInput();
+            DB::rollBack();
+
+            return back()->withErrors(['error' => 'Failed to save content: '.$e->getMessage()])->withInput();
         }
     }
 
     /**
      * Get all content types for sidebar without pagination.
      */
-    public function sidebarData(): \Illuminate\Http\JsonResponse
+    public function sidebarData(): JsonResponse
     {
         // Single query to get all content types with their relationships
         $allContentTypes = ContentType::with(['createdBy', 'updatedBy', 'contentTypeFields'])
@@ -1955,10 +2498,10 @@ class ContentManagerController extends Controller
             } catch (\Exception $e) {
                 $contentType->entries_count = 0;
             }
-            
+
             $contentType->order = $contentType->order ?? 0;
             $contentType->icon = $contentType->icon ?? null;
-            
+
             // Transform fields if they exist
             if ($contentType->contentTypeFields) {
                 $contentType->fields = $contentType->contentTypeFields->map(function ($field) {
@@ -1976,7 +2519,7 @@ class ContentManagerController extends Controller
                     ];
                 });
             }
-            
+
             return $contentType;
         };
 
@@ -2001,34 +2544,40 @@ class ContentManagerController extends Controller
     public function preview(Request $request, $api_id, $slug)
     {
         $contentType = ContentType::where('api_id', $api_id)->firstOrFail();
-        
+
         // Check if content type is frontend enabled
-        if (!$contentType->is_frontend_enabled) {
+        if (! $contentType->is_frontend_enabled) {
             abort(404, 'This content type is not enabled for frontend display.');
         }
-        
+
         // Check if content type has frontend slug
-        if (!$contentType->frontend_slug) {
-            abort(404, 'This content type does not have a frontend slug configured.');
-        }
+        $frontendSlug = $contentType->getFrontendSlug();
 
         // For collection types, get entry by slug
         $entry = DB::table($contentType->table_name)->where('slug', $slug)->first();
-        
-        if (!$entry) {
+
+        if (! $entry) {
             abort(404, 'Entry not found.');
         }
-        
+
         // Get page builder data if it exists
-        $pageBuilderData = \App\PageBuilder\Models\PageBuilderData::forContentManager($entry->id);
-        
+        $pageBuilderData = PageBuilderData::forContentManager($entry->id);
+
+        $presenter = app(ContentManagerFrontendPresenter::class);
+        $neighbors = app(ContentManagerNeighborResolver::class);
+        $discovery = app(ContentManagerArticleDiscoveryResolver::class);
+        $chatPolicy = app(ContentManagerPublicChatPolicy::class);
+
         // Directly render the frontend view with preview data
         return Inertia::render('Frontend/DynamicContent', [
-            'entry' => $entry,
+            'entry' => $presenter->presentEntry($contentType, $entry),
             'contentType' => $contentType,
             'pageBuilderData' => $pageBuilderData,
             'url' => request()->url(),
             'isPreview' => true,
+            'neighborEntries' => $neighbors->resolve($contentType, $entry),
+            'articleDiscovery' => $discovery->resolve($contentType, $entry),
+            'chatWidgetSuppressed' => ! $chatPolicy->shouldShowWidgetForEntry($contentType, $entry),
         ]);
     }
 
@@ -2038,34 +2587,250 @@ class ContentManagerController extends Controller
     public function singlePreview(Request $request, $api_id)
     {
         $contentType = ContentType::where('api_id', $api_id)->firstOrFail();
-        
+
         // Check if content type is frontend enabled
-        if (!$contentType->is_frontend_enabled) {
+        if (! $contentType->is_frontend_enabled) {
             abort(404, 'This content type is not enabled for frontend display.');
         }
-        
+
         // Check if content type has frontend slug
-        if (!$contentType->frontend_slug) {
-            abort(404, 'This content type does not have a frontend slug configured.');
-        }
-        
+        $frontendSlug = $contentType->getFrontendSlug();
+
         // For single content types, get the first (and only) entry
         $entry = DB::table($contentType->table_name)->first();
-        
-        if (!$entry) {
+
+        if (! $entry) {
             abort(404, 'No content found for this single content type.');
         }
-        
+
         // Get page builder data if it exists
-        $pageBuilderData = \App\PageBuilder\Models\PageBuilderData::forContentManager($entry->id);
-        
+        $pageBuilderData = PageBuilderData::forContentManager($entry->id);
+
+        $presenter = app(ContentManagerFrontendPresenter::class);
+        $neighbors = app(ContentManagerNeighborResolver::class);
+        $discovery = app(ContentManagerArticleDiscoveryResolver::class);
+        $chatPolicy = app(ContentManagerPublicChatPolicy::class);
+
         // Directly render the frontend view with preview data
         return Inertia::render('Frontend/DynamicContent', [
-            'entry' => $entry,
+            'entry' => $presenter->presentEntry($contentType, $entry),
             'contentType' => $contentType,
             'pageBuilderData' => $pageBuilderData,
             'url' => request()->url(),
             'isPreview' => true,
+            'neighborEntries' => $neighbors->resolve($contentType, $entry),
+            'articleDiscovery' => $discovery->resolve($contentType, $entry),
+            'chatWidgetSuppressed' => ! $chatPolicy->shouldShowWidgetForEntry($contentType, $entry),
         ]);
+    }
+
+    /**
+     * Morph "type" for dynamic content rows: unique per storage table (avoids id collisions across types).
+     */
+    protected function contentManagerEntryMorphType(ContentType $contentType): string
+    {
+        return (string) $contentType->table_name;
+    }
+
+    /**
+     * Same rules as the Content Manager edit UI: explicit per-field flag, or text-like types when the type is translatable.
+     */
+    protected function contentManagerFieldAcceptsLocaleOverride(ContentTypeField $field, ContentType $contentType): bool
+    {
+        if (! $contentType->is_translatable) {
+            return false;
+        }
+        if ($field->api_id === 'slug') {
+            return false;
+        }
+        if (in_array($field->api_id, ['featured_image', 'featuredimage'], true)) {
+            return false;
+        }
+        if ($field->is_translatable) {
+            return true;
+        }
+
+        return in_array($field->type, ['text', 'textarea', 'richtext', 'email', 'json'], true);
+    }
+
+    /**
+     * Content Manager tabs use frontend-active languages; the primary tab matches the frontend default.
+     */
+    protected function resolveDefaultFrontendLanguageCode(): string
+    {
+        $lang = Language::query()
+            ->where('is_frontend_default', true)
+            ->where('is_active', true)
+            ->where('is_frontend_active', true)
+            ->first();
+
+        if ($lang) {
+            return $lang->code;
+        }
+
+        $lang = Language::query()
+            ->where('is_default', true)
+            ->where('is_active', true)
+            ->where('is_frontend_active', true)
+            ->first();
+
+        if ($lang) {
+            return $lang->code;
+        }
+
+        $lang = Language::query()
+            ->where('is_active', true)
+            ->where('is_frontend_active', true)
+            ->orderBy('sort_order')
+            ->first();
+
+        return $lang?->code ?? 'en';
+    }
+
+    /**
+     * @return array{translationLanguages: array<int, array<string, mixed>>, defaultLanguageCode: string, entryTranslations: array<string, array<string, string>>}
+     */
+    protected function buildContentManagerEditTranslationProps(ContentType $contentType, int|string $id): array
+    {
+        $id = (int) $id;
+
+        $translationLanguages = Language::query()
+            ->where('is_active', true)
+            ->where('is_frontend_active', true)
+            ->get(['id', 'code', 'name', 'native_name', 'locale', 'is_rtl', 'is_frontend_default'])
+            ->map(fn (Language $l) => [
+                'id' => $l->id,
+                'code' => $l->code,
+                'name' => $l->name,
+                'native_name' => $l->native_name,
+                'locale' => $l->locale,
+                'is_rtl' => (bool) $l->is_rtl,
+                'is_frontend_default' => (bool) $l->is_frontend_default,
+            ])
+            ->values()
+            ->all();
+
+        $defaultLanguageCode = $this->resolveDefaultFrontendLanguageCode();
+        $frontendCodes = array_column($translationLanguages, 'code');
+        if ($translationLanguages !== [] && ! in_array($defaultLanguageCode, $frontendCodes, true)) {
+            $defaultLanguageCode = $translationLanguages[0]['code'];
+        }
+        $entryTranslations = [];
+
+        if ($contentType->is_translatable && $contentType->table_name) {
+            $morphType = $this->contentManagerEntryMorphType($contentType);
+            $translationRows = TranslatableContent::query()
+                ->where('translatable_type', $morphType)
+                ->where('translatable_id', $id)
+                ->get();
+
+            $langIds = $translationRows->pluck('language_id')->unique()->filter();
+            $languagesById = Language::withoutGlobalScopes()
+                ->whereIn('id', $langIds)
+                ->get()
+                ->keyBy('id');
+
+            foreach ($translationRows as $row) {
+                $lang = $languagesById->get($row->language_id);
+                if (! $lang) {
+                    continue;
+                }
+                $entryTranslations[$lang->code][$row->field_name] = $row->field_value;
+            }
+        }
+
+        return [
+            'translationLanguages' => $translationLanguages,
+            'defaultLanguageCode' => $defaultLanguageCode,
+            'entryTranslations' => $entryTranslations,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, ContentTypeField>  $fields
+     */
+    protected function syncContentManagerEntryTranslations(
+        ContentType $contentType,
+        int $entryId,
+        mixed $localePayload,
+        $fields,
+        string $defaultLanguageCode
+    ): void {
+        if (! $contentType->is_translatable || empty($contentType->table_name)) {
+            return;
+        }
+
+        if (! is_array($localePayload)) {
+            return;
+        }
+
+        $morphType = $this->contentManagerEntryMorphType($contentType);
+        $userId = Auth::id();
+        $fieldByApiId = $fields->keyBy('api_id');
+
+        foreach ($localePayload as $langCode => $fieldValues) {
+            if (! is_string($langCode) || ! is_array($fieldValues)) {
+                continue;
+            }
+
+            if ($langCode === $defaultLanguageCode) {
+                continue;
+            }
+
+            $language = Language::withoutGlobalScopes()->where('code', $langCode)->first();
+            if (! $language) {
+                continue;
+            }
+
+            foreach ($fieldValues as $fieldApiId => $value) {
+                if ($fieldApiId === 'slug') {
+                    continue;
+                }
+
+                $fieldDef = $fieldByApiId->get($fieldApiId);
+                if (! $fieldDef || ! $this->contentManagerFieldAcceptsLocaleOverride($fieldDef, $contentType)) {
+                    continue;
+                }
+
+                if ($value === null || $value === '') {
+                    TranslatableContent::query()
+                        ->where('translatable_type', $morphType)
+                        ->where('translatable_id', $entryId)
+                        ->where('language_id', $language->id)
+                        ->where('field_name', $fieldApiId)
+                        ->delete();
+
+                    continue;
+                }
+
+                $stored = $this->normalizeTranslationFieldValue($value);
+
+                $model = TranslatableContent::firstOrNew([
+                    'translatable_type' => $morphType,
+                    'translatable_id' => $entryId,
+                    'language_id' => $language->id,
+                    'field_name' => $fieldApiId,
+                ]);
+                $model->field_value = $stored;
+                $model->updated_by = $userId;
+                if (! $model->exists) {
+                    $model->created_by = $userId;
+                }
+                $model->save();
+            }
+        }
+    }
+
+    protected function normalizeTranslationFieldValue(mixed $value): string
+    {
+        if (is_array($value) || is_object($value)) {
+            return json_encode($value);
+        }
+
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+
+        return (string) $value;
     }
 }

@@ -7,9 +7,15 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
-import { ExternalLink, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import AdminLayout from '@/layouts/AdminLayout';
+import AppLayout from '@/layouts/app-layout';
+import { type BreadcrumbItem } from '@/types';
+
+const breadcrumbs: BreadcrumbItem[] = [
+    { title: 'Settings', href: '/admin/settings' },
+    { title: 'URL Structure', href: '/admin/settings/url-structure' },
+];
 
 interface UrlPattern {
   label: string;
@@ -75,7 +81,7 @@ export default function UrlStructureSettings({ currentSettings, availablePattern
     }
   };
 
-  const generatePreviewUrl = (pattern?: string, type: 'post' | 'page') => {
+  const generatePreviewUrl = (type: 'post' | 'page', pattern?: string) => {
     const sampleData = {
       post: {
         title: 'My Awesome Post',
@@ -112,7 +118,7 @@ export default function UrlStructureSettings({ currentSettings, availablePattern
   };
 
   return (
-    <AdminLayout>
+    <AppLayout breadcrumbs={breadcrumbs}>
       <Head title="URL Structure Settings" />
 
       <div className="space-y-6">
@@ -275,7 +281,7 @@ export default function UrlStructureSettings({ currentSettings, availablePattern
                       <strong>Current pattern:</strong> <code>{data.post_url_structure}</code>
                     </p>
                     <p className="text-sm">
-                      <strong>Sample URL:</strong> <code>{generatePreviewUrl(data.post_url_structure, 'post')}</code>
+                      <strong>Sample URL:</strong> <code>{generatePreviewUrl('post', data.post_url_structure)}</code>
                     </p>
                   </div>
                 </div>
@@ -336,7 +342,7 @@ export default function UrlStructureSettings({ currentSettings, availablePattern
                       <strong>Current pattern:</strong> <code>{data.page_url_structure}</code>
                     </p>
                     <p className="text-sm">
-                      <strong>Sample URL:</strong> <code>{generatePreviewUrl(data.page_url_structure, 'page')}</code>
+                      <strong>Sample URL:</strong> <code>{generatePreviewUrl('page', data.page_url_structure)}</code>
                     </p>
                   </div>
                 </div>
@@ -414,6 +420,6 @@ export default function UrlStructureSettings({ currentSettings, availablePattern
           </CardContent>
         </Card>
       </div>
-    </AdminLayout>
+    </AppLayout>
   );
 }

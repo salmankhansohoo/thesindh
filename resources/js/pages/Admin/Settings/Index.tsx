@@ -9,7 +9,8 @@ import {
     Palette,
     Type,
     Database,
-    Cloud
+    Cloud,
+    Bot
 } from 'lucide-react';
 
 interface Props {
@@ -64,6 +65,14 @@ export default function SettingsIndex({ defaultStorageDisk, availableDisks, auth
             href: '#',
             color: 'bg-indigo-500',
             available: false,
+        },
+        {
+            title: 'AI Translation Providers',
+            description: 'Manage Gemini, GPT, Claude, DeepL, and more',
+            icon: Bot,
+            href: route('admin.settings.ai-providers'),
+            color: 'bg-violet-500',
+            available: true,
         },
     ];
 

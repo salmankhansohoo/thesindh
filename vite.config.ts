@@ -28,4 +28,48 @@ export default defineConfig({
             'ziggy-js': resolve(__dirname, 'vendor/tightenco/ziggy'),
         },
     },
+    build: {
+        rollupOptions: {
+            output: {
+                manualChunks(id) {
+                    if (!id.includes('node_modules')) {
+                        return undefined;
+                    }
+
+                    if (id.includes('@mdxeditor/editor')) {
+                        return 'mdx-editor';
+                    }
+                    if (id.includes('filepond') || id.includes('react-filepond')) {
+                        return 'filepond';
+                    }
+                    if (id.includes('recharts')) {
+                        return 'recharts';
+                    }
+                    if (id.includes('pdfjs-dist')) {
+                        return 'pdfjs';
+                    }
+                    if (id.includes('framer-motion')) {
+                        return 'framer-motion';
+                    }
+                    if (id.includes('@hello-pangea/dnd')) {
+                        return 'dnd';
+                    }
+                    if (id.includes('@radix-ui')) {
+                        return 'radix-ui';
+                    }
+                    if (id.includes('lucide-react/dist/esm/dynamicIconImports') || id.includes('lucide-react/dist/esm/DynamicIcon')) {
+                        return 'lucide-dynamic';
+                    }
+                    if (
+                        id.includes('node_modules/react-dom/') ||
+                        /node_modules\/react\//.test(id)
+                    ) {
+                        return 'react-vendor';
+                    }
+
+                    return undefined;
+                },
+            },
+        },
+    },
 });

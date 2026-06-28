@@ -4,6 +4,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import axios from 'axios';
+import { usePage } from '@inertiajs/react';
+import { type SharedData } from '@/types';
+import {
+    chatStartRules,
+    chatMessageRules,
+    createValidationTranslator,
+    mapApiErrors,
+    validateForm,
+} from '@/lib/validation';
+import FormFieldError from '@/components/Validation/FormFieldError';
 
 interface Message {
     id: number;
@@ -32,6 +42,9 @@ interface ChatStorageState {
 }
 
 export default function ChatWidget({ email: initialEmail, name: initialName }: ChatWidgetProps) {
+    const { translations } = usePage<SharedData>().props;
+    const validationTranslate = createValidationTranslator(translations?.frontend as Record<string, unknown> | undefined);
+
     // Load persisted state from localStorage
     const loadPersistedState = (): Partial<ChatStorageState> => {
         try {
@@ -385,23 +398,18 @@ export default function ChatWidget({ email: initialEmail, name: initialName }: C
     }, [isOpen, conversationId, email]);
 
     const handleStartChat = async () => {
-        // Clear previous errors
         setEmailError('');
         setNameError('');
 
-        // Client-side validation
-        if (!name.trim()) {
-            setNameError('Name is required');
-            return;
-        }
+        const result = validateForm(
+            { name, email },
+            chatStartRules(),
+            validationTranslate,
+        );
 
-        if (!email.trim()) {
-            setEmailError('Email is required');
-            return;
-        }
-
-        if (!isValidEmail(email.trim())) {
-            setEmailError('Please enter a valid email address');
+        if (!result.valid) {
+            setNameError(result.errors.name ?? '');
+            setEmailError(result.errors.email ?? '');
             return;
         }
 
@@ -465,13 +473,21 @@ export default function ChatWidget({ email: initialEmail, name: initialName }: C
     };
 
     const handleSendMessage = async () => {
-        if (!message.trim()) {
-            return;
-        }
-
         if (isSending) return;
 
         const messageText = message.trim();
+        const result = validateForm(
+            { name, email, message: messageText },
+            chatMessageRules(),
+            validationTranslate,
+        );
+
+        if (!result.valid) {
+            if (result.errors.name) setNameError(result.errors.name);
+            if (result.errors.email) setEmailError(result.errors.email);
+            return;
+        }
+
         setMessage('');
 
         try {
@@ -524,20 +540,14 @@ export default function ChatWidget({ email: initialEmail, name: initialName }: C
             }
         } catch (error: any) {
             console.error('Failed to send message:', error);
-            
-            // Handle validation errors
-            if (error.response?.data?.errors) {
-                const errors = error.response.data.errors;
-                if (errors.email) {
-                    setEmailError(errors.email[0]);
-                }
-                if (errors.name) {
-                    setNameError(errors.name[0]);
-                }
-            } else {
-                alert(error.response?.data?.message || 'Failed to send message. Please try again.');
+
+            const mapped = mapApiErrors(error.response?.data);
+            if (mapped.fieldErrors.name) setNameError(String(mapped.fieldErrors.name));
+            if (mapped.fieldErrors.email) setEmailError(String(mapped.fieldErrors.email));
+            if (!mapped.fieldErrors.name && !mapped.fieldErrors.email) {
+                alert(mapped.formError || 'Failed to send message. Please try again.');
             }
-            setMessage(messageText); // Restore message on error
+            setMessage(messageText);
         } finally {
             setIsSending(false);
         }
@@ -789,11 +799,9 @@ export default function ChatWidget({ email: initialEmail, name: initialName }: C
                                             setNameError('');
                                         }}
                                         disabled={isStartingChat || showThankYouMessage}
-                                        className={nameError ? 'border-destructive' : ''}
+                                        className={nameError ? 'border-destructive ring-2 ring-destructive/15' : ''}
                                     />
-                                    {nameError && (
-                                        <p className="text-xs text-destructive mt-1">{nameError}</p>
-                                    )}
+                                    <FormFieldError message={nameError} />
                                 </div>
                                 <div>
                                     <Input
@@ -805,11 +813,9 @@ export default function ChatWidget({ email: initialEmail, name: initialName }: C
                                             setEmailError('');
                                         }}
                                         disabled={isStartingChat || showThankYouMessage}
-                                        className={emailError ? 'border-destructive' : ''}
+                                        className={emailError ? 'border-destructive ring-2 ring-destructive/15' : ''}
                                     />
-                                    {emailError && (
-                                        <p className="text-xs text-destructive mt-1">{emailError}</p>
-                                    )}
+                                    <FormFieldError message={emailError} />
                                 </div>
                                 <Button
                                     onClick={handleStartChat}

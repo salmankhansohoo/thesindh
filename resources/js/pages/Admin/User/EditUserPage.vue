@@ -135,7 +135,7 @@ const deleteUser = () => {
                                         {{ props.user.is_superuser ? 'Superuser account cannot be disabled' : 'Enable or disable user access' }}
                                     </p>
                                 </div>
-                                <Switch v-model="form.disable_account" :disabled="props.user.is_superuser" />
+                                <ModernToggle v-model="form.disable_account" :disabled="props.user.is_superuser" />
                             </div>
 
                             <div
@@ -147,7 +147,7 @@ const deleteUser = () => {
                                         {{ props.user.is_superuser ? 'Superuser cannot be forced to reset password' : 'Require new password on next login' }}
                                     </p>
                                 </div>
-                                <Switch v-model="form.force_password_change" :disabled="props.user.is_superuser" />
+                                <ModernToggle v-model="form.force_password_change" :disabled="props.user.is_superuser" />
                             </div>
                         </div>
                     </div>

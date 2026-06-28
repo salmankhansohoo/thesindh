@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 import { SimpleSelect } from '@/components/ui/simple-select';
 import InputError from '@/components/ui/InputError';
 // import { IconPicker } from '@/components/ui/icon-picker';
@@ -23,6 +23,8 @@ interface FormData {
   description: string;
   is_translatable: boolean;
   is_published: boolean;
+  supports_categories: boolean;
+  supports_tags: boolean;
   icon: string;
 }
 
@@ -176,7 +178,7 @@ export default function ContentTypeBasicForm({ value, onChange, errors = {}, fie
         </div>
       )}
       <div className="flex items-center space-x-2 mt-0 mb-4">
-        <Switch
+        <ModernToggle
           id="is_translatable"
           checked={value.is_translatable}
           onCheckedChange={checked => onChange({ is_translatable: checked })}
@@ -184,13 +186,34 @@ export default function ContentTypeBasicForm({ value, onChange, errors = {}, fie
         <Label htmlFor="is_translatable">Enable translations</Label>
       </div>
       <div className="flex items-center space-x-2 mt-0 mb-4">
-        <Switch
+        <ModernToggle
           id="is_published"
           checked={value.is_published}
           onCheckedChange={checked => onChange({ is_published: checked })}
         />
         <Label htmlFor="is_published">Publish immediately</Label>
       </div>
+
+      {value.kind === 'collection' && (
+        <>
+          <div className="flex items-center space-x-2 mt-0 mb-4">
+            <ModernToggle
+              id="supports_categories"
+              checked={value.supports_categories}
+              onCheckedChange={checked => onChange({ supports_categories: checked })}
+            />
+            <Label htmlFor="supports_categories">Enable Categories</Label>
+          </div>
+          <div className="flex items-center space-x-2 mt-0 mb-4">
+            <ModernToggle
+              id="supports_tags"
+              checked={value.supports_tags}
+              onCheckedChange={checked => onChange({ supports_tags: checked })}
+            />
+            <Label htmlFor="supports_tags">Enable Tags</Label>
+          </div>
+        </>
+      )}
       <div className="space-y-2">
         <Label htmlFor="description">Description</Label>
         <Textarea

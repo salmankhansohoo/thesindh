@@ -1,16 +1,15 @@
 import React from 'react';
-import { Trash2, FileText, Plus, Edit, GripVertical, Text, CheckSquare, FileText as FileTextIcon, Code, Hash, AtSign, Calendar, Lock, Image, List, Link as LinkIcon, Settings, Eye } from 'lucide-react';
+import { Trash2, FileText, Plus, Edit, GripVertical, Text, CheckSquare, FileText as FileTextIcon, Code, Hash, AtSign, Calendar, CalendarClock, Clock, Lock, Image, Images, List, Link as LinkIcon, Link2, DollarSign, Settings, Eye } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import Modal from '@/components/model';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@/components/ui/alert-dialog';
-import { allLucideIconMap } from '@/lib/allLucideIcons';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import FieldsList from './fieldsList';
 import { nanoid } from 'nanoid';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import { DialogTitle } from '@/components/ui/dialog';
@@ -56,6 +55,12 @@ const defaultFieldTypes = [
     icon: <Text className="h-6 w-6" />,
   },
   {
+    type: 'url',
+    label: 'URL',
+    description: 'A link (https://...)',
+    icon: <Link2 className="h-6 w-6" />,
+  },
+  {
     type: 'boolean',
     label: 'Boolean',
     description: 'Yes or no, 1 or 0, true or false',
@@ -80,6 +85,12 @@ const defaultFieldTypes = [
     icon: <Hash className="h-6 w-6" />,
   },
   {
+    type: 'decimal',
+    label: 'Decimal',
+    description: 'Numbers with decimals (price, rating, etc.)',
+    icon: <DollarSign className="h-6 w-6" />,
+  },
+  {
     type: 'email',
     label: 'Email',
     description: 'Email field with validations format',
@@ -88,14 +99,38 @@ const defaultFieldTypes = [
   {
     type: 'date',
     label: 'Date',
-    description: 'A date picker with hours, minutes and seconds',
+    description: 'A calendar date picker',
     icon: <Calendar className="h-6 w-6" />,
+  },
+  {
+    type: 'datetime',
+    label: 'Date & time',
+    description: 'A date-time picker (with time)',
+    icon: <CalendarClock className="h-6 w-6" />,
+  },
+  {
+    type: 'time',
+    label: 'Time',
+    description: 'A time picker (HH:mm)',
+    icon: <Clock className="h-6 w-6" />,
   },
   {
     type: 'password',
     label: 'Password',
     description: 'Password field with encryption',
     icon: <Lock className="h-6 w-6" />,
+  },
+  {
+    type: 'image',
+    label: 'Image',
+    description: 'Single image upload',
+    icon: <Image className="h-6 w-6" />,
+  },
+  {
+    type: 'gallery',
+    label: 'Gallery',
+    description: 'Multiple images/media',
+    icon: <Images className="h-6 w-6" />,
   },
   {
     type: 'media',
@@ -183,7 +218,10 @@ const RenderContentManagerDetails: React.FC<Props> = ({
     is_unique: boolean;
     is_translatable: boolean;
     textVariant?: 'short' | 'long';
-    options?: { multiple?: boolean };
+    default?: unknown;
+    // Options differ by field type (enumeration values, relation target, media multiple, etc.)
+    // Keep this permissive so the modal can evolve without TypeScript friction.
+    options?: Record<string, unknown>;
   }>(null);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [editModalOpen, setEditModalOpen] = React.useState(false);
@@ -279,7 +317,7 @@ const RenderContentManagerDetails: React.FC<Props> = ({
     }
     let type = fieldForm.type;
     let validations: string[] = [];
-    let options: any = fieldForm.options || {};
+    const options: any = fieldForm.options || {};
     if (type === 'text') {
       if (fieldForm.textVariant === 'long') {
         type = 'textarea';
@@ -301,10 +339,30 @@ const RenderContentManagerDetails: React.FC<Props> = ({
         'integer',
         'min:0',
       ];
+    } else if (type === 'decimal') {
+      validations = [
+        (fieldForm.is_required ? 'required' : 'nullable'),
+        'numeric',
+      ];
     } else if (type === 'boolean') {
       validations = [
         (fieldForm.is_required ? 'required' : 'nullable'),
         'boolean',
+      ];
+    } else if (type === 'date') {
+      validations = [
+        (fieldForm.is_required ? 'required' : 'nullable'),
+        'date',
+      ];
+    } else if (type === 'datetime') {
+      validations = [
+        (fieldForm.is_required ? 'required' : 'nullable'),
+        'date',
+      ];
+    } else if (type === 'time') {
+      validations = [
+        (fieldForm.is_required ? 'required' : 'nullable'),
+        'date_format:H:i',
       ];
     } else if (type === 'image' || type === 'media') {
       validations = [
@@ -314,6 +372,12 @@ const RenderContentManagerDetails: React.FC<Props> = ({
         'max:2048',
       ];
       type = 'image';
+    } else if (type === 'gallery') {
+      validations = [
+        (fieldForm.is_required ? 'required' : 'nullable'),
+        'array',
+      ];
+      options.multiple = true;
     } else if (type === 'richtext_blocks' || type === 'richtext' || type === 'richtext_markdown') {
       validations = [
         (fieldForm.is_required ? 'required' : 'nullable'),
@@ -332,6 +396,12 @@ const RenderContentManagerDetails: React.FC<Props> = ({
         'string',
         'email',
         'max:255',
+      ];
+    } else if (type === 'url') {
+      validations = [
+        (fieldForm.is_required ? 'required' : 'nullable'),
+        'url',
+        'max:2048',
       ];
     } else {
       validations = [
@@ -561,27 +631,29 @@ const RenderContentManagerDetails: React.FC<Props> = ({
               {(() => {
                 switch (fieldForm.type) {
                   case 'text':
-                    return <TextField value={fieldForm.default || ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
+                    return <TextField value={typeof fieldForm.default === 'string' ? fieldForm.default : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
                   case 'boolean':
-                    return <BooleanField value={fieldForm.default || false} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
+                    return <BooleanField value={typeof fieldForm.default === 'boolean' ? fieldForm.default : false} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
                   case 'number':
-                    return <NumberField value={fieldForm.default || ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
+                    return <NumberField value={typeof fieldForm.default === 'number' || typeof fieldForm.default === 'string' ? (fieldForm.default as any) : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
                   case 'email':
-                    return <EmailField value={fieldForm.default || ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
+                    return <EmailField value={typeof fieldForm.default === 'string' ? fieldForm.default : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
                   case 'date':
-                    return <DatepickerField value={fieldForm.default || ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" showTimeSelect />;
+                    return <DatepickerField value={typeof fieldForm.default === 'string' ? fieldForm.default : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" showTimeSelect={false} />;
+                  case 'datetime':
+                    return <DatepickerField value={typeof fieldForm.default === 'string' ? fieldForm.default : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" showTimeSelect />;
                   case 'password':
-                    return <PasswordField value={fieldForm.default || ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
+                    return <PasswordField value={typeof fieldForm.default === 'string' ? fieldForm.default : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
                   case 'media':
-                    return <MediaField value={fieldForm.default || []} onChange={v => handleFieldFormChange('default', v)} label="Default Media" allowMultiple={fieldForm.options?.multiple !== false} />;
+                    return <MediaField value={Array.isArray(fieldForm.default) ? fieldForm.default : []} onChange={v => handleFieldFormChange('default', v)} label="Default Media" allowMultiple={(fieldForm.options as any)?.multiple !== false} />;
                   case 'enumeration':
-                    return <EnumerationField value={fieldForm.default || ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" options={fieldForm.options?.values || []} multiple={fieldForm.options?.multiple} />;
+                    return <EnumerationField value={typeof fieldForm.default === 'string' ? fieldForm.default : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" options={(fieldForm.options as any)?.values || []} multiple={(fieldForm.options as any)?.multiple} />;
                   case 'json':
-                    return <JSONField value={fieldForm.default || ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
+                    return <JSONField value={typeof fieldForm.default === 'string' ? fieldForm.default : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
                   case 'richtext_blocks':
-                    return <RichTextareaBlocksField value={fieldForm.default || ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
+                    return <RichTextareaBlocksField value={typeof fieldForm.default === 'string' ? fieldForm.default : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
                   case 'richtext_markdown':
-                    return <RichTextareaMarkdownField value={fieldForm.default || ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
+                    return <RichTextareaMarkdownField value={typeof fieldForm.default === 'string' ? fieldForm.default : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
                   default:
                     return null;
                 }
@@ -659,15 +731,15 @@ const RenderContentManagerDetails: React.FC<Props> = ({
               )}
               <div className="mb-4 flex gap-4">
                 <label className="flex items-center gap-2 text-xs">
-                  <Switch checked={fieldForm.is_required} onCheckedChange={v => handleFieldFormChange('is_required', v)} />
+                  <ModernToggle checked={fieldForm.is_required} onCheckedChange={v => handleFieldFormChange('is_required', v)} />
                   Required
                 </label>
                 <label className="flex items-center gap-2 text-xs">
-                  <Switch checked={fieldForm.is_unique} onCheckedChange={v => handleFieldFormChange('is_unique', v)} />
+                  <ModernToggle checked={fieldForm.is_unique} onCheckedChange={v => handleFieldFormChange('is_unique', v)} />
                   Unique
                 </label>
                 <label className="flex items-center gap-2 text-xs">
-                  <Switch checked={fieldForm.is_translatable} onCheckedChange={v => handleFieldFormChange('is_translatable', v)} />
+                  <ModernToggle checked={fieldForm.is_translatable} onCheckedChange={v => handleFieldFormChange('is_translatable', v)} />
                   Translatable
                 </label>
               </div>

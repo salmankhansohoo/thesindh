@@ -11,8 +11,7 @@ import { useForm } from '@inertiajs/react';
 import { useEffect, lazy, Suspense, useState } from 'react';
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@/components/ui/select';
 
-// Dynamically import IconPicker
-import { IconPicker } from "@/components/ui/icon-picker";
+const IconPicker = lazy(() => import('@/components/ui/icon-picker').then((m) => ({ default: m.IconPicker })));
 
 type Menu = {
     id: number;

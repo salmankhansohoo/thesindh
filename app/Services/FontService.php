@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\FontFormat;
 use App\Models\Font;
 use App\Models\GlobalSetting;
-use App\Enums\FontFormat;
-use Illuminate\Support\Facades\File;
+use App\Models\Language;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 
 class FontService
 {
@@ -45,7 +47,6 @@ class FontService
     public function getActiveFontsList()
     {
         $allFonts = $this->getAllAvailableFonts();
-        dd($allFonts);
         $fontsList = [];
 
         // Add system fonts
@@ -166,7 +167,7 @@ class FontService
         $supportedExtensions = FontFormat::allFormats();
         $importedCount = 0;
 
-        if (!File::isDirectory($fontDirectory)) {
+        if (! File::isDirectory($fontDirectory)) {
             return 0;
         }
 
@@ -178,12 +179,12 @@ class FontService
             if (in_array($extension, $supportedExtensions)) {
                 $filename = $file->getFilename();
 
-                if (!in_array($filename, $existingFonts)) {
+                if (! in_array($filename, $existingFonts)) {
                     $fontName = pathinfo($filename, PATHINFO_FILENAME);
                     $fontName = str_replace(['-', '_'], ' ', $fontName);
 
                     Font::create([
-                        'name' => \Illuminate\Support\Str::slug($fontName),
+                        'name' => Str::slug($fontName),
                         'display_name' => $fontName,
                         'family_name' => $fontName,
                         'type' => 'local',
@@ -200,6 +201,7 @@ class FontService
         }
 
         $this->clearFontCache();
+
         return $importedCount;
     }
 
@@ -208,9 +210,9 @@ class FontService
      */
     public function getLanguageFontFamily($languageCode, $type = 'default')
     {
-        $language = \App\Models\Language::where('code', $languageCode)->first();
+        $language = Language::where('code', $languageCode)->first();
 
-        if (!$language) {
+        if (! $language) {
             return $this->getDefaultFont();
         }
 
@@ -233,45 +235,63 @@ class FontService
      */
     public function generateLanguageFontCss()
     {
-        $languages = \App\Models\Language::where('is_frontend_active', true)->get();
+        $languages = Language::where('is_frontend_active', true)->get();
         $css = "/* Language-specific Font CSS */\n\n";
 
         foreach ($languages as $language) {
-            if ($language->frontend_font_family || $language->frontend_body_font_family || $language->frontend_heading_font_family) {
-                $css .= "/* {$language->name} ({$language->code}) */\n";
+            $generalFont = $language->frontend_font_family;
+            $bodyFont    = $language->frontend_body_font_family ?: $generalFont;
+            $headingFont = $language->frontend_heading_font_family ?: $generalFont;
+            $linksFont   = $language->frontend_links_font_family ?: $generalFont;
 
-                // Default font for language
-                if ($language->frontend_font_family) {
-                    $css .= ".lang-{$language->code} {\n";
-                    $css .= "  font-family: {$language->frontend_font_family};\n";
-                    if ($language->is_rtl) {
-                        $css .= "  direction: rtl;\n";
-                        $css .= "  text-align: right;\n";
-                    }
-                    $css .= "}\n\n";
-                }
+            if (!$generalFont && !$bodyFont && !$headingFont) {
+                continue;
+            }
 
-                // Body font for language
-                if ($language->frontend_body_font_family) {
-                    $css .= ".lang-{$language->code} p,\n";
-                    $css .= ".lang-{$language->code} .body-text,\n";
-                    $css .= ".lang-{$language->code} .content {\n";
-                    $css .= "  font-family: {$language->frontend_body_font_family};\n";
-                    $css .= "}\n\n";
-                }
+            $css .= "/* {$language->name} ({$language->code}) */\n";
 
-                // Heading font for language
-                if ($language->frontend_heading_font_family) {
-                    $css .= ".lang-{$language->code} h1,\n";
-                    $css .= ".lang-{$language->code} h2,\n";
-                    $css .= ".lang-{$language->code} h3,\n";
-                    $css .= ".lang-{$language->code} h4,\n";
-                    $css .= ".lang-{$language->code} h5,\n";
-                    $css .= ".lang-{$language->code} h6,\n";
-                    $css .= ".lang-{$language->code} .heading {\n";
-                    $css .= "  font-family: {$language->frontend_heading_font_family};\n";
-                    $css .= "}\n\n";
-                }
+            // Scope all three CSS variables to the language class — works without JS
+            $css .= ".lang-{$language->code} {\n";
+            if ($generalFont) {
+                $css .= "  --frontend-font-family: '{$generalFont}', sans-serif;\n";
+            }
+            if ($bodyFont) {
+                $css .= "  --frontend-body-font-family: '{$bodyFont}', sans-serif;\n";
+            }
+            if ($headingFont) {
+                $css .= "  --frontend-heading-font-family: '{$headingFont}', sans-serif;\n";
+            }
+            // Links uses its own font if set, otherwise falls back to general font via the default in frontend-fonts.css
+            if ($linksFont) {
+                $css .= "  --frontend-links-font-family: '{$linksFont}', sans-serif;\n";
+            }
+            if ($bodyFont) {
+                $css .= "  font-family: '{$bodyFont}', sans-serif;\n";
+            }
+            if ($language->is_rtl) {
+                $css .= "  direction: rtl;\n";
+                $css .= "  text-align: right;\n";
+            }
+            $css .= "}\n\n";
+
+            // Apply body font to all child elements
+            if ($bodyFont) {
+                $css .= ".lang-{$language->code} * {\n";
+                $css .= "  font-family: '{$bodyFont}', sans-serif;\n";
+                $css .= "}\n\n";
+            }
+
+            // Heading font — higher specificity overrides the wildcard rule above
+            if ($headingFont) {
+                $css .= ".lang-{$language->code} h1,\n";
+                $css .= ".lang-{$language->code} h2,\n";
+                $css .= ".lang-{$language->code} h3,\n";
+                $css .= ".lang-{$language->code} h4,\n";
+                $css .= ".lang-{$language->code} h5,\n";
+                $css .= ".lang-{$language->code} h6,\n";
+                $css .= ".lang-{$language->code} .heading {\n";
+                $css .= "  font-family: '{$headingFont}', sans-serif;\n";
+                $css .= "}\n\n";
             }
         }
 
@@ -283,7 +303,7 @@ class FontService
      */
     public function getLanguageFontSettings($languageCode)
     {
-        $language = \App\Models\Language::where('code', $languageCode)->first();
+        $language = Language::where('code', $languageCode)->first();
 
         return [
             'default_font_family' => $language?->frontend_font_family ?: $this->getDefaultFont(),

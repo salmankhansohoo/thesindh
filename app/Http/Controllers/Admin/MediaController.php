@@ -3,20 +3,20 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessMediaUpload;
 use App\Models\Media;
 use App\Models\MediaFolder;
 use App\Models\MediaSetting;
-use App\Jobs\ProcessMediaUpload;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use Intervention\Image\ImageManager;
-use Intervention\Image\Drivers\Gd\Driver;
 use Inertia\Inertia;
 use Inertia\Response;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
 
 class MediaController extends Controller
 {
@@ -40,8 +40,8 @@ class MediaController extends Controller
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('original_name', 'like', "%{$search}%")
-                  ->orWhere('alt', 'like', "%{$search}%");
+                    ->orWhere('original_name', 'like', "%{$search}%")
+                    ->orWhere('alt', 'like', "%{$search}%");
             });
         }
 
@@ -105,15 +105,15 @@ class MediaController extends Controller
         $disallowedFiles = [];
         foreach ($request->file('media') as $file) {
             $ext = strtolower($file->getClientOriginalExtension());
-            if (!in_array($ext, $allowedExtensions)) {
+            if (! in_array($ext, $allowedExtensions)) {
                 $disallowedFiles[] = $file->getClientOriginalName();
             }
         }
-        if (!empty($disallowedFiles)) {
+        if (! empty($disallowedFiles)) {
             return response()->json([
                 'success' => false,
                 'errors' => [
-                    'media' => ['File type not allowed: ' . implode(', ', $disallowedFiles)],
+                    'media' => ['File type not allowed: '.implode(', ', $disallowedFiles)],
                 ],
             ], 422);
         }
@@ -131,11 +131,11 @@ class MediaController extends Controller
                 $originalName = $file->getClientOriginalName();
                 $extension = $file->getClientOriginalExtension();
                 $name = pathinfo($originalName, PATHINFO_FILENAME);
-                $fileName = Str::slug($name) . '_' . time() . '_' . uniqid() . '.' . $extension;
+                $fileName = Str::slug($name).'_'.time().'_'.uniqid().'.'.$extension;
 
                 // Store file in media/{year}/{month}/{day}/
                 $today = now();
-                $folderPath = 'media/' . $today->format('Y/m/d');
+                $folderPath = 'media/'.$today->format('Y/m/d');
                 $path = $file->storeAs($folderPath, $fileName, 'public');
 
                 // Get file info
@@ -230,8 +230,8 @@ class MediaController extends Controller
     public function destroy($media): JsonResponse
     {
         // Ensure $media is a model instance
-        if (!$media instanceof \App\Models\Media) {
-            $media = \App\Models\Media::findOrFail($media);
+        if (! $media instanceof Media) {
+            $media = Media::findOrFail($media);
         }
         try {
             // Delete physical file
@@ -258,7 +258,7 @@ class MediaController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to delete media file: ' . $e->getMessage(),
+                'message' => 'Failed to delete media file: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -351,7 +351,7 @@ class MediaController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to delete folder: ' . $e->getMessage(),
+                'message' => 'Failed to delete folder: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -365,7 +365,7 @@ class MediaController extends Controller
         $basePath = dirname($originalPath);
         $filename = pathinfo($originalPath, PATHINFO_FILENAME);
         $extension = pathinfo($originalPath, PATHINFO_EXTENSION);
-        $manager = new ImageManager(new Driver());
+        $manager = new ImageManager(new Driver);
 
         foreach ($sizes as $size => $dimensions) {
             $thumbnailName = "{$filename}_{$size}.{$extension}";
@@ -377,7 +377,7 @@ class MediaController extends Controller
             // Ensure thumbnails directory exists
             Storage::disk('public')->makeDirectory(dirname($thumbnailPath));
 
-            $thumbnail->save(storage_path('app/public/' . $thumbnailPath));
+            $thumbnail->save(storage_path('app/public/'.$thumbnailPath));
             $thumbnails[$size] = $thumbnailPath;
         }
 
@@ -405,8 +405,8 @@ class MediaController extends Controller
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('original_name', 'like', "%{$search}%")
-                  ->orWhere('alt', 'like', "%{$search}%");
+                    ->orWhere('original_name', 'like', "%{$search}%")
+                    ->orWhere('alt', 'like', "%{$search}%");
             });
         }
 
@@ -416,38 +416,40 @@ class MediaController extends Controller
 
         $media = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
+        $items = $media->getCollection()->map(function ($item) {
+            return [
+                'id' => $item->id,
+                'name' => $item->name,
+                'original_name' => $item->original_name,
+                'file_name' => $item->file_name,
+                'url' => $item->url,
+                'preview_url' => $item->preview_url,
+                'mime_type' => $item->mime_type,
+                'size' => $item->size,
+                'size_readable' => $item->size_readable,
+                'width' => $item->width,
+                'height' => $item->height,
+                'alt' => $item->alt,
+                'title' => $item->title,
+                'caption' => $item->caption,
+                'folder' => $item->folder ? [
+                    'id' => $item->folder->id,
+                    'name' => $item->folder->name,
+                ] : null,
+                'thumbnails' => $item->generated_conversions,
+                'custom_properties' => $item->custom_properties,
+                'created_at' => $item->created_at,
+            ];
+        })->values()->all();
+
         return response()->json([
-            'data' => $media->map(function ($item) {
-                return [
-                    'id' => $item->id,
-                    'name' => $item->name,
-                    'original_name' => $item->original_name,
-                    'file_name' => $item->file_name,
-                    'url' => $item->url,
-                    'preview_url' => $item->preview_url,
-                    'mime_type' => $item->mime_type,
-                    'size' => $item->size,
-                    'size_readable' => $item->size_readable,
-                    'width' => $item->width,
-                    'height' => $item->height,
-                    'alt' => $item->alt,
-                    'title' => $item->title,
-                    'caption' => $item->caption,
-                    'folder' => $item->folder ? [
-                        'id' => $item->folder->id,
-                        'name' => $item->folder->name,
-                    ] : null,
-                    'thumbnails' => $item->generated_conversions,
-                    'custom_properties' => $item->custom_properties,
-                    'created_at' => $item->created_at,
-                ];
-            }),
+            'data' => $items,
             'meta' => [
                 'current_page' => $media->currentPage(),
                 'last_page' => $media->lastPage(),
                 'per_page' => $media->perPage(),
                 'total' => $media->total(),
-            ]
+            ],
         ]);
     }
 
@@ -467,7 +469,7 @@ class MediaController extends Controller
                     'parent_id' => $folder->parent_id,
                     'media_count' => $folder->media()->count(),
                 ];
-            })
+            }),
         ]);
     }
 
@@ -476,8 +478,10 @@ class MediaController extends Controller
      */
     public function apiUpload(Request $request): JsonResponse
     {
+        $maxSizeKb = max(1, (int) floor(MediaSetting::getMaxFileSize() / 1024));
+
         $validator = Validator::make($request->all(), [
-            'file' => 'required|file|max:' . (MediaSetting::getValue('max_file_size') * 1024),
+            'file' => 'required|file|max:'.$maxSizeKb,
             'folder_id' => 'nullable|exists:media_folders,id',
             'alt' => 'nullable|string|max:255',
         ]);
@@ -485,51 +489,60 @@ class MediaController extends Controller
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
-                'errors' => $validator->errors()
+                'errors' => $validator->errors(),
             ], 422);
         }
 
         try {
             $file = $request->file('file');
-            $allowedMimes = explode(',', MediaSetting::getValue('allowed_file_types', ''));
+            $allowedExtensions = array_map('strtolower', MediaSetting::getAllowedFileTypes());
+            $extension = strtolower((string) $file->getClientOriginalExtension());
 
-            if (!empty($allowedMimes) && !in_array($file->getMimeType(), $allowedMimes)) {
+            if ($allowedExtensions !== [] && ! in_array($extension, $allowedExtensions, true)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'File type not allowed.'
+                    'message' => 'File type not allowed.',
                 ], 422);
             }
 
-            // Generate unique filename
             $originalName = $file->getClientOriginalName();
-            $extension = $file->getClientOriginalExtension();
-            $name = Str::slug(pathinfo($originalName, PATHINFO_FILENAME));
-            $filename = $name . '_' . time() . '.' . $extension;
+            $baseName = pathinfo($originalName, PATHINFO_FILENAME);
+            $name = Str::slug($baseName) ?: 'upload';
+            $fileName = $name.'_'.time().'_'.uniqid().'.'.$extension;
 
-            // Determine folder path
             $folder = null;
-            $folderPath = '';
             if ($request->folder_id) {
                 $folder = MediaFolder::find($request->folder_id);
-                $folderPath = 'media/' . $folder->slug . '/';
-            } else {
-                $folderPath = 'media/';
             }
 
-            // Store file
-            $path = $file->storeAs($folderPath, $filename, 'public');
+            $today = now();
+            $folderPath = 'media/'.$today->format('Y/m/d');
+            $path = $file->storeAs($folderPath, $fileName, 'public');
 
-            // Create media record
+            $mimeType = $file->getMimeType();
+            $size = $file->getSize();
+
             $media = Media::create([
+                'uuid' => Str::uuid(),
                 'name' => $name,
+                'file_name' => $fileName,
                 'original_name' => $originalName,
                 'path' => $path,
-                'mime_type' => $file->getMimeType(),
-                'size' => $file->getSize(),
+                'mime_type' => $mimeType,
+                'extension' => $extension,
+                'size' => $size,
+                'storage_disk' => 'public',
+                'width' => null,
+                'height' => null,
                 'folder_id' => $request->folder_id,
                 'alt' => $request->alt,
-                'thumbnails' => [], // Will be generated if needed
+                'title' => null,
+                'caption' => null,
+                'custom_properties' => [],
+                'generated_conversions' => [],
             ]);
+
+            ProcessMediaUpload::dispatch($media->id, $path, $mimeType);
 
             return response()->json([
                 'success' => true,
@@ -545,13 +558,13 @@ class MediaController extends Controller
                         'id' => $folder->id,
                         'name' => $folder->name,
                     ] : null,
-                ]
+                ],
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Upload failed: ' . $e->getMessage()
+                'message' => 'Upload failed: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -585,7 +598,7 @@ class MediaController extends Controller
                 'custom_properties' => $media->custom_properties,
                 'created_at' => $media->created_at,
                 'updated_at' => $media->updated_at,
-            ]
+            ],
         ]);
     }
 }

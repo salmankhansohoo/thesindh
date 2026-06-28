@@ -35,7 +35,7 @@ const ContentSidebarLayout: React.FC<ContentSidebarLayoutProps> = ({
         </div>
         {/* Main Content Area */}
         <div className="flex-1 min-w-0 p-2 lg:p-2">
-          <div className={cn('space-y-4 p-3 sm:p-4 lg:p-4 h-full w-full bg-white dark:bg-neutral-900 border border-muted-foreground/10 relative overflow-y-auto', className)}>
+          <div className={cn('space-y-4 p-3 sm:p-4 lg:p-4 h-full w-full bg-white dark:bg-neutral-900 relative overflow-y-auto', className)}>
             {/* Mobile Sidebar Trigger */}
             <div className="lg:hidden mb-4">
               <Sheet open={isMobileSidebarOpen} onOpenChange={setIsMobileSidebarOpen}>

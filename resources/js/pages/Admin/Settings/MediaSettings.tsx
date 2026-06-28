@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -157,7 +157,7 @@ export default function MediaSettings({ uploadSettings, optimizationSettings, au
                     Enable responsive image uploads with automatic resizing
                   </p>
                 </div>
-                <Switch
+                <ModernToggle
                   id="responsive_friendly_upload"
                   checked={data.responsive_friendly_upload}
                   onCheckedChange={(checked) =>
@@ -237,7 +237,7 @@ export default function MediaSettings({ uploadSettings, optimizationSettings, au
                     Automatically optimize file sizes during upload
                   </p>
                 </div>
-                <Switch
+                <ModernToggle
                   id="size_optimization"
                   checked={data.size_optimization}
                   onCheckedChange={(checked) =>
@@ -259,7 +259,7 @@ export default function MediaSettings({ uploadSettings, optimizationSettings, au
                     Automatically correct image orientation based on EXIF data
                   </p>
                 </div>
-                <Switch
+                <ModernToggle
                   id="auto_orientation"
                   checked={data.auto_orientation}
                   onCheckedChange={(checked) =>
@@ -307,7 +307,7 @@ export default function MediaSettings({ uploadSettings, optimizationSettings, au
                     Automatically create thumbnail versions of uploaded images
                   </p>
                 </div>
-                <Switch
+                <ModernToggle
                   id="generate_thumbnails"
                   checked={data.generate_thumbnails}
                   onCheckedChange={(checked) =>

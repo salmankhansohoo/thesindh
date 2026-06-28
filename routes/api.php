@@ -1,10 +1,12 @@
 <?php
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\MediaController;
+use App\Http\Controllers\Api\ChatController;
+use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\ContentApiController;
 use App\Http\Controllers\Api\IconController;
-use App\Http\Controllers\Api\ChatController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -59,10 +61,11 @@ Route::get('/content-types/navigation', [ContentApiController::class, 'getNaviga
 
 // Media API Routes (for field components)
 Route::middleware('auth:sanctum')->prefix('media')->name('api.media.')->group(function () {
-    Route::get('/', [\App\Http\Controllers\Admin\MediaController::class, 'apiIndex'])->name('index');
-    Route::get('/folders', [\App\Http\Controllers\Admin\MediaController::class, 'apiFolders'])->name('folders');
-    Route::post('/upload', [\App\Http\Controllers\Admin\MediaController::class, 'apiUpload'])->name('upload');
-    Route::get('/{id}', [\App\Http\Controllers\Admin\MediaController::class, 'apiShow'])->name('show');
+    Route::get('/', [MediaController::class, 'apiIndex'])->name('index');
+    Route::get('/folders', [MediaController::class, 'apiFolders'])->name('folders');
+    Route::post('/folder', [MediaController::class, 'storeFolder'])->name('folder.store');
+    Route::post('/upload', [MediaController::class, 'apiUpload'])->name('upload');
+    Route::get('/{id}', [MediaController::class, 'apiShow'])->name('show');
 });
 
 // Relations API Routes (for field components)
@@ -79,4 +82,11 @@ Route::prefix('chat')->name('api.chat.')->group(function () {
     Route::post('typing', [ChatController::class, 'sendTyping'])->name('typing');
     Route::post('conversation/{id}/end', [ChatController::class, 'endConversation'])->name('end');
     Route::post('conversation/{id}/review', [ChatController::class, 'submitReview'])->name('review');
+});
+
+// Comments API Routes (public)
+Route::prefix('comments')->name('api.comments.')->group(function () {
+    Route::get('/', [CommentController::class, 'index'])->name('index');
+    Route::post('/', [CommentController::class, 'store'])->name('store')->middleware('throttle:10,1');
+    Route::post('{comment}/like', [CommentController::class, 'like'])->name('like')->middleware('throttle:30,1');
 });

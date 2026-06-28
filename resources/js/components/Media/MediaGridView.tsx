@@ -36,11 +36,11 @@ const MediaGridItem: React.FC<MediaGridItemProps> = ({ mediaItem, onDelete, onCl
             }}
         >
             <div>
-                <div className="mb-2 w-full aspect-square">
+                <div className="mb-2 flex aspect-square w-full items-center justify-center rounded bg-gray-100 p-1 dark:bg-gray-700">
                     {mediaItem.mime_type && mediaItem.mime_type.startsWith('image/') ? (
-                        <img src={mediaItem.url} alt={mediaItem.alt || mediaItem.name} className="w-full h-full object-cover rounded" />
+                        <img src={mediaItem.url} alt={mediaItem.alt || mediaItem.name} className="max-h-full max-w-full object-contain rounded" />
                     ) : (
-                        <div className="w-full h-full bg-gray-200 dark:bg-gray-600 flex items-center justify-center rounded">
+                        <div className="flex h-full w-full items-center justify-center rounded bg-gray-200 dark:bg-gray-600">
                             <span className="text-gray-500 dark:text-gray-400 text-2xl font-bold">{mediaItem.extension?.toUpperCase()}</span>
                         </div>
                     )}

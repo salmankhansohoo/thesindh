@@ -4,7 +4,7 @@ import AppLayout from '@/layouts/app-layout';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 import { Separator } from '@/components/ui/separator';
 import { Shield, Key, Clock, Smartphone } from 'lucide-react';
 import { toast } from 'sonner';
@@ -123,7 +123,7 @@ export default function SecuritySettings({ settings, auth }: Props) {
                           </p>
                         </div>
                       </div>
-                      <Switch
+                      <ModernToggle
                         id={feature.id}
                         checked={feature.enabled}
                         onCheckedChange={(checked) => setData(feature.id as keyof typeof data, checked)}

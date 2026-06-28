@@ -7,12 +7,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
+use App\Traits\Translatable;
 use OwenIt\Auditing\Contracts\Auditable;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ContentManager extends Model implements Auditable
 {
-    use HasFactory, \OwenIt\Auditing\Auditable, SoftDeletes;
+    use HasFactory, \OwenIt\Auditing\Auditable, SoftDeletes, Translatable;
 
     /**
      * @var string
@@ -172,6 +173,21 @@ class ContentManager extends Model implements Auditable
     public function getField(string $fieldName, $default = null)
     {
         return $this->data[$fieldName] ?? $default;
+    }
+
+    /**
+     * Return translatable field api_ids from the content type definition.
+     * Filters by text-like types (is_translatable flag is not reliable — defaults to false).
+     */
+    public function getTranslatableFields(): array
+    {
+        if (!$this->content_type_id) {
+            return [];
+        }
+        return \App\Models\ContentTypeField::where('content_type_id', $this->content_type_id)
+            ->whereIn('type', ['text', 'string', 'richtext', 'textarea', 'markdown', 'excerpt'])
+            ->pluck('api_id')
+            ->toArray();
     }
 
     /**

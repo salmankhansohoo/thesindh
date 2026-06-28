@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use App\Models\GlobalSetting;
 use App\Models\ContentType;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Str;
 
 class GeneralSettingsController extends Controller
 {
@@ -23,6 +25,17 @@ class GeneralSettingsController extends Controller
         $comingSoonExpiryDate = GlobalSetting::getSetting('coming_soon_expiry_date', null);
         $chatWidgetEnabled = GlobalSetting::getSetting('chat_widget_enabled', true);
         $chatWidgetShowOnComingSoon = GlobalSetting::getSetting('chat_widget_show_on_coming_soon', true);
+        $comingSoonPasswordEnabled = filter_var(GlobalSetting::getSetting('coming_soon_password_enabled', false), FILTER_VALIDATE_BOOLEAN);
+        $comingSoonPasswordExpiry = GlobalSetting::getSetting('coming_soon_password_expiry', '24h');
+        $comingSoonPasswordEncrypted = GlobalSetting::getSetting('coming_soon_password_hash', null);
+        $comingSoonPasswordCurrent = null;
+        if ($comingSoonPasswordEncrypted) {
+            try {
+                $comingSoonPasswordCurrent = Crypt::decryptString($comingSoonPasswordEncrypted);
+            } catch (\Exception $e) {
+                $comingSoonPasswordCurrent = null;
+            }
+        }
         return Inertia::render('Admin/Settings/General', [
             'pageBuilderEnabledPages' => (bool) $enabledPages,
             'pageBuilderEnabledPosts' => (bool) $enabledPosts,
@@ -34,6 +47,10 @@ class GeneralSettingsController extends Controller
             'comingSoonExpiryDate' => $comingSoonExpiryDate,
             'chatWidgetEnabled' => (bool) $chatWidgetEnabled,
             'chatWidgetShowOnComingSoon' => (bool) $chatWidgetShowOnComingSoon,
+            'comingSoonPasswordEnabled' => $comingSoonPasswordEnabled,
+            'comingSoonPasswordExpiry' => $comingSoonPasswordExpiry,
+            'comingSoonPasswordSet' => !empty($comingSoonPasswordEncrypted),
+            'comingSoonPasswordCurrent' => $comingSoonPasswordCurrent,
         ]);
     }
 
@@ -100,6 +117,31 @@ class GeneralSettingsController extends Controller
             // allow clearing expiry by sending null/empty
             $expiry = $validated['expiry_date'] ?? null;
             GlobalSetting::setSetting('coming_soon_expiry_date', $expiry);
+        }
+
+        return response()->json(['success' => true]);
+    }
+
+    public function updateComingSoonPassword(Request $request)
+    {
+        $this->authorize('edit-settings');
+
+        $validated = $request->validate([
+            'password_enabled' => 'required|boolean',
+            'password'         => 'nullable|string|min:4|max:100',
+            'password_expiry'  => 'nullable|string|in:24h,3d,1w,1m',
+        ]);
+
+        GlobalSetting::setSetting('coming_soon_password_enabled', $validated['password_enabled']);
+
+        if (!empty($validated['password'])) {
+            GlobalSetting::setSetting('coming_soon_password_hash', Crypt::encryptString($validated['password']));
+            // Invalidate all existing access cookies by changing the token
+            GlobalSetting::setSetting('coming_soon_access_token', Str::random(40));
+        }
+
+        if (!empty($validated['password_expiry'])) {
+            GlobalSetting::setSetting('coming_soon_password_expiry', $validated['password_expiry']);
         }
 
         return response()->json(['success' => true]);

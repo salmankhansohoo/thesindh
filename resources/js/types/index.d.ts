@@ -134,6 +134,7 @@ export interface Language {
     frontend_font_family?: string;
     frontend_body_font_family?: string;
     frontend_heading_font_family?: string;
+    frontend_links_font_family?: string;
     created_at: string;
     updated_at: string;
     meta?: Record<string, unknown>;

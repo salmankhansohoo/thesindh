@@ -32,14 +32,14 @@ class NavigationItem extends Model implements Auditable
      *
      * @var array
      */
-    protected $appends = ['page_item', 'post_item', 'category_item'];
+    protected $appends = ['page_item', 'content_item', 'category_item'];
 
     /**
      * The attributes that should be hidden for serialization.
      *
      * @var array
      */
-    protected $hidden = ['page', 'post', 'category'];
+    protected $hidden = ['page', 'content', 'category'];
 
     protected $casts = [
         'is_external' => 'boolean',
@@ -63,9 +63,9 @@ class NavigationItem extends Model implements Auditable
         return $this->belongsTo(Page::class, 'item_id');
     }
 
-    public function post(): BelongsTo
+    public function content(): BelongsTo
     {
-        return $this->belongsTo(Post::class, 'item_id');
+        return $this->belongsTo(ContentManager::class, 'item_id');
     }
 
     public function category(): BelongsTo
@@ -80,14 +80,16 @@ class NavigationItem extends Model implements Auditable
         if ($this->item_type === 'page' && $this->relationLoaded('page')) {
             return $this->getRelation('page');
         }
+
         return null;
     }
 
-    public function getPostItemAttribute()
+    public function getContentItemAttribute()
     {
-        if ($this->item_type === 'post' && $this->relationLoaded('post')) {
-            return $this->getRelation('post');
+        if (($this->item_type === 'post' || $this->item_type === 'content') && $this->relationLoaded('content')) {
+            return $this->getRelation('content');
         }
+
         return null;
     }
 
@@ -97,6 +99,7 @@ class NavigationItem extends Model implements Auditable
         if (($this->item_type === 'category' || $this->item_type === 'category_archive') && $this->relationLoaded('category')) {
             return $this->getRelation('category');
         }
+
         return null;
     }
 
@@ -127,15 +130,11 @@ class NavigationItem extends Model implements Auditable
     public function children(): HasMany
     {
         return $this->hasMany(NavigationItem::class, 'parent_id')
-                    ->orderBy('order');
+            ->orderBy('order');
     }
 
     /**
      * Get the next available order for a new item.
-     *
-     * @param int $navigationMenuId
-     * @param int|null $parentId
-     * @return int
      */
     public static function getNextOrder(int $navigationMenuId, ?int $parentId = null): int
     {

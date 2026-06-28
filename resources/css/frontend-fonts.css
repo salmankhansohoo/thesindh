@@ -10,12 +10,15 @@
 :root {
     /* English font stack - can be overridden by FontProvider */
     --font-en: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
-    
+
     /* Sindhi/Arabic font stack - can be overridden by FontProvider based on admin settings */
     --font-sd: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Arabic Typesetting', serif;
-    
+
     /* Default font */
     --font-sans: var(--font-en);
+
+    /* Links & buttons — set per language class via fonts.css or FontProvider JS */
+    --frontend-links-font-family: inherit;
 }
 
 /* Note: --font-sd and --font-en are dynamically updated by FontProvider component
@@ -24,17 +27,34 @@
 /* Language-specific font application */
 .lang-en,
 .lang-en * {
-    font-family: var(--font-en) !important;
+    font-family: var(--font-en);
     letter-spacing: -0.01em;
     line-height: 1.6;
 }
 
 .lang-sd,
 .lang-sd * {
-    font-family: var(--font-sd) !important;
-    line-height: 2;
+    font-family: var(--frontend-body-font-family, var(--font-sd));
+    /* line-height: 2; */
     letter-spacing: normal;
     word-spacing: 0.1em;
+}
+
+/* Links and buttons: use links-specific font if set, otherwise fall back to general font */
+.lang-sd a,
+.lang-sd button,
+.lang-sd .btn,
+.lang-sd nav a {
+    font-family: var(--frontend-links-font-family, var(--frontend-font-family, var(--font-sd)));
+}
+
+.lang-sd h1,
+.lang-sd h2,
+.lang-sd h3,
+.lang-sd h4,
+.lang-sd h5,
+.lang-sd h6 {
+    font-family: var(--frontend-heading-font-family, var(--font-sd));
 }
 
 /* Body defaults based on HTML lang attribute */
@@ -47,39 +67,58 @@ html[lang="sd"] body {
 }
 
 /* Headings optimization */
-.lang-en h1, .lang-en h2, .lang-en h3, .lang-en h4, .lang-en h5, .lang-en h6 {
+.lang-en h1,
+.lang-en h2,
+.lang-en h3,
+.lang-en h4,
+.lang-en h5,
+.lang-en h6 {
     font-weight: 700;
     letter-spacing: -0.025em;
     line-height: 1.2;
 }
 
-.lang-sd h1, .lang-sd h2, .lang-sd h3, .lang-sd h4, .lang-sd h5, .lang-sd h6 {
+.lang-sd h1,
+.lang-sd h2,
+.lang-sd h3,
+.lang-sd h4,
+.lang-sd h5,
+.lang-sd h6 {
     font-weight: 600;
     line-height: 1.8;
 }
 
 /* Button text optimization */
-.lang-en button, .lang-en .btn {
+.lang-en button,
+.lang-en .btn {
     font-weight: 500;
     letter-spacing: 0.01em;
 }
 
-.lang-sd button, .lang-sd .btn {
+.lang-sd button,
+.lang-sd .btn {
     font-weight: 600;
     letter-spacing: normal;
 }
 
 /* Input and form fields */
-.lang-en input, .lang-en textarea, .lang-en select {
+.lang-en input,
+.lang-en textarea,
+.lang-en select {
     font-family: var(--font-en);
 }
 
-.lang-sd input, .lang-sd textarea, .lang-sd select {
+.lang-sd input,
+.lang-sd textarea,
+.lang-sd select {
     font-family: var(--font-sd);
 }
 
 /* Code and monospace elements should stay monospace */
-code, pre, kbd, samp {
+code,
+pre,
+kbd,
+samp {
     font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace !important;
 }
 

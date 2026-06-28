@@ -17,8 +17,15 @@ class TranslatableContent extends Model
         'language_id',
         'field_name',
         'field_value',
+        'is_ai_translated',
+        'ai_provider',
+        'ai_model',
         'created_by',
         'updated_by',
+    ];
+
+    protected $casts = [
+        'is_ai_translated' => 'boolean',
     ];
 
     // Relationships

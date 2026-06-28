@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const translations = decodeJson(container.dataset.translations);
     const allTranslations = decodeJson(container.dataset.allTranslations);
     const chatEnabled = container.dataset.chatEnabled === 'true';
+    const passwordRequired = container.dataset.passwordRequired === 'true';
 
     // Expose translations to the component
     try {
@@ -51,6 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 currentLanguage={currentLanguage || undefined}
                 translationsMap={(window as any).__comingSoonTranslationsAll || {}}
                 chatEnabled={chatEnabled}
+                passwordRequired={passwordRequired}
             />
         </React.StrictMode>
     );

@@ -1,15 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { Head, router, Link } from '@inertiajs/react';
-import { ArrowLeft, Save, Eye, Trash2, Link as LinkIcon, Edit, Columns, MoreHorizontal, ChevronDown, ChevronUp, Menu } from 'lucide-react';
+import { toast } from 'sonner';
+import { ArrowLeft, Save, Eye, Trash2, Link as LinkIcon, Copy, Edit, Columns, MoreHorizontal, ChevronDown, ChevronUp, Menu, Image } from 'lucide-react';
 import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import RichTextEditor from '@/components/RichTextEditor';
+import DatepickerField from './partials/fields/datepicker';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -26,6 +27,22 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { CategoryPicker } from '@/components/CategoryPicker';
+import { TagPicker } from '@/components/TagPicker';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+const MdxRichTextEditor = lazy(() => import('@/components/MdxRichTextEditor'));
+
+function MdxEditorFallback() {
+  return (
+    <div
+      className="flex min-h-[320px] items-center justify-center rounded-md border bg-muted/30 text-sm text-muted-foreground"
+      aria-busy="true"
+    >
+      Loading editor…
+    </div>
+  );
+}
 
 interface ContentTypeData {
   id: number;
@@ -35,8 +52,11 @@ interface ContentTypeData {
   plural_name: string;
   kind: 'collection' | 'single';
   is_translatable: boolean;
+  supports_categories: boolean;
+  supports_tags: boolean;
   frontend_slug?: string;
   pagebuilder_enabled: boolean;
+  is_frontend_enabled?: boolean;
 }
 
 interface FieldData {
@@ -54,6 +74,71 @@ interface FieldData {
     type: 'single' | 'double' | 'standalone' | '1' | '2' | '3' | '4' | '5' | '6';
     position?: number;
   };
+}
+
+/** Types that can hold locale-specific copy when the content type is translatable, even if the field was not toggled in the builder. */
+const LOCALE_OVERRIDABLE_FIELD_TYPES = new Set(['text', 'textarea', 'richtext', 'email', 'json']);
+
+function isFieldEligibleForLocaleOverrides(field: FieldData, contentType: ContentTypeData): boolean {
+  if (!contentType.is_translatable) {
+    return false;
+  }
+  if (field.api_id === 'slug') {
+    return false;
+  }
+  if (field.api_id === 'featured_image' || field.api_id === 'featuredimage') {
+    return false;
+  }
+  if (field.is_translatable) {
+    return true;
+  }
+  return LOCALE_OVERRIDABLE_FIELD_TYPES.has(field.type);
+}
+
+interface TranslationLanguage {
+  id: number;
+  code: string;
+  name: string;
+  native_name?: string | null;
+  locale?: string | null;
+  is_rtl: boolean;
+  /** True when this row is the frontend default in Language settings (primary tab). */
+  is_frontend_default?: boolean;
+}
+
+function buildInitialLocaleTranslations(
+  fields: FieldData[],
+  translationLanguages: TranslationLanguage[],
+  defaultLanguageCode: string,
+  entryTranslations: Record<string, Record<string, string>>,
+  contentType: ContentTypeData,
+): Record<string, Record<string, unknown>> {
+  const seed: Record<string, Record<string, unknown>> = {};
+  const secondary = translationLanguages.filter((l) => l.code !== defaultLanguageCode);
+  for (const lang of secondary) {
+    seed[lang.code] = { ...(entryTranslations[lang.code] || {}) };
+    for (const field of fields) {
+      if (!isFieldEligibleForLocaleOverrides(field, contentType)) {
+        continue;
+      }
+      const raw = seed[lang.code][field.api_id];
+      if (raw === undefined) {
+        continue;
+      }
+      if (field.type === 'boolean' && typeof raw === 'string') {
+        seed[lang.code][field.api_id] = raw === '1' || raw === 'true';
+        continue;
+      }
+      if (typeof raw === 'string' && ['image', 'gallery', 'relation', 'json'].includes(field.type)) {
+        try {
+          seed[lang.code][field.api_id] = JSON.parse(raw);
+        } catch {
+          /* keep string */
+        }
+      }
+    }
+  }
+  return seed;
 }
 
 interface ContainerColumn {
@@ -83,7 +168,16 @@ interface EntryData {
   updated_by_name?: string;
   published_by_name?: string;
   featured_image?: string;
+  featuredimage?: string;
   [key: string]: unknown;
+}
+
+function pickEntryFeaturedImageUrl(entry: EntryData): string | null {
+  const a = entry.featured_image;
+  const b = entry.featuredimage;
+  if (typeof a === 'string' && a.trim()) return a;
+  if (typeof b === 'string' && b.trim()) return b;
+  return null;
 }
 
 interface Props {
@@ -91,6 +185,15 @@ interface Props {
   fields: FieldData[];
   entry: EntryData;
   container_settings?: ContainerLayout;
+  categories?: any[];
+  tags?: any[];
+  selectedCategoryIds?: number[];
+  selectedTagIds?: number[];
+  translationLanguages?: TranslationLanguage[];
+  defaultLanguageCode?: string;
+  entryTranslations?: Record<string, Record<string, string>>;
+  collection_allow_comments?: boolean;
+  entry_supports_comments_override?: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   auth: any;
 }
@@ -105,11 +208,39 @@ function SeoMetaPreview({ title, description, url }: { title: string; descriptio
   );
 }
 
-export default function EditContentManager({ contentType, fields, entry, container_settings, auth }: Props) {
+function normalizeCommentsOverride(entry: EntryData): 'inherit' | 'show' | 'hide' {
+  const r = entry.comments_override;
+  if (r === 'show' || r === 'hide') {
+    return r;
+  }
+  return 'inherit';
+}
+
+export default function EditContentManager({
+  contentType,
+  fields,
+  entry,
+  container_settings,
+  categories,
+  tags,
+  selectedCategoryIds,
+  selectedTagIds,
+  auth,
+  translationLanguages = [],
+  defaultLanguageCode = 'en',
+  entryTranslations = {},
+  collection_allow_comments = true,
+  entry_supports_comments_override = false,
+}: Props) {
+  const initialFeaturedUrl = pickEntryFeaturedImageUrl(entry);
   const [formData, setFormData] = useState<Record<string, unknown>>({
     ...entry,
     status: entry.status || 'draft',
-    featured_image: entry.featured_image || null
+    featured_image: initialFeaturedUrl,
+    featuredimage: initialFeaturedUrl,
+    category_ids: selectedCategoryIds || [],
+    tag_ids: selectedTagIds || [],
+    comments_override: normalizeCommentsOverride(entry),
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -118,6 +249,88 @@ export default function EditContentManager({ contentType, fields, entry, contain
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
   const [isInformationOpen, setIsInformationOpen] = useState(false);
+
+  const formDataRef = useRef<Record<string, unknown>>(formData);
+  const featuredAutoSaveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    formDataRef.current = formData;
+  }, [formData]);
+
+  useEffect(() => {
+    return () => {
+      if (featuredAutoSaveTimerRef.current !== null) {
+        window.clearTimeout(featuredAutoSaveTimerRef.current);
+      }
+    };
+  }, []);
+
+  const secondaryLanguages = useMemo(
+    () => translationLanguages.filter((l) => l.code !== defaultLanguageCode),
+    [translationLanguages, defaultLanguageCode],
+  );
+
+  const primaryLanguageMeta = useMemo(
+    () => translationLanguages.find((l) => l.code === defaultLanguageCode),
+    [translationLanguages, defaultLanguageCode],
+  );
+
+  const primaryTabLabel = useMemo(() => {
+    return primaryLanguageMeta?.native_name || primaryLanguageMeta?.name || defaultLanguageCode;
+  }, [primaryLanguageMeta, defaultLanguageCode]);
+
+  const seoPreviewUrl = useMemo(() => {
+    const segment = String(manualSlug || (formData.slug as string) || entry.slug || entry.id || '')
+      .trim()
+      .replace(/^\/+/, '')
+      .replace(/\/+$/, '');
+    const base = `${window.location.origin}/${contentType.frontend_slug || contentType.api_id}`;
+    return segment ? `${base}/${segment}` : base;
+  }, [manualSlug, formData.slug, entry.slug, entry.id, contentType.frontend_slug, contentType.api_id]);
+
+  const [localeTranslations, setLocaleTranslations] = useState<Record<string, Record<string, unknown>>>(() =>
+    buildInitialLocaleTranslations(fields, translationLanguages, defaultLanguageCode, entryTranslations, contentType),
+  );
+
+  useEffect(() => {
+    setLocaleTranslations(
+      buildInitialLocaleTranslations(fields, translationLanguages, defaultLanguageCode, entryTranslations, contentType),
+    );
+    // Re-sync when server entry changes (e.g. after save); avoid depending on `fields` reference churn
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry.id, entry.updated_at, contentType.api_id, contentType.is_translatable, defaultLanguageCode, translationLanguages, entryTranslations]);
+
+  const handleTranslationFieldChange = (langCode: string, apiId: string, value: unknown) => {
+    setLocaleTranslations((prev) => ({
+      ...prev,
+      [langCode]: {
+        ...(prev[langCode] || {}),
+        [apiId]: value,
+      },
+    }));
+  };
+
+  const serializeLocaleTranslationsForSubmit = useCallback((): Record<string, Record<string, unknown>> => {
+    const out: Record<string, Record<string, unknown>> = {};
+    for (const lang of secondaryLanguages) {
+      const slice = localeTranslations[lang.code] || {};
+      out[lang.code] = {};
+      for (const field of fields) {
+        if (!isFieldEligibleForLocaleOverrides(field, contentType)) {
+          continue;
+        }
+        if (!Object.prototype.hasOwnProperty.call(slice, field.api_id)) {
+          continue;
+        }
+        const v = slice[field.api_id];
+        if (v === undefined || v === null) {
+          continue;
+        }
+        out[lang.code][field.api_id] = v;
+      }
+    }
+    return out;
+  }, [secondaryLanguages, localeTranslations, fields, contentType]);
 
   // Generate slug from title (for reference only, not auto-update in edit mode)
   const generateSlug = (title: string): string => {
@@ -154,12 +367,58 @@ export default function EditContentManager({ contentType, fields, entry, contain
     }
   };
 
-  // Handle featured image change
+  /** Persist current form (including featured image) via the same update route as “Update”. */
+  const persistEntryFromRef = useCallback(() => {
+    const data = formDataRef.current;
+    const status = (data.status as string) || entry.status || 'draft';
+    const submitData = {
+      ...data,
+      status,
+      _method: 'PUT' as const,
+      ...(contentType.is_translatable ? { locale_translations: serializeLocaleTranslationsForSubmit() } : {}),
+    };
+
+    router.post(route('admin.content-manager.collection.update', [contentType.api_id, entry.id]), submitData as never, {
+      preserveScroll: true,
+      onError: (errs) => {
+        setErrors(errs);
+        toast.error('Could not save your changes. Fix any errors above and try again.');
+      },
+      onSuccess: () => {
+        const raw = formDataRef.current.featured_image ?? formDataRef.current.featuredimage;
+        const hasImage = typeof raw === 'string' && raw.trim() !== '';
+        toast.success(hasImage ? 'Featured image updated.' : 'Featured image removed.');
+      },
+    });
+  }, [
+    contentType.api_id,
+    contentType.is_translatable,
+    entry.id,
+    entry.status,
+    serializeLocaleTranslationsForSubmit,
+  ]);
+
+  // Handle featured image change (sync both possible column / field api_ids) + auto-save on edit screen
   const handleFeaturedImageChange = (value: string | null) => {
-    setFormData(prev => ({
-      ...prev,
-      featured_image: value
-    }));
+    setFormData((prev) => {
+      const next = { ...prev, featured_image: value, featuredimage: value };
+      formDataRef.current = next;
+      return next;
+    });
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next.featured_image;
+      delete next.featuredimage;
+      return next;
+    });
+
+    if (featuredAutoSaveTimerRef.current !== null) {
+      window.clearTimeout(featuredAutoSaveTimerRef.current);
+    }
+    featuredAutoSaveTimerRef.current = window.setTimeout(() => {
+      featuredAutoSaveTimerRef.current = null;
+      persistEntryFromRef();
+    }, 400);
   };
 
   // Handle manual slug editing in edit mode
@@ -178,17 +437,30 @@ export default function EditContentManager({ contentType, fields, entry, contain
     const submitData = {
       ...formData,
       status,
-      _method: 'PUT'
+      _method: 'PUT',
+      ...(contentType.is_translatable ? { locale_translations: serializeLocaleTranslationsForSubmit() } : {}),
     };
 
-    router.post(route('admin.content-manager.collection.update', [contentType.api_id, entry.id]), submitData, {
+    router.post(route('admin.content-manager.collection.update', [contentType.api_id, entry.id]), submitData as never, {
+      preserveScroll: true,
       onError: (errors) => {
         setErrors(errors);
         setIsSubmitting(false);
+        toast.error('Failed to save. Please check the form for errors.');
       },
       onSuccess: () => {
         setIsSubmitting(false);
-      }
+
+        const isPublishing = status === 'published' && entry.status !== 'published';
+        const isUpdating = status === 'published' && entry.status === 'published';
+
+        let message = 'Saved successfully!';
+        if (isPublishing) message = 'Published successfully!';
+        if (isUpdating) message = 'Updated successfully!';
+        if (status === 'draft') message = 'Draft saved successfully!';
+
+        toast.success(message);
+      },
     });
   };
 
@@ -229,28 +501,57 @@ export default function EditContentManager({ contentType, fields, entry, contain
                 <p className="text-sm text-red-500">{typeof errors[field.api_id] === 'string' ? errors[field.api_id] : ''}</p>
               )}
               
-              {/* Inline URL with editable slug */}
+              {/* Inline URL with editable slug — LTR so layout matches under RTL page direction */}
               <div className="space-y-2">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="text-muted-foreground flex items-center gap-1">
-                    <LinkIcon className="h-3 w-3" />
-                    Public URL: {window.location.origin}/{contentType.frontend_slug || contentType.api_id}/
-                  </span>
-                  <div className="relative flex-1">
-                    <Input
-                      type="text"
-                      value={typeof slugValue === 'string' ? slugValue : ''}
-                      onChange={(e) => handleSlugChange(e.target.value)}
-                      placeholder="your-slug"
-                      className={`h-8 text-sm ${slugError ? 'border-red-500' : ''}`}
-                      readOnly={!isSlugEditing}
-                      onClick={() => !isSlugEditing && setIsSlugEditing(true)}
-                    />
-                    {!isSlugEditing && (
-                      <div className="absolute inset-0 bg-gray-100 dark:bg-gray-800 rounded-md flex items-center px-3 text-sm text-muted-foreground cursor-pointer" onClick={() => setIsSlugEditing(true)}>
-                        {slugValue || 'Click to edit slug'}
-                      </div>
-                    )}
+                <div dir="ltr" className="text-left">
+                  <div className="flex flex-row items-center gap-2 text-xs">
+                    <span className="text-muted-foreground flex shrink-0 items-center gap-1 whitespace-nowrap">
+                      <LinkIcon className="h-3 w-3" />
+                      Public URL: {window.location.origin}/{contentType.frontend_slug || contentType.api_id}/
+                    </span>
+                    <div className="relative min-w-0 flex-1">
+                      <Input
+                        type="text"
+                        value={typeof slugValue === 'string' ? slugValue : ''}
+                        onChange={(e) => handleSlugChange(e.target.value)}
+                        placeholder="your-slug"
+                        className={`h-8 text-left text-sm ${slugError ? 'border-red-500' : ''}`}
+                        readOnly={!isSlugEditing}
+                        onClick={() => !isSlugEditing && setIsSlugEditing(true)}
+                      />
+                      {!isSlugEditing && (
+                        <div
+                          className="absolute inset-0 flex items-center rounded-md bg-gray-100 px-3 text-left text-sm text-muted-foreground cursor-pointer dark:bg-gray-800"
+                          onClick={() => setIsSlugEditing(true)}
+                        >
+                          {typeof slugValue === 'string' && slugValue ? slugValue : 'Click to edit slug'}
+                        </div>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+                      title="Copy public URL"
+                      onClick={async () => {
+                        const segment = String(slugValue ?? '')
+                          .trim()
+                          .replace(/^\/+/, '')
+                          .replace(/\/+$/, '');
+                        const base = `${window.location.origin}/${contentType.frontend_slug || contentType.api_id}`;
+                        const url = segment ? `${base}/${segment}` : base;
+                        try {
+                          await navigator.clipboard.writeText(url);
+                          toast.success('URL copied to clipboard');
+                        } catch {
+                          toast.error('Could not copy URL');
+                        }
+                      }}
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      <span className="sr-only">Copy public URL</span>
+                    </Button>
                   </div>
                 </div>
                 {slugError && (
@@ -286,18 +587,40 @@ export default function EditContentManager({ contentType, fields, entry, contain
         // Skip rendering slug field separately since it's now inline with title
         return null;
 
+      case 'excerpt':
       case 'textarea':
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label htmlFor={field.api_id} className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+              {formatFieldName(field.name)}
+              {field.is_required && <Badge variant="destructive" className="text-xs">Required</Badge>}
+            </Label>
+            <Textarea
+              id={field.api_id}
+              value={(value as string) || ''}
+              onChange={(e) => handleFieldChange(field.api_id, e.target.value)}
+              placeholder={`Enter ${field.name.toLowerCase()}`}
+              className={hasError ? 'border-red-500' : ''}
+              rows={field.type === 'excerpt' ? 3 : 6}
+            />
+            {hasError && (
+              <p className="text-sm text-red-500">{typeof errors[field.api_id] === 'string' ? errors[field.api_id] : ''}</p>
+            )}
+          </div>
+        );
+
       case 'richtext':
         return (
-          <RichTextEditor
-            key={field.id || field.api_id}
-            value={value as string || ''}
-            onChange={(newValue) => handleFieldChange(field.api_id, newValue)}
-            label={formatFieldName(field.name)}
-            required={field.is_required}
-            error={hasError ? (errors[field.api_id] as string) : undefined}
-            placeholder={`Enter ${field.name.toLowerCase()}`}
-          />
+          <Suspense key={field.id || field.api_id} fallback={<MdxEditorFallback />}>
+            <MdxRichTextEditor
+              value={value as string || ''}
+              onChange={(newValue: string) => handleFieldChange(field.api_id, newValue)}
+              label={formatFieldName(field.name)}
+              required={field.is_required}
+              error={hasError ? (errors[field.api_id] as string) : undefined}
+              placeholder={`Enter ${field.name.toLowerCase()}`}
+            />
+          </Suspense>
         );
 
       case 'number':
@@ -332,13 +655,13 @@ export default function EditContentManager({ contentType, fields, entry, contain
               {field.is_required && <Badge variant="destructive" className="text-xs">Required</Badge>}
             </Label>
             <div className="flex items-center space-x-2">
-              <Switch
+              <ModernToggle
                 id={field.api_id}
                 checked={Boolean(value)}
                 onCheckedChange={(checked) => handleFieldChange(field.api_id, checked)}
               />
               <Label htmlFor={field.api_id} className="text-sm text-muted-foreground">
-                {Boolean(value) ? 'Enabled' : 'Disabled'}
+                {value ? 'Enabled' : 'Disabled'}
               </Label>
             </div>
             {hasError && (
@@ -354,16 +677,14 @@ export default function EditContentManager({ contentType, fields, entry, contain
               {formatFieldName(field.name)}
               {field.is_required && <Badge variant="destructive" className="text-xs">Required</Badge>}
             </Label>
-            <Input
+            <DatepickerField
               id={field.api_id}
-              type="date"
+              inline
               value={String(value || '')}
-              onChange={(e) => handleFieldChange(field.api_id, e.target.value)}
-              className={hasError ? 'border-red-500' : ''}
+              onChange={(v) => handleFieldChange(field.api_id, v)}
+              error={hasError ? (errors[field.api_id] as string) : undefined}
+              showTimeSelect={false}
             />
-            {hasError && (
-              <p className="text-sm text-red-500">{errors[field.api_id]}</p>
-            )}
           </div>
         );
 
@@ -374,9 +695,27 @@ export default function EditContentManager({ contentType, fields, entry, contain
               {formatFieldName(field.name)}
               {field.is_required && <Badge variant="destructive" className="text-xs">Required</Badge>}
             </Label>
+            <DatepickerField
+              id={field.api_id}
+              inline
+              value={String(value || '')}
+              onChange={(v) => handleFieldChange(field.api_id, v)}
+              error={hasError ? (errors[field.api_id] as string) : undefined}
+              showTimeSelect
+            />
+          </div>
+        );
+
+      case 'time':
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label htmlFor={field.api_id} className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+              {formatFieldName(field.name)}
+              {field.is_required && <Badge variant="destructive" className="text-xs">Required</Badge>}
+            </Label>
             <Input
               id={field.api_id}
-              type="datetime-local"
+              type="time"
               value={String(value || '')}
               onChange={(e) => handleFieldChange(field.api_id, e.target.value)}
               className={hasError ? 'border-red-500' : ''}
@@ -542,6 +881,272 @@ export default function EditContentManager({ contentType, fields, entry, contain
     }
   };
 
+  const renderTranslationField = (field: FieldData, langCode: string): React.ReactNode => {
+    if (field.api_id === 'slug') {
+      return null;
+    }
+    const value = localeTranslations[langCode]?.[field.api_id];
+    const onCh = (v: unknown) => handleTranslationFieldChange(langCode, field.api_id, v);
+
+    switch (field.type) {
+      case 'text':
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label htmlFor={`${langCode}-${field.api_id}`} className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+              {formatFieldName(field.name)}
+              <Badge variant="outline" className="text-xs font-normal">
+                Translation
+              </Badge>
+            </Label>
+            <Input
+              id={`${langCode}-${field.api_id}`}
+              type="text"
+              value={(value as string) || ''}
+              onChange={(e) => onCh(e.target.value)}
+              placeholder={`${field.name} (${langCode})`}
+              dir="auto"
+            />
+          </div>
+        );
+
+      case 'excerpt':
+      case 'textarea':
+        return (
+          <div key={`${langCode}-${field.id || field.api_id}`} className="space-y-2">
+            <Label htmlFor={`${langCode}-${field.api_id}`} className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+              {formatFieldName(field.name)}
+              <Badge variant="outline" className="text-xs font-normal">
+                Translation
+              </Badge>
+            </Label>
+            <Textarea
+              id={`${langCode}-${field.api_id}`}
+              value={(value as string) || ''}
+              onChange={(e) => onCh(e.target.value)}
+              placeholder={`${field.name} (${langCode})`}
+              dir="auto"
+              rows={field.type === 'excerpt' ? 3 : 6}
+            />
+          </div>
+        );
+
+      case 'richtext':
+        return (
+          <Suspense key={`${langCode}-${field.id || field.api_id}`} fallback={<MdxEditorFallback />}>
+            <MdxRichTextEditor
+              value={(value as string) || ''}
+              onChange={(newValue: string) => onCh(newValue)}
+              label={formatFieldName(field.name)}
+              required={false}
+              placeholder={`${field.name} (${langCode})`}
+            />
+          </Suspense>
+        );
+
+      case 'number':
+      case 'integer':
+      case 'decimal':
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label htmlFor={`${langCode}-${field.api_id}`} className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+              {formatFieldName(field.name)}
+            </Label>
+            <Input
+              id={`${langCode}-${field.api_id}`}
+              type="number"
+              value={value === undefined || value === '' ? '' : String(value)}
+              onChange={(e) => onCh(e.target.value === '' ? '' : Number(e.target.value))}
+              step={field.type === 'decimal' ? '0.01' : '1'}
+            />
+          </div>
+        );
+
+      case 'boolean':
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label htmlFor={`${langCode}-${field.api_id}`} className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+              {formatFieldName(field.name)}
+            </Label>
+            <div className="flex items-center space-x-2">
+              <ModernToggle id={`${langCode}-${field.api_id}`} checked={Boolean(value)} onCheckedChange={(checked) => onCh(checked)} />
+            </div>
+          </div>
+        );
+
+      case 'date':
+        return (
+          <div key={`${langCode}-${field.id || field.api_id}`} className="space-y-2">
+            <Label htmlFor={`${langCode}-${field.api_id}`} className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+              {formatFieldName(field.name)}
+              <Badge variant="outline" className="text-xs font-normal">
+                Translation
+              </Badge>
+            </Label>
+            <DatepickerField
+              id={`${langCode}-${field.api_id}`}
+              inline
+              value={String(value ?? '')}
+              onChange={(v) => onCh(v)}
+              showTimeSelect={false}
+            />
+          </div>
+        );
+
+      case 'datetime':
+        return (
+          <div key={`${langCode}-${field.id || field.api_id}`} className="space-y-2">
+            <Label htmlFor={`${langCode}-${field.api_id}`} className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+              {formatFieldName(field.name)}
+              <Badge variant="outline" className="text-xs font-normal">
+                Translation
+              </Badge>
+            </Label>
+            <DatepickerField
+              id={`${langCode}-${field.api_id}`}
+              inline
+              value={String(value ?? '')}
+              onChange={(v) => onCh(v)}
+              showTimeSelect
+            />
+          </div>
+        );
+
+      case 'email':
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label htmlFor={`${langCode}-${field.api_id}`}>{formatFieldName(field.name)}</Label>
+            <Input
+              id={`${langCode}-${field.api_id}`}
+              type="email"
+              value={String(value ?? '')}
+              onChange={(e) => onCh(e.target.value)}
+            />
+          </div>
+        );
+
+      case 'enumeration': {
+        const options = (field.options as { values?: string[] }) || { values: [] };
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label>{formatFieldName(field.name)}</Label>
+            <Select value={String(value ?? '')} onValueChange={(v) => onCh(v)}>
+              <SelectTrigger>
+                <SelectValue placeholder={`Select ${field.name}`} />
+              </SelectTrigger>
+              <SelectContent>
+                {options.values?.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        );
+      }
+
+      case 'json':
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label htmlFor={`${langCode}-${field.api_id}`}>{formatFieldName(field.name)}</Label>
+            <Textarea
+              id={`${langCode}-${field.api_id}`}
+              value={typeof value === 'string' ? value : JSON.stringify(value || {}, null, 2)}
+              onChange={(e) => {
+                try {
+                  onCh(JSON.parse(e.target.value));
+                } catch {
+                  onCh(e.target.value);
+                }
+              }}
+              rows={6}
+            />
+          </div>
+        );
+
+      case 'image':
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label>{formatFieldName(field.name)}</Label>
+            <MediaPicker
+              value={value as never}
+              onChange={(mediaItem) => onCh(mediaItem)}
+              label={`Select ${field.name} (${langCode})`}
+            />
+          </div>
+        );
+
+      case 'gallery':
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label>{formatFieldName(field.name)}</Label>
+            <MediaPicker
+              value={value as never}
+              onChange={(mediaItems) => onCh(mediaItems)}
+              multiple
+              label={`Select ${field.name} (${langCode})`}
+            />
+          </div>
+        );
+
+      case 'relation':
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label>{formatFieldName(field.name)}</Label>
+            <RelationPicker
+              value={value as never}
+              onChange={(selected) => onCh(selected)}
+              targetContentType={field.options?.content_type as string}
+              displayField="title"
+              multiple={field.options?.multiple as boolean}
+              label={`Select ${field.name} (${langCode})`}
+            />
+          </div>
+        );
+
+      default:
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label htmlFor={`${langCode}-${field.api_id}`} className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+              {formatFieldName(field.name)}
+              <Badge variant="outline" className="text-xs">
+                {field.type}
+              </Badge>
+            </Label>
+            <Input
+              id={`${langCode}-${field.api_id}`}
+              type="text"
+              value={(value as string) || ''}
+              onChange={(e) => onCh(e.target.value)}
+            />
+          </div>
+        );
+    }
+  };
+
+  const renderTranslationLocaleFields = (lang: TranslationLanguage) => {
+    const list = fields.filter((f) => isFieldEligibleForLocaleOverrides(f, contentType));
+    if (list.length === 0) {
+      return (
+        <Alert className="border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+          <AlertDescription>
+            No fields can be overridden for this locale. Text, rich text, and similar fields are included automatically when the content
+            type has translations enabled; media and relations must be marked translatable in the content type builder.
+          </AlertDescription>
+        </Alert>
+      );
+    }
+    return (
+      <div className="space-y-4" dir={lang.is_rtl ? 'rtl' : 'ltr'}>
+        <p className="text-xs text-muted-foreground">
+          Overrides for <span className="font-medium text-foreground">{lang.native_name || lang.name}</span> ({lang.locale || lang.code}). The
+          frontend default locale is edited on the primary tab and stored on the main row; save once to persist every tab.
+        </p>
+        {list.map((f) => renderTranslationField(f, lang.code))}
+      </div>
+    );
+  };
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleString();
   };
@@ -593,6 +1198,8 @@ export default function EditContentManager({ contentType, fields, entry, contain
     );
   };
 
+  const showTranslationTabs = contentType.is_translatable && secondaryLanguages.length > 0;
+
   const breadcrumbs = [
     { title: 'Dashboard', href: route('admin.dashboard') },
     { title: 'Content Types', href: route('admin.content-types.index') },
@@ -627,28 +1234,55 @@ export default function EditContentManager({ contentType, fields, entry, contain
               </div>
               
               <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleSubmit('draft')}
-                  disabled={isSubmitting}
-                  className="flex-1 h-8 text-xs font-medium bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200"
-                >
-                  <Save className="h-3 w-3 mr-1" />
-                  <span className="hidden sm:inline">Draft</span>
-                  <span className="sm:hidden">Save</span>
-                </Button>
+                {entry.status === 'published' ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleSubmit('draft')}
+                    disabled={isSubmitting}
+                    className="flex-1 h-8 text-xs font-medium bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200"
+                  >
+                    <Save className="h-3 w-3 mr-1" />
+                    <span className="hidden sm:inline">Draft</span>
+                    <span className="sm:hidden">Draft</span>
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleSubmit('draft')}
+                    disabled={isSubmitting}
+                    className="flex-1 h-8 text-xs font-medium bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200"
+                  >
+                    <Save className="h-3 w-3 mr-1" />
+                    <span className="hidden sm:inline">Save Draft</span>
+                    <span className="sm:hidden">Save</span>
+                  </Button>
+                )}
                 
-                <Button
-                  size="sm"
-                  onClick={() => handleSubmit('published')}
-                  disabled={isSubmitting}
-                  className="flex-1 h-8 text-xs font-medium transition-all duration-200"
-                >
-                  <Eye className="h-3 w-3 mr-1" />
-                  <span className="hidden sm:inline">Publish</span>
-                  <span className="sm:hidden">Publish</span>
-                </Button>
+                {entry.status === 'draft' ? (
+                  <Button
+                    size="sm"
+                    onClick={() => handleSubmit('published')}
+                    disabled={isSubmitting}
+                    className="flex-1 h-8 text-xs font-medium transition-all duration-200"
+                  >
+                    <Eye className="h-3 w-3 mr-1" />
+                    <span className="hidden sm:inline">Publish</span>
+                    <span className="sm:hidden">Publish</span>
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    onClick={() => handleSubmit('published')}
+                    disabled={isSubmitting}
+                    className="flex-1 h-8 text-xs font-medium transition-all duration-200"
+                  >
+                    <Save className="h-3 w-3 mr-1" />
+                    <span className="hidden sm:inline">Update</span>
+                    <span className="sm:hidden">Update</span>
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -682,6 +1316,56 @@ export default function EditContentManager({ contentType, fields, entry, contain
                     </SelectContent>
                   </Select>
                 </div>
+
+                <div className="h-px bg-slate-200 dark:bg-slate-700"></div>
+
+                <div>
+                  <Label className="text-xs font-medium text-slate-600 dark:text-slate-400 uppercase tracking-wide">
+                    Published At
+                  </Label>
+                  <p className="text-[0.65rem] text-muted-foreground mt-0.5 mb-1.5 leading-snug">
+                    Set once on first publish. Override manually if needed.
+                  </p>
+                  <input
+                    type="datetime-local"
+                    className="mt-1 h-7 w-full rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-slate-400"
+                    value={
+                      formData.published_at
+                        ? String(formData.published_at).slice(0, 16).replace(' ', 'T')
+                        : ''
+                    }
+                    onChange={(e) => handleFieldChange('published_at', e.target.value || null)}
+                  />
+                </div>
+
+                {contentType.is_frontend_enabled && entry_supports_comments_override ? (
+                  <>
+                    <div className="h-px bg-slate-200 dark:bg-slate-700"></div>
+                    <div>
+                      <Label className="text-xs font-medium text-slate-600 dark:text-slate-400 uppercase tracking-wide">
+                        Chat / comments widget
+                      </Label>
+                      <p className="text-[0.65rem] text-muted-foreground mt-1 mb-2 leading-snug">
+                        Collection default is{' '}
+                        <span className="font-medium text-slate-700 dark:text-slate-300">{collection_allow_comments ? 'shown' : 'hidden'}</span>.
+                        Override for this page only.
+                      </p>
+                      <Select
+                        value={(formData.comments_override as string) || 'inherit'}
+                        onValueChange={(value) => handleFieldChange('comments_override', value)}
+                      >
+                        <SelectTrigger className="mt-1 h-7 text-xs border-slate-200 dark:border-slate-600">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="inherit">Use collection default</SelectItem>
+                          <SelectItem value="show">Show widget</SelectItem>
+                          <SelectItem value="hide">Hide widget</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </>
+                ) : null}
 
                 <div className="h-px bg-slate-200 dark:bg-slate-700"></div>
 
@@ -732,7 +1416,9 @@ export default function EditContentManager({ contentType, fields, entry, contain
                     <div>
                       <p className="text-xs font-medium text-slate-900 dark:text-slate-100">Multilingual Support</p>
                       <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                        This content type supports multiple languages. You can create translations after saving.
+                        Tabs follow <span className="font-medium text-foreground">Frontend active</span> languages. The primary tab is your{' '}
+                        <span className="font-medium text-foreground">Frontend default</span> (see Language settings); that locale is stored on
+                        the content row. Other frontend locales use translation overrides.
                       </p>
                     </div>
                   </div>
@@ -740,16 +1426,60 @@ export default function EditContentManager({ contentType, fields, entry, contain
               </div>
             )}
 
+            {/* Categories Card - Modern */}
+            {contentType.supports_categories && categories && (
+              <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 uppercase tracking-wide">Categories</h3>
+                </div>
+                <div className="p-3 sm:p-4">
+                  <CategoryPicker
+                    categories={categories}
+                    selectedIds={formData.category_ids as number[] || []}
+                    onChange={(ids) => handleFieldChange('category_ids', ids)}
+                    placeholder="Select categories"
+                  />
+                  {errors.category_ids && (
+                    <p className="text-xs text-red-500 mt-1">{errors.category_ids}</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Tags Card - Modern */}
+            {contentType.supports_tags && tags && (
+              <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 uppercase tracking-wide">Tags</h3>
+                </div>
+                <div className="p-3 sm:p-4">
+                  <TagPicker
+                    tags={tags}
+                    selectedIds={formData.tag_ids as number[] || []}
+                    onChange={(ids) => handleFieldChange('tag_ids', ids)}
+                    placeholder="Select tags"
+                  />
+                  {errors.tag_ids && (
+                    <p className="text-xs text-red-500 mt-1">{errors.tag_ids}</p>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Featured Image - Modern */}
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
               <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 uppercase tracking-wide">Featured Image</h3>
+                <h3 className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100 uppercase tracking-wide">
+                  <Image className="h-4 w-4 shrink-0 text-blue-500" aria-hidden />
+                  <span>Featured Image</span>
+                </h3>
               </div>
               <div className="p-3 sm:p-4">
-                <FeaturedImage 
-                  value={formData.featured_image as string | null}
+                <FeaturedImage
+                  value={(formData.featured_image ?? formData.featuredimage) as string | null}
                   onChange={handleFeaturedImageChange}
-                  error={errors.featured_image}
+                  error={errors.featured_image || errors.featuredimage}
+                  quietLibrarySelect
                 />
               </div>
             </div>
@@ -790,8 +1520,61 @@ export default function EditContentManager({ contentType, fields, entry, contain
                       Add fields in the Content-Type Builder to start creating content.
                     </AlertDescription>
                   </Alert>
+                ) : showTranslationTabs ? (
+                  <Tabs defaultValue="primary" className="w-full">
+                    <TabsList className="mb-4 flex h-auto flex-wrap items-center justify-start gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+                      <TabsTrigger
+                        value="primary"
+                        className="rounded-md px-3 py-2 text-xs font-medium data-[state=active]:bg-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-slate-900"
+                      >
+                        <span className="inline-flex flex-wrap items-center gap-1">
+                          {primaryTabLabel}
+                          <span className="text-muted-foreground">({primaryLanguageMeta?.locale || defaultLanguageCode})</span>
+                          <Badge
+                            variant="secondary"
+                            className="h-5 rounded-md border-amber-200/80 bg-amber-100 px-1.5 text-[10px] font-medium text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-100"
+                          >
+                            Default
+                          </Badge>
+                        </span>
+                      </TabsTrigger>
+                      {secondaryLanguages.map((lang) => (
+                        <TabsTrigger
+                          key={lang.code}
+                          value={lang.code}
+                          className="rounded-md px-3 py-2 text-xs font-medium data-[state=active]:bg-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-slate-900"
+                        >
+                          <span className="inline-flex flex-wrap items-center gap-1">
+                            {lang.native_name || lang.name}
+                            <span className="text-muted-foreground">({lang.locale || lang.code})</span>
+                          </span>
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                    <TabsContent value="primary" className="mt-0 space-y-4 focus-visible:outline-none">
+                      <div
+                        className="space-y-4"
+                        dir={primaryLanguageMeta?.is_rtl ? 'rtl' : 'ltr'}
+                      >
+                        {renderFields()}
+                      </div>
+                    </TabsContent>
+                    {secondaryLanguages.map((lang) => (
+                      <TabsContent key={lang.code} value={lang.code} className="mt-0 focus-visible:outline-none">
+                        {renderTranslationLocaleFields(lang)}
+                      </TabsContent>
+                    ))}
+                  </Tabs>
                 ) : (
                   <div className="space-y-4">
+                    {contentType.is_translatable && secondaryLanguages.length === 0 && (
+                      <Alert className="border-amber-200 bg-amber-50 dark:border-amber-900/40 dark:bg-amber-950/30">
+                        <AlertDescription className="text-xs text-amber-900 dark:text-amber-100/90">
+                          Enable at least two languages as <span className="font-medium">Frontend active</span> in Language settings to unlock
+                          tabs. Mark one as <span className="font-medium">Frontend default</span> for the primary editor tab.
+                        </AlertDescription>
+                      </Alert>
+                    )}
                     {renderFields()}
                   </div>
                 )}
@@ -816,9 +1599,29 @@ export default function EditContentManager({ contentType, fields, entry, contain
                 </div>
                 <div className="p-3 sm:p-4">
                   <div className="border rounded-lg bg-white dark:bg-neutral-900 p-3 sm:p-4 shadow-sm max-w-2xl">
-                    {/* Editable URL preview */}
-                    <div className="text-xs text-blue-700 truncate mb-2 font-medium">
-                      {`${window.location.origin}/${formData.slug || entry.slug || entry.id}`}
+                    {/* Editable URL preview — LTR regardless of page RTL */}
+                    <div dir="ltr" className="mb-2 flex items-center gap-1 text-left">
+                      <div className="min-w-0 flex-1 truncate text-xs font-medium text-blue-700">
+                        {seoPreviewUrl}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 shrink-0 text-blue-700 hover:text-blue-800"
+                        title="Copy public URL"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(seoPreviewUrl);
+                            toast.success('URL copied to clipboard');
+                          } catch {
+                            toast.error('Could not copy URL');
+                          }
+                        }}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        <span className="sr-only">Copy public URL</span>
+                      </Button>
                     </div>
                     {/* Editable Meta Title */}
                     <Input
@@ -895,25 +1698,51 @@ export default function EditContentManager({ contentType, fields, entry, contain
         {/* Mobile Action Sheet */}
         <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 p-4">
           <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleSubmit('draft')}
-              disabled={isSubmitting}
-              className="flex-1 h-11 font-medium"
-            >
-              <Save className="h-4 w-4 mr-2" />
-              Save Draft
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => handleSubmit('published')}
-              disabled={isSubmitting}
-              className="flex-1 h-11 font-medium"
-            >
-              <Eye className="h-4 w-4 mr-2" />
-              Publish
-            </Button>
+            {entry.status === 'published' ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleSubmit('draft')}
+                disabled={isSubmitting}
+                className="flex-1 h-11 font-medium"
+              >
+                <Save className="h-4 w-4 mr-2" />
+                Draft
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleSubmit('draft')}
+                disabled={isSubmitting}
+                className="flex-1 h-11 font-medium"
+              >
+                <Save className="h-4 w-4 mr-2" />
+                Save Draft
+              </Button>
+            )}
+            
+            {entry.status === 'draft' ? (
+              <Button
+                size="sm"
+                onClick={() => handleSubmit('published')}
+                disabled={isSubmitting}
+                className="flex-1 h-11 font-medium"
+              >
+                <Eye className="h-4 w-4 mr-2" />
+                Publish
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => handleSubmit('published')}
+                disabled={isSubmitting}
+                className="flex-1 h-11 font-medium"
+              >
+                <Save className="h-4 w-4 mr-2" />
+                Update
+              </Button>
+            )}
             {contentType.pagebuilder_enabled && (
               <Button
                 variant="outline"

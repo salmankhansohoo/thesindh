@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { type SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
 import LanguageSwitcher from '@/components/Frontend/LanguageSwitcher';
 import FontProvider from '@/components/Frontend/FontProvider';
 import { getTranslation } from '@/utils/translation';
-import { motion } from 'framer-motion';
+import { motion, useScroll, useTransform } from 'framer-motion';
 import { 
     Layout, 
     FileText, 
@@ -57,6 +57,27 @@ interface FrontendSettings {
 
 interface Props {
   // frontendSettings is now available globally through usePage
+}
+
+// Parallax section wrapper — combines scroll-driven Y offset with viewport entrance
+function ParallaxSection({ children, className = '', delay = 0, strength = 60 }: { children: React.ReactNode; className?: string; delay?: number; strength?: number }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
+    const y = useTransform(scrollYProgress, [0, 1], [strength / 2, -strength / 2]);
+
+    return (
+        <div ref={ref} className={`relative overflow-hidden ${className}`}>
+            <motion.div
+                style={{ y }}
+                initial={{ opacity: 0, y: 32 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.7, delay, ease: [0.22, 1, 0.36, 1] }}
+            >
+                {children}
+            </motion.div>
+        </div>
+    );
 }
 
 export default function Welcome({}: Props) {
@@ -229,12 +250,7 @@ export default function Welcome({}: Props) {
                     </header>
 
                     {/* Hero Section */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8, delay: 0.2 }}
-                        className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 lg:py-20"
-                    >
+                    <ParallaxSection className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 lg:py-20" strength={50}>
                         <div className="text-center">
                             <motion.div
                                 initial={{ scale: 0.8, opacity: 0 }}
@@ -269,15 +285,10 @@ export default function Welcome({}: Props) {
                                 </button>
                             </div>
                         </div>
-                    </motion.div>
+                    </ParallaxSection>
 
                     {/* Stats Section */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8, delay: 0.6 }}
-                        className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12"
-                    >
+                    <ParallaxSection className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12" delay={0.05} strength={40}>
                         <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
                             {stats.map((stat, index) => (
                                 <motion.div
@@ -292,15 +303,10 @@ export default function Welcome({}: Props) {
                                 </motion.div>
                             ))}
                         </div>
-                    </motion.div>
+                    </ParallaxSection>
 
                     {/* Features Section */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8, delay: 0.8 }}
-                        className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12"
-                    >
+                    <ParallaxSection className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12" delay={0.05} strength={50}>
                         <div className="text-center mb-12">
                             <h2 className="text-3xl font-bold text-gray-900 dark:text-white sm:text-4xl" style={{ fontFamily: headingFont }}>
                                 {getTranslation(translations?.frontend, 'welcome.features_title', 'Powerful Features')}
@@ -331,15 +337,10 @@ export default function Welcome({}: Props) {
                                 </motion.div>
                             ))}
                         </div>
-                    </motion.div>
+                    </ParallaxSection>
 
                     {/* Page Builder Preview */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8, delay: 1.2 }}
-                        className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12"
-                    >
+                    <ParallaxSection className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12" delay={0.05} strength={40}>
                         <div className="rounded-2xl bg-white/80 p-8 shadow-2xl backdrop-blur-sm dark:bg-gray-800/80">
                             <div className="text-center mb-8">
                                 <h2 className="text-3xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: headingFont }}>
@@ -392,15 +393,10 @@ export default function Welcome({}: Props) {
                                 </div>
                             </div>
                         </div>
-                    </motion.div>
+                    </ParallaxSection>
 
                     {/* Responsive Design Preview */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8, delay: 1.4 }}
-                        className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12"
-                    >
+                    <ParallaxSection className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12" delay={0.05} strength={35}>
                         <div className="text-center mb-8">
                             <h2 className="text-3xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: headingFont }}>
                                 {getTranslation(translations?.frontend, 'welcome.responsive_title', 'Responsive Design')}
@@ -450,15 +446,10 @@ export default function Welcome({}: Props) {
                                 <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">Desktop</p>
                             </motion.div>
                         </div>
-                    </motion.div>
+                    </ParallaxSection>
 
                     {/* CTA Section */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8, delay: 1.6 }}
-                        className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12"
-                    >
+                    <ParallaxSection className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12" delay={0.05} strength={30}>
                         <div className="rounded-2xl bg-gradient-to-r from-blue-600 to-purple-600 p-8 text-center text-white shadow-2xl">
                             <h2 className="mb-4 text-3xl font-bold" style={{ fontFamily: headingFont }}>
                                 {getTranslation(translations?.frontend, 'welcome.cta_title', 'Ready to Get Started?')}
@@ -474,7 +465,7 @@ export default function Welcome({}: Props) {
                                 <ArrowRight className="ml-2 h-5 w-5" />
                             </Link>
                         </div>
-                    </motion.div>
+                    </ParallaxSection>
 
                     {/* Footer */}
                     <footer className="border-t border-gray-200 bg-white/80 py-8 backdrop-blur-sm dark:border-gray-700 dark:bg-gray-800/80">

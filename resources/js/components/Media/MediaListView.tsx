@@ -42,7 +42,7 @@ const MediaListItem: React.FC<MediaListItemProps> = ({ mediaItem, onDelete, /*on
         >
             <td className="p-2">
                 {mediaItem.mime_type && mediaItem.mime_type.startsWith('image/') ? (
-                    <img src={mediaItem.url} alt={mediaItem.alt || mediaItem.name} className="w-16 h-16 object-cover rounded" />
+                    <img src={mediaItem.url} alt={mediaItem.alt || mediaItem.name} className="h-16 w-16 object-contain rounded bg-muted p-0.5" />
                 ) : (
                     <div className="w-16 h-16 bg-gray-200 dark:bg-gray-700 flex items-center justify-center rounded">
                         <span className="text-gray-500 dark:text-gray-400 text-xs">{mediaItem.extension}</span>

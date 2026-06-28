@@ -1,6 +1,7 @@
 import React from 'react';
-import DatePicker from 'react-datepicker';
-import 'react-datepicker/dist/react-datepicker.css';
+import { cn } from '@/lib/utils';
+import { formatLocalDate, formatLocalDateTime, parseStoredDate } from '@/lib/datetimeLocal';
+import CmsDateTimePicker from '@/components/CmsDateTimePicker';
 
 interface DatepickerFieldProps {
   value: string;
@@ -10,30 +11,58 @@ interface DatepickerFieldProps {
   min?: string;
   max?: string;
   showTimeSelect?: boolean;
-  isRange?: boolean;
+  /** When true, outer spacing is minimal (parent supplies label/layout). */
+  inline?: boolean;
+  /** Match shadcn Input height/padding in admin forms */
+  inputClassName?: string;
+  id?: string;
+  disabled?: boolean;
 }
 
-const DatepickerField: React.FC<DatepickerFieldProps> = ({ value, onChange, label, error, min, max, showTimeSelect, isRange }) => {
-  const parsedValue = value ? new Date(value) : null;
-  const minDate = min ? new Date(min) : undefined;
-  const maxDate = max ? new Date(max) : undefined;
+const DatepickerField: React.FC<DatepickerFieldProps> = ({
+  value,
+  onChange,
+  label,
+  error,
+  min,
+  max,
+  showTimeSelect,
+  inline,
+  inputClassName,
+  id,
+  disabled,
+}) => {
+  const parsedValue = parseStoredDate(value);
+  const minDate = min ? parseStoredDate(min) ?? undefined : undefined;
+  const maxDate = max ? parseStoredDate(max) ?? undefined : undefined;
+
+  const handleChange = (date: Date | null) => {
+    if (!date) {
+      onChange('');
+      return;
+    }
+    onChange(showTimeSelect ? formatLocalDateTime(date) : formatLocalDate(date));
+  };
 
   return (
-    <div className="mb-4">
-      {label && <label className="block text-sm font-medium mb-1">{label}</label>}
-      <DatePicker
-        selected={parsedValue}
-        onChange={date => onChange(date ? (date as Date).toISOString() : '')}
+    <div className={inline ? 'w-full' : 'mb-4'}>
+      {label && (
+        <label htmlFor={id} className="block text-sm font-medium mb-1">
+          {label}
+        </label>
+      )}
+      <CmsDateTimePicker
+        id={id}
+        value={parsedValue}
+        onChange={handleChange}
         minDate={minDate}
         maxDate={maxDate}
-        showTimeSelect={showTimeSelect}
-        dateFormat={showTimeSelect ? 'Pp' : 'P'}
-        className={`w-full px-3 py-2 rounded border ${error ? 'border-red-500' : 'border-muted-foreground/20'} bg-muted/10 focus:outline-none focus:ring-2 focus:ring-primary`}
-        placeholderText="Select date..."
-        isClearable
-        aria-label={label}
+        showTimeSelect={!!showTimeSelect}
+        placeholder={showTimeSelect ? 'Select date and time…' : 'Select date…'}
+        disabled={!!disabled}
+        error={!!error}
+        className={cn(error && 'border-red-500', inputClassName)}
       />
-      {value && <div className="text-xs text-muted-foreground mt-1">Selected: {parsedValue?.toLocaleString()}</div>}
       {error && <div className="text-xs text-red-600 mt-1">{error}</div>}
     </div>
   );

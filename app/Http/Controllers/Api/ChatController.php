@@ -2,35 +2,37 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Concerns\ValidatesApiRequests;
 use App\Http\Controllers\Controller;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\User;
 use App\Events\MessageSent;
 use App\Events\UserTyping;
+use App\Services\Validation\RuleSets\ChatRuleSet;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 
 class ChatController extends Controller
 {
+    use ValidatesApiRequests;
+
     /**
      * Send a message from frontend
      */
     public function sendMessage(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255',
-            'message' => 'required|string|max:5000',
-        ]);
+        $validated = $this->validateApiRequest(
+            $request,
+            ChatRuleSet::sendMessage(),
+            [],
+            ChatRuleSet::attributes(),
+        );
 
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors' => $validator->errors(),
-            ], 422);
+        if ($validated instanceof JsonResponse) {
+            return $validated;
         }
 
         try {
@@ -38,29 +40,29 @@ class ChatController extends Controller
 
             // Find or create conversation by email
             // Only find open conversations - if previous conversation is closed, create a new one
-            $conversation = ChatConversation::where('email', $request->email)
+            $conversation = ChatConversation::where('email', $validated['email'])
                 ->where('status', '!=', 'closed')
                 ->first();
             
             if (!$conversation) {
                 // No open conversation exists, create a new one
                 $conversation = ChatConversation::create([
-                    'email' => $request->email,
-                    'name' => $request->name,
+                    'email' => $validated['email'],
+                    'name' => $validated['name'],
                     'status' => 'open',
                     'last_message_at' => now(),
                 ]);
             } else {
                 // Update name if it has changed
-                if ($conversation->name !== $request->name) {
-                    $conversation->update(['name' => $request->name]);
+                if ($conversation->name !== $validated['name']) {
+                    $conversation->update(['name' => $validated['name']]);
                 }
             }
 
             // Create message
             $chatMessage = ChatMessage::create([
                 'conversation_id' => $conversation->id,
-                'message' => $request->message,
+                'message' => $validated['message'],
                 'sender_type' => 'user',
                 'sender_id' => null,
                 'is_read' => false,
@@ -138,20 +140,20 @@ class ChatController extends Controller
         }
 
         // Otherwise, check for email in query string (for initial chat lookup)
-        $validator = Validator::make($request->all(), [
-            'email' => 'required|email',
-        ]);
+        $validated = $this->validateApiRequest(
+            $request,
+            ChatRuleSet::lookupByEmail(),
+            [],
+            ChatRuleSet::attributes(),
+        );
 
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors' => $validator->errors(),
-            ], 422);
+        if ($validated instanceof JsonResponse) {
+            return $validated;
         }
 
         // Only return open conversations (not closed ones) when checking by email
         // This allows users to start a new conversation if their previous one was ended
-        $conversation = ChatConversation::where('email', $request->email)
+        $conversation = ChatConversation::where('email', $validated['email'])
             ->where('status', '!=', 'closed') // Only get open/pending conversations
             ->with(['messages' => function ($query) {
                 $query->orderBy('created_at', 'asc');
@@ -211,24 +213,20 @@ class ChatController extends Controller
      */
     public function sendTyping(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'conversation_id' => 'required|integer|exists:chat_conversations,id',
-            'sender_type' => 'required|in:user,admin',
-            'is_typing' => 'required|boolean',
-        ]);
+        $validated = $this->validateApiRequest(
+            $request,
+            ChatRuleSet::typing(),
+        );
 
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors' => $validator->errors(),
-            ], 422);
+        if ($validated instanceof JsonResponse) {
+            return $validated;
         }
 
         // Broadcast typing indicator
         broadcast(new UserTyping(
-            $request->conversation_id,
-            $request->sender_type,
-            $request->is_typing
+            $validated['conversation_id'],
+            $validated['sender_type'],
+            $validated['is_typing']
         ))->toOthers();
 
         return response()->json([
@@ -260,23 +258,20 @@ class ChatController extends Controller
      */
     public function submitReview(Request $request, $conversationId)
     {
-        $validator = Validator::make($request->all(), [
-            'rating' => 'required|integer|min:1|max:5',
-            'review' => 'nullable|string|max:1000',
-        ]);
+        $validated = $this->validateApiRequest(
+            $request,
+            ChatRuleSet::review(),
+        );
 
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors' => $validator->errors(),
-            ], 422);
+        if ($validated instanceof JsonResponse) {
+            return $validated;
         }
 
         $conversation = ChatConversation::findOrFail($conversationId);
         
         $conversation->update([
-            'rating' => $request->rating,
-            'review' => $request->review,
+            'rating' => $validated['rating'],
+            'review' => $validated['review'] ?? null,
         ]);
 
         return response()->json([

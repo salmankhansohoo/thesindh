@@ -1,2 +1,7 @@
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /login
+Disallow: /register
+
+Sitemap: https://thesindh.com/sitemap.xml
+Sitemap: https://thesindh.com/news-sitemap.xml

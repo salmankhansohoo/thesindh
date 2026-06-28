@@ -27,12 +27,12 @@ import {
   FolderOpen,
   Layout,
   Layers3,
-  MessageCircle
+  MessageCircle,
+  MessagesSquare,
 } from 'lucide-react';
 import AppLogo from './app-logo';
 import ContentTypeService, { refreshContentTypeNavigation } from '@/services/contentTypeService';
 import { motion } from 'framer-motion';
-import { allLucideIconMap } from '@/lib/allLucideIcons';
 
 export function AppSidebar() {
     const { hasPermission, canAccess } = usePermissions();
@@ -53,21 +53,6 @@ export function AppSidebar() {
         supports_tags: boolean;
     }>>([]);
     const [isLoading, setIsLoading] = React.useState(false);
-
-    // Function to get the appropriate icon for a content type
-    const getContentTypeIcon = React.useCallback((contentType: { icon?: string; kind: string }) => {
-        if (contentType.icon && allLucideIconMap[contentType.icon]) {
-            return allLucideIconMap[contentType.icon];
-        }
-        
-        // Fallback based on content type kind
-        if (contentType.kind === 'single') {
-            return FileText; // Single content type
-        }
-        
-        // Default fallback for collection types
-        return FolderOpen;
-    }, []);
 
     // Load dynamic content types only once when component mounts
     React.useEffect(() => {
@@ -134,7 +119,7 @@ export function AppSidebar() {
             title: 'Content-Type Builder',
             href: route('admin.content-types.index'),
             icon: Layout,
-            isVisible: hasPermission('access-admin'),
+            isVisible: hasPermission('manage-content-types'),
         },
 
         // Content Manager (single item, no dynamic children)
@@ -160,6 +145,15 @@ export function AppSidebar() {
             icon: MessageCircle,
             isVisible: hasPermission('access-admin'),
             badge: (usePage().props as any).unreadChatCount || 0,
+        },
+
+        // Comment Moderation
+        {
+            title: 'Comments',
+            href: route('admin.comments.index'),
+            icon: MessagesSquare,
+            isVisible: hasPermission('access-admin'),
+            badge: (usePage().props as any).pendingCommentsCount || 0,
         },
 
         // Legacy Content (keeping existing structure)
@@ -201,7 +195,7 @@ export function AppSidebar() {
             title: 'Administration',
             href: '#',
             icon: Shield,
-            isVisible: canAccess(['manage-users', 'view-users', 'manage-roles', 'view-roles']),
+            isVisible: canAccess(['manage-users', 'view-users', 'manage-roles', 'view-roles', 'view-permissions', 'manage-permissions']),
             children: [
                 {
                     title: 'CMS Roles',
@@ -215,17 +209,11 @@ export function AppSidebar() {
                     icon: Users,
                     isVisible: canAccess(['manage-users', 'view-users']),
                 },
-                // {
-                //     title: t('navigation.roles', 'Roles'),
-                //     href: route('admin.roles.index'),
-                //     icon: Shield,
-                //     isVisible: canAccess(['manage-roles', 'view-roles']),
-                // },
                 {
                     title: t('navigation.permissions', 'Permissions'),
                     href: route('admin.permissions.index'),
                     icon: UserCheck,
-                    isVisible: hasPermission('access-admin'),
+                    isVisible: canAccess(['view-permissions', 'manage-permissions']),
                 },
             ],
         },
@@ -263,31 +251,31 @@ export function AppSidebar() {
             title: t('navigation.appearance', 'Appearance'),
             href: '#',
             icon: Palette,
-            isVisible: hasPermission('edit-settings'),
+            isVisible: hasPermission('manage-appearance'),
             children: [
                 {
                     title: t('navigation.themes', 'Themes'),
                     href: '/admin/appearance/themes',
                     icon: Palette,
-                    isVisible: hasPermission('edit-settings'),
+                    isVisible: hasPermission('manage-appearance'),
                 },
                 {
                     title: t('navigation.menus', 'Menus'),
                     href: '/admin/appearance/menus',
                     icon: MenuIcon,
-                    isVisible: hasPermission('edit-settings'),
+                    isVisible: hasPermission('manage-appearance'),
                 },
                 {
                     title: t('navigation.fonts', 'Fonts'),
                     href: route('admin.fonts.index'),
                     icon: Type,
-                    isVisible: hasPermission('view-fonts'),
+                    isVisible: hasPermission('manage-appearance'),
                 },
                 {
                     title: 'Templates',
                     href: route('admin.appearance.templates.index'),
                     icon: Layout,
-                    isVisible: hasPermission('edit-settings'),
+                    isVisible: hasPermission('manage-appearance'),
                 },
             ],
         },

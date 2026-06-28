@@ -143,23 +143,21 @@ except Exception as e:
     }
 
     /**
-     * Convert TTF/OTF to EOT (for IE support)
+     * Convert TTF/OTF to EOT (legacy IE format — not supported by modern browsers)
+     * EOT is deprecated; WOFF/WOFF2 should be used instead.
      */
     protected function convertToEot(string $inputPath, string $outputPath): void
     {
-        // EOT conversion is complex and requires specialized tools
-        // For now, we'll skip this or use a simple copy
-        File::copy($inputPath, $outputPath);
+        throw new Exception('EOT is a legacy format not required by modern browsers. Use WOFF/WOFF2 instead.');
     }
 
     /**
-     * Convert TTF/OTF to SVG
+     * Convert TTF/OTF to SVG font (deprecated format)
+     * SVG fonts are deprecated; WOFF/WOFF2 should be used instead.
      */
     protected function convertToSvg(string $inputPath, string $outputPath): void
     {
-        // SVG font conversion is deprecated in modern browsers
-        // We'll skip this for now
-        File::copy($inputPath, $outputPath);
+        throw new Exception('SVG fonts are deprecated and not required by modern browsers. Use WOFF/WOFF2 instead.');
     }
 
     /**

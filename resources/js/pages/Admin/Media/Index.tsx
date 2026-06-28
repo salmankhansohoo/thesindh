@@ -239,7 +239,7 @@ export default function MediaLibrary({
 
     let deletedCount = 0;
     let failedCount = 0;
-    let failedFiles: number[] = [];
+    const failedFiles: number[] = [];
     for (const id of selectedItems) {
       try {
         await axios.delete(route('admin.media.destroy', id));

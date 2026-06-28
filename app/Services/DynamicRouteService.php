@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
-use Inertia\Inertia;
+use App\Http\Controllers\Frontend\FrontendController;
 use App\Models\ContentType;
 use App\Models\GlobalSetting;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class DynamicRouteService
 {
@@ -26,10 +29,10 @@ class DynamicRouteService
         Route::middleware('web')->group(function () {
             // Register basic routes
             $this->registerBasicRoutes();
-            
+
             // Register content type routes
             $this->registerContentTypeRoutes();
-            
+
             // Register catch-all route for 404
             $this->registerCatchAllRoute();
         });
@@ -40,24 +43,32 @@ class DynamicRouteService
      */
     protected function registerBasicRoutes(): void
     {
-        // Home page
-        Route::get('/', [\App\Http\Controllers\Frontend\FrontendController::class, 'home'])
-            ->name('home');
+        // Home page - check if '/' is already registered
+        if (! Route::getRoutes()->hasNamedRoute('public.home') && ! $this->safelyMatchRoute('/')) {
+            Route::get('/', [FrontendController::class, 'home'])
+                ->name('public.home');
+        }
 
         // Blog listing
         $blogPattern = GlobalSetting::getSetting('blog_url_pattern', '/blog');
-        Route::get($blogPattern, [\App\Http\Controllers\Frontend\FrontendController::class, 'showBlog'])
-            ->name('blog');
+        if (! Route::getRoutes()->hasNamedRoute('public.blogs.index') && ! $this->safelyMatchRoute($blogPattern)) {
+            Route::get($blogPattern, [FrontendController::class, 'showBlog'])
+                ->name('public.blogs.index');
+        }
 
         // Pages - dynamic based on URL structure
         $pagePattern = $this->getPageRoutePattern();
-        Route::get($pagePattern, [\App\Http\Controllers\Frontend\FrontendController::class, 'showPage'])
-            ->name('page.show');
+        if (! Route::getRoutes()->hasNamedRoute('public.pages.show')) {
+            Route::get($pagePattern, [FrontendController::class, 'showPage'])
+                ->name('public.pages.show');
+        }
 
         // Posts - dynamic based on URL structure
         $postPattern = $this->getPostRoutePattern();
-        Route::get($postPattern, [\App\Http\Controllers\Frontend\FrontendController::class, 'showPost'])
-            ->name('post.show');
+        if (! Route::getRoutes()->hasNamedRoute('public.posts.show')) {
+            Route::get($postPattern, [FrontendController::class, 'showPost'])
+                ->name('public.posts.show');
+        }
     }
 
     /**
@@ -68,29 +79,39 @@ class DynamicRouteService
         $contentTypes = $this->getEnabledContentTypes();
 
         foreach ($contentTypes as $contentType) {
-            if (!$contentType->is_frontend_enabled) {
+            if (! $contentType->is_frontend_enabled) {
                 continue;
             }
 
             $frontendSlug = $contentType->getFrontendSlug();
-            
+
             // Collection type - show individual entries
             if ($contentType->kind === 'collection') {
                 $pattern = $this->getContentManagerRoutePattern($contentType);
-                Route::get($pattern, function($identifier) use ($contentType) {
-                    return app(\App\Http\Controllers\Frontend\FrontendController::class)->showContentManager($contentType->api_id, $identifier);
-                })->name("content.{$contentType->api_id}.show");
-                
+
+                // Only register if the pattern/URI is not already taken
+                if (! $this->safelyMatchRoute($pattern)) {
+                    Route::get($pattern, function ($identifier) use ($contentType) {
+                        return app(FrontendController::class)->showContentManager($contentType->api_id, $identifier);
+                    })->name("content.{$contentType->api_id}.show");
+                }
+
                 // Collection listing page
-                Route::get("/{$frontendSlug}", [\App\Http\Controllers\Frontend\FrontendController::class, 'showContentManagerListing'])
-                    ->name("content.{$contentType->api_id}.index");
+                $listingUri = "/{$frontendSlug}";
+                if (! $this->safelyMatchRoute($listingUri)) {
+                    Route::get($listingUri, [FrontendController::class, 'showContentManagerListing'])
+                        ->name("content.{$contentType->api_id}.index");
+                }
             }
-            
+
             // Single type - only show the single entry
             if ($contentType->kind === 'single') {
-                Route::get("/{$frontendSlug}", function() use ($contentType) {
-                    return app(\App\Http\Controllers\Frontend\FrontendController::class)->showContentManager($contentType->api_id, null);
-                })->name("content.{$contentType->api_id}.show");
+                $uri = "/{$frontendSlug}";
+                if (! $this->safelyMatchRoute($uri)) {
+                    Route::get($uri, function () use ($contentType) {
+                        return app(FrontendController::class)->showContentManager($contentType->api_id, null);
+                    })->name("content.{$contentType->api_id}.show");
+                }
             }
         }
     }
@@ -102,7 +123,7 @@ class DynamicRouteService
     {
         Route::fallback(function () {
             return Inertia::render('Frontend/404', [
-                'error' => 'Page not found'
+                'error' => 'Page not found',
             ]);
         });
     }
@@ -113,10 +134,10 @@ class DynamicRouteService
     protected function getPageRoutePattern(): string
     {
         $structure = GlobalSetting::getSetting('page_url_structure', '/{slug}');
-        
+
         // Convert pattern to route parameter format
         $pattern = $this->convertPatternToRoute($structure);
-        
+
         return $pattern;
     }
 
@@ -126,10 +147,10 @@ class DynamicRouteService
     protected function getPostRoutePattern(): string
     {
         $structure = GlobalSetting::getSetting('post_url_structure', '/blog/{slug}');
-        
+
         // Convert pattern to route parameter format
         $pattern = $this->convertPatternToRoute($structure);
-        
+
         return $pattern;
     }
 
@@ -139,10 +160,10 @@ class DynamicRouteService
     protected function getContentManagerRoutePattern(ContentType $contentType): string
     {
         $pattern = $contentType->url_pattern ?: "/{$contentType->getFrontendSlug()}/{identifier}";
-        
+
         // Convert pattern to route parameter format
         $pattern = $this->convertPatternToRoute($pattern);
-        
+
         return $pattern;
     }
 
@@ -161,8 +182,27 @@ class DynamicRouteService
         // Clean up the route
         $route = preg_replace('/\/+/', '/', $route); // Remove multiple slashes
         $route = rtrim($route, '/'); // Remove trailing slash
-        
+
         return $route ?: '/';
+    }
+
+    /**
+     * Safely check if a route matches a URI without throwing exceptions
+     */
+    protected function safelyMatchRoute(string $uri): bool
+    {
+        try {
+            Route::getRoutes()->match(request()->create($uri));
+
+            return true;
+        } catch (NotFoundHttpException $e) {
+            return false;
+        } catch (MethodNotAllowedHttpException $e) {
+            return true; // The URI exists but for a different method
+        } catch (\Exception $e) {
+            // Handle any other exceptions that might be thrown by route parameter binding, etc.
+            return false;
+        }
     }
 
     /**
@@ -210,4 +250,4 @@ class DynamicRouteService
 
         return $routeNames;
     }
-} 
+}

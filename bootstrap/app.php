@@ -1,10 +1,19 @@
 <?php
 
+use App\Http\Middleware\AdvancedResourcePermissionMiddleware;
+use App\Http\Middleware\CheckDomain;
+use App\Http\Middleware\CheckPermission;
+use App\Http\Middleware\CheckRole;
+use App\Http\Middleware\CheckRoleOrPermission;
 use App\Http\Middleware\ComingSoonMiddleware;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\LanguageMiddleware;
+use App\Http\Middleware\ResourcePermissionMiddleware;
+use App\Providers\AppServiceProvider;
+use App\Providers\AuthorizationServiceProvider;
+use App\Providers\DynamicRouteServiceProvider;
 use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 
@@ -18,8 +27,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // Same-origin admin/Inertia + axios can use session auth on /api routes (Sanctum SPA).
+        $middleware->statefulApi();
+
         $middleware->web(append: [
-            \App\Http\Middleware\LanguageMiddleware::class,
+            CheckDomain::class,
+            LanguageMiddleware::class,
             ComingSoonMiddleware::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
@@ -28,18 +41,18 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Register custom middleware aliases
         $middleware->alias([
-            'role' => \App\Http\Middleware\CheckRole::class,
-            'permission' => \App\Http\Middleware\CheckPermission::class,
-            'role_or_permission' => \App\Http\Middleware\CheckRoleOrPermission::class,
-            'resource.permission' => \App\Http\Middleware\ResourcePermissionMiddleware::class,
-            'resource.permission.advanced' => \App\Http\Middleware\AdvancedResourcePermissionMiddleware::class,
-            'lang' => \App\Http\Middleware\LanguageMiddleware::class,
+            'role' => CheckRole::class,
+            'permission' => CheckPermission::class,
+            'role_or_permission' => CheckRoleOrPermission::class,
+            'resource.permission' => ResourcePermissionMiddleware::class,
+            'resource.permission.advanced' => AdvancedResourcePermissionMiddleware::class,
+            'lang' => LanguageMiddleware::class,
         ]);
     })
     ->withProviders([
-        App\Providers\AppServiceProvider::class,
-        App\Providers\AuthorizationServiceProvider::class,
-        App\Providers\DynamicRouteServiceProvider::class,
+        AppServiceProvider::class,
+        AuthorizationServiceProvider::class,
+        DynamicRouteServiceProvider::class,
     ])
     ->withExceptions(function () {
         //

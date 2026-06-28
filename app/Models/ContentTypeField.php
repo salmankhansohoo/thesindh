@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use OwenIt\Auditing\Contracts\Auditable;
 
 class ContentTypeField extends Model implements Auditable
@@ -52,103 +52,103 @@ class ContentTypeField extends Model implements Auditable
                 'label' => 'Text',
                 'description' => 'Short text input',
                 'category' => 'Basic',
-                'options' => ['max_length', 'min_length', 'placeholder', 'default']
+                'options' => ['max_length', 'min_length', 'placeholder', 'default'],
             ],
             'textarea' => [
                 'label' => 'Textarea',
                 'description' => 'Multi-line text input',
                 'category' => 'Basic',
-                'options' => ['max_length', 'min_length', 'rows', 'placeholder', 'default']
+                'options' => ['max_length', 'min_length', 'rows', 'placeholder', 'default'],
             ],
             'richtext' => [
                 'label' => 'Rich Text',
                 'description' => 'WYSIWYG editor',
                 'category' => 'Advanced',
-                'options' => ['toolbar_options']
+                'options' => ['toolbar_options'],
             ],
             'markdown' => [
                 'label' => 'Markdown',
                 'description' => 'Markdown editor',
                 'category' => 'Advanced',
-                'options' => ['preview']
+                'options' => ['preview'],
             ],
             'number' => [
                 'label' => 'Number',
                 'description' => 'Integer number',
                 'category' => 'Basic',
-                'options' => ['min', 'max', 'step', 'default']
+                'options' => ['min', 'max', 'step', 'default'],
             ],
             'decimal' => [
                 'label' => 'Decimal',
                 'description' => 'Decimal number',
                 'category' => 'Basic',
-                'options' => ['min', 'max', 'step', 'precision', 'scale', 'default']
+                'options' => ['min', 'max', 'step', 'precision', 'scale', 'default'],
             ],
             'boolean' => [
                 'label' => 'Boolean',
                 'description' => 'True/False checkbox',
                 'category' => 'Basic',
-                'options' => ['default']
+                'options' => ['default'],
             ],
             'date' => [
                 'label' => 'Date',
                 'description' => 'Date picker',
                 'category' => 'Date & Time',
-                'options' => ['format', 'min_date', 'max_date', 'default']
+                'options' => ['format', 'min_date', 'max_date', 'default'],
             ],
             'datetime' => [
                 'label' => 'Date Time',
                 'description' => 'Date and time picker',
                 'category' => 'Date & Time',
-                'options' => ['format', 'min_date', 'max_date', 'default']
+                'options' => ['format', 'min_date', 'max_date', 'default'],
             ],
             'time' => [
                 'label' => 'Time',
                 'description' => 'Time picker',
                 'category' => 'Date & Time',
-                'options' => ['format', 'default']
+                'options' => ['format', 'default'],
             ],
             'email' => [
                 'label' => 'Email',
                 'description' => 'Email input with validation',
                 'category' => 'Advanced',
-                'options' => ['placeholder', 'default']
+                'options' => ['placeholder', 'default'],
             ],
             'url' => [
                 'label' => 'URL',
                 'description' => 'URL input with validation',
                 'category' => 'Advanced',
-                'options' => ['placeholder', 'default']
+                'options' => ['placeholder', 'default'],
             ],
             'slug' => [
                 'label' => 'Slug',
                 'description' => 'URL-friendly slug (auto-generated)',
                 'category' => 'Advanced',
-                'options' => ['from_field', 'separator']
+                'options' => ['from_field', 'separator'],
             ],
             'json' => [
                 'label' => 'JSON',
                 'description' => 'JSON data',
                 'category' => 'Advanced',
-                'options' => ['schema']
+                'options' => ['schema'],
             ],
             'media' => [
                 'label' => 'Media',
                 'description' => 'File/Image upload',
                 'category' => 'Media',
-                'options' => ['allowed_types', 'max_size', 'multiple']
+                'options' => ['allowed_types', 'max_size', 'multiple'],
             ],
             'relation' => [
                 'label' => 'Relation',
                 'description' => 'Relationship to another content type',
                 'category' => 'Relation',
-                'options' => ['target_content_type', 'display_field', 'multiple']
+                'options' => ['target_content_type', 'display_field', 'multiple'],
             ],
             'enumeration' => [
                 'label' => 'Enumeration',
                 'description' => 'Select from predefined values',
                 'category' => 'Basic',
-                'options' => ['values', 'multiple', 'default']
+                'options' => ['values', 'multiple', 'default'],
             ],
         ];
     }
@@ -159,6 +159,7 @@ class ContentTypeField extends Model implements Auditable
     public function getTypeInfo(): array
     {
         $types = self::getAvailableTypes();
+
         return $types[$this->type] ?? [];
     }
 
@@ -180,30 +181,34 @@ class ContentTypeField extends Model implements Auditable
             case 'textarea':
                 $rules[] = 'string';
                 if (isset($this->options['max_length'])) {
-                    $rules[] = 'max:' . $this->options['max_length'];
+                    $rules[] = 'max:'.$this->options['max_length'];
                 }
                 if (isset($this->options['min_length'])) {
-                    $rules[] = 'min:' . $this->options['min_length'];
+                    $rules[] = 'min:'.$this->options['min_length'];
                 }
+                break;
+
+            case 'richtext':
+                $rules[] = 'string';
                 break;
 
             case 'number':
                 $rules[] = 'integer';
                 if (isset($this->options['min'])) {
-                    $rules[] = 'min:' . $this->options['min'];
+                    $rules[] = 'min:'.$this->options['min'];
                 }
                 if (isset($this->options['max'])) {
-                    $rules[] = 'max:' . $this->options['max'];
+                    $rules[] = 'max:'.$this->options['max'];
                 }
                 break;
 
             case 'decimal':
                 $rules[] = 'numeric';
                 if (isset($this->options['min'])) {
-                    $rules[] = 'min:' . $this->options['min'];
+                    $rules[] = 'min:'.$this->options['min'];
                 }
                 if (isset($this->options['max'])) {
-                    $rules[] = 'max:' . $this->options['max'];
+                    $rules[] = 'max:'.$this->options['max'];
                 }
                 break;
 
@@ -240,19 +245,29 @@ class ContentTypeField extends Model implements Auditable
                     $rules[] = 'array';
                 } else {
                     $rules[] = 'string';
+                    $rules[] = 'max:2048';
                 }
+                break;
+
+            case 'image':
+                $rules[] = 'string';
+                $rules[] = 'max:2048';
+                break;
+
+            case 'gallery':
+                $rules[] = 'array';
                 break;
 
             case 'enumeration':
                 if (isset($this->options['values'])) {
                     $values = implode(',', $this->options['values']);
-                    $rules[] = 'in:' . $values;
+                    $rules[] = 'in:'.$values;
                 }
                 break;
         }
 
         // Add custom validations
-        if (!empty($this->validations)) {
+        if (! empty($this->validations)) {
             if (is_string($this->validations)) {
                 // If validations is a string, explode it by | to get individual rules
                 $customRules = explode('|', $this->validations);
@@ -271,8 +286,26 @@ class ContentTypeField extends Model implements Auditable
         }
 
         // Handle unique validation
-        if ($this->is_unique && $this->contentType && !empty($this->contentType->table_name)) {
-            $rules[] = 'unique:' . $this->contentType->table_name . ',' . $this->api_id;
+        if ($this->is_unique && $this->contentType && ! empty($this->contentType->table_name)) {
+            $rules[] = 'unique:'.$this->contentType->table_name.','.$this->api_id;
+        }
+
+        // Admin pickers send stored paths/URLs as strings, not multipart uploads — strip file-only rules
+        // so `image` / `mimes` from field config do not break validation (Laravel `image` requires UploadedFile).
+        if (in_array($this->type, ['image', 'media'], true)) {
+            $rules = array_values(array_filter($rules, function ($rule) {
+                if (! is_string($rule)) {
+                    return true;
+                }
+                if ($rule === 'image' || $rule === 'file') {
+                    return false;
+                }
+                if (str_starts_with($rule, 'mimes:') || str_starts_with($rule, 'dimensions:')) {
+                    return false;
+                }
+
+                return true;
+            }));
         }
 
         return $rules;
@@ -299,7 +332,7 @@ class ContentTypeField extends Model implements Auditable
         $orderMap = [];
         foreach ($fields as $index => $field) {
             $apiId = $field['api_id'];
-            $order = isset($field['order']) ? (int)$field['order'] : $index;
+            $order = isset($field['order']) ? (int) $field['order'] : $index;
             $orderMap[$apiId] = $order;
         }
 

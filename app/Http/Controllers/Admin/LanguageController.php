@@ -4,8 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\LanguageDisplayMode;
 use App\Http\Controllers\Controller;
-use App\Models\Language;
 use App\Models\Font;
+use App\Models\Language;
+use App\Services\FontService;
 use App\Traits\HasPermissionChecking;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,53 +27,54 @@ class LanguageController extends Controller
     public function index(): Response
     {
         $languages = Language::withoutGlobalScope('ordered')
-                           ->orderBy('sort_order')
-                           ->orderBy('name')
-                           ->get()
-                           ->map(function ($language) {
-                               return [
-                                   'id' => $language->id,
-                                   'name' => $language->name,
-                                   'native_name' => $language->native_name,
-                                   'code' => $language->code,
-                                   'locale' => $language->locale,
-                                   'flag_emoji' => $language->flag_emoji,
-                                   'flag_icon' => $language->flag_icon,
-                                   'is_rtl' => $language->is_rtl,
-                                   'is_active' => $language->is_active,
-                                   'is_default' => $language->is_default,
-                                   'is_admin_active' => $language->is_admin_active,
-                                   'is_frontend_active' => $language->is_frontend_active,
-                                   'is_admin_default' => $language->is_admin_default,
-                                   'is_frontend_default' => $language->is_frontend_default,
-                                   'sort_order' => $language->sort_order,
-                                   'direction' => $language->getDirection(),
-                                   'css_class' => $language->getCssClass(),
-                                   'flag_display' => $language->getFlagDisplay(),
-                                   'created_at' => $language->created_at,
-                                   'updated_at' => $language->updated_at,
-                               ];
-                           });
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->map(function ($language) {
+                return [
+                    'id' => $language->id,
+                    'name' => $language->name,
+                    'native_name' => $language->native_name,
+                    'code' => $language->code,
+                    'locale' => $language->locale,
+                    'flag_emoji' => $language->flag_emoji,
+                    'flag_icon' => $language->flag_icon,
+                    'is_rtl' => $language->is_rtl,
+                    'is_active' => $language->is_active,
+                    'is_default' => $language->is_default,
+                    'is_admin_active' => $language->is_admin_active,
+                    'is_frontend_active' => $language->is_frontend_active,
+                    'is_admin_default' => $language->is_admin_default,
+                    'is_frontend_default' => $language->is_frontend_default,
+                    'sort_order' => $language->sort_order,
+                    'direction' => $language->getDirection(),
+                    'css_class' => $language->getCssClass(),
+                    'flag_display' => $language->getFlagDisplay(),
+                    'created_at' => $language->created_at,
+                    'updated_at' => $language->updated_at,
+                ];
+            });
 
         // Get available fonts for the font settings modal
         $availableFonts = Font::where('is_active', true)
-                            ->orderBy('display_name')
-                            ->get()
-                            ->map(function ($font) {
-                                return [
-                                    'id' => $font->id,
-                                    'name' => $font->name,
-                                    'display_name' => $font->display_name,
-                                    'family_name' => $font->family_name,
-                                    'type' => $font->type,
-                                    'is_active' => $font->is_active,
-                                ];
-                            });
+            ->orderBy('display_name')
+            ->get()
+            ->map(function ($font) {
+                return [
+                    'id' => $font->id,
+                    'name' => $font->name,
+                    'display_name' => $font->display_name,
+                    'family_name' => $font->family_name,
+                    'type' => $font->type,
+                    'is_active' => $font->is_active,
+                    'css_rule' => $font->generateEnhancedCssRule(),
+                ];
+            });
 
         return Inertia::render('Admin/Languages/Index', [
             'languages' => $languages,
             'availableFonts' => $availableFonts,
-            'displayModes' => collect(LanguageDisplayMode::cases())->map(fn($mode) => [
+            'displayModes' => collect(LanguageDisplayMode::cases())->map(fn ($mode) => [
                 'value' => $mode->value,
                 'label' => $mode->displayName(),
             ]),
@@ -85,7 +87,7 @@ class LanguageController extends Controller
     public function create(): Response
     {
         return Inertia::render('Admin/Languages/Create', [
-            'displayModes' => collect(LanguageDisplayMode::cases())->map(fn($mode) => [
+            'displayModes' => collect(LanguageDisplayMode::cases())->map(fn ($mode) => [
                 'value' => $mode->value,
                 'label' => $mode->displayName(),
             ]),
@@ -121,7 +123,7 @@ class LanguageController extends Controller
         $language = Language::create($validated);
 
         return Redirect::route('admin.languages.index')
-                      ->with('success', "Language '{$language->name}' created successfully.");
+            ->with('success', "Language '{$language->name}' created successfully.");
     }
 
     /**
@@ -158,9 +160,9 @@ class LanguageController extends Controller
             'stats' => [
                 'total_translations' => $language->translatableContents()->count(),
                 'models_with_translations' => $language->translatableContents()
-                                                     ->select('translatable_type')
-                                                     ->distinct()
-                                                     ->count(),
+                    ->select('translatable_type')
+                    ->distinct()
+                    ->count(),
             ],
         ]);
     }
@@ -189,7 +191,7 @@ class LanguageController extends Controller
                 'sort_order' => $language->sort_order,
                 'meta' => $language->meta,
             ],
-            'displayModes' => collect(LanguageDisplayMode::cases())->map(fn($mode) => [
+            'displayModes' => collect(LanguageDisplayMode::cases())->map(fn ($mode) => [
                 'value' => $mode->value,
                 'label' => $mode->displayName(),
             ]),
@@ -234,7 +236,7 @@ class LanguageController extends Controller
         $language->update($validated);
 
         return Redirect::route('admin.languages.index')
-                      ->with('success', "Language '{$language->name}' updated successfully.");
+            ->with('success', "Language '{$language->name}' updated successfully.");
     }
 
     /**
@@ -245,21 +247,21 @@ class LanguageController extends Controller
         // Prevent deletion of default languages
         if ($language->is_default || $language->is_admin_default || $language->is_frontend_default) {
             return Redirect::back()
-                          ->withErrors(['language' => 'Cannot delete a default language.']);
+                ->withErrors(['language' => 'Cannot delete a default language.']);
         }
 
         // Check if language has translations
         $translationsCount = $language->translatableContents()->count();
         if ($translationsCount > 0) {
             return Redirect::back()
-                          ->withErrors(['language' => "Cannot delete language with {$translationsCount} existing translations."]);
+                ->withErrors(['language' => "Cannot delete language with {$translationsCount} existing translations."]);
         }
 
         $name = $language->name;
         $language->delete();
 
         return Redirect::route('admin.languages.index')
-                      ->with('success', "Language '{$name}' deleted successfully.");
+            ->with('success', "Language '{$name}' deleted successfully.");
     }
 
     /**
@@ -275,10 +277,10 @@ class LanguageController extends Controller
 
         foreach ($validated['languages'] as $languageData) {
             Language::where('id', $languageData['id'])
-                   ->update(                   [
-                       'sort_order' => $languageData['sort_order'],
-                       'updated_by' => Auth::id(),
-                   ]);
+                ->update([
+                    'sort_order' => $languageData['sort_order'],
+                    'updated_by' => Auth::id(),
+                ]);
         }
 
         return response()->json(['success' => true]);
@@ -292,18 +294,18 @@ class LanguageController extends Controller
         // Prevent deactivating default language
         if ($language->is_default && $language->is_active) {
             return Redirect::back()
-                          ->withErrors(['language' => 'Cannot deactivate the default language.']);
+                ->withErrors(['language' => 'Cannot deactivate the default language.']);
         }
 
         $language->update([
-            'is_active' => !$language->is_active,
+            'is_active' => ! $language->is_active,
             'updated_by' => Auth::id(),
         ]);
 
         $status = $language->is_active ? 'activated' : 'deactivated';
 
         return Redirect::back()
-                      ->with('success', "Language '{$language->name}' {$status} successfully.");
+            ->with('success', "Language '{$language->name}' {$status} successfully.");
     }
 
     /**
@@ -321,9 +323,9 @@ class LanguageController extends Controller
     public function setDefault(Language $language)
     {
         // Ensure language is active
-        if (!$language->is_active) {
+        if (! $language->is_active) {
             return Redirect::back()
-                          ->withErrors(['language' => 'Cannot set inactive language as default.']);
+                ->withErrors(['language' => 'Cannot set inactive language as default.']);
         }
 
         $language->update([
@@ -332,7 +334,7 @@ class LanguageController extends Controller
         ]);
 
         return Redirect::back()
-                      ->with('success', "Language '{$language->name}' set as default successfully.");
+            ->with('success', "Language '{$language->name}' set as default successfully.");
     }
 
     /**
@@ -341,9 +343,9 @@ class LanguageController extends Controller
     public function setAdminDefault(Language $language)
     {
         // Ensure language is active for admin
-        if (!$language->is_active || !$language->is_admin_active) {
+        if (! $language->is_active || ! $language->is_admin_active) {
             return Redirect::back()
-                          ->withErrors(['language' => 'Cannot set inactive language as admin default. Language must be active and admin active.']);
+                ->withErrors(['language' => 'Cannot set inactive language as admin default. Language must be active and admin active.']);
         }
 
         // Clear other admin defaults
@@ -358,7 +360,7 @@ class LanguageController extends Controller
         ]);
 
         return Redirect::back()
-                      ->with('success', "Language '{$language->name}' set as admin default successfully.");
+            ->with('success', "Language '{$language->name}' set as admin default successfully.");
     }
 
     /**
@@ -367,9 +369,9 @@ class LanguageController extends Controller
     public function setFrontendDefault(Language $language)
     {
         // Ensure language is active for frontend
-        if (!$language->is_active || !$language->is_frontend_active) {
+        if (! $language->is_active || ! $language->is_frontend_active) {
             return Redirect::back()
-                          ->withErrors(['language' => 'Cannot set inactive language as frontend default. Language must be active and frontend active.']);
+                ->withErrors(['language' => 'Cannot set inactive language as frontend default. Language must be active and frontend active.']);
         }
 
         // Clear other frontend defaults
@@ -384,7 +386,7 @@ class LanguageController extends Controller
         ]);
 
         return Redirect::back()
-                      ->with('success', "Language '{$language->name}' set as frontend default successfully.");
+            ->with('success', "Language '{$language->name}' set as frontend default successfully.");
     }
 
     /**
@@ -395,18 +397,18 @@ class LanguageController extends Controller
         // Prevent deactivating admin default language
         if ($language->is_admin_default && $language->is_admin_active) {
             return Redirect::back()
-                          ->withErrors(['language' => 'Cannot deactivate the admin default language.']);
+                ->withErrors(['language' => 'Cannot deactivate the admin default language.']);
         }
 
         $language->update([
-            'is_admin_active' => !$language->is_admin_active,
+            'is_admin_active' => ! $language->is_admin_active,
             'updated_by' => Auth::id(),
         ]);
 
         $status = $language->is_admin_active ? 'activated' : 'deactivated';
 
         return Redirect::back()
-                      ->with('success', "Language '{$language->name}' {$status} for admin successfully.");
+            ->with('success', "Language '{$language->name}' {$status} for admin successfully.");
     }
 
     /**
@@ -417,18 +419,18 @@ class LanguageController extends Controller
         // Prevent deactivating frontend default language
         if ($language->is_frontend_default && $language->is_frontend_active) {
             return Redirect::back()
-                          ->withErrors(['language' => 'Cannot deactivate the frontend default language.']);
+                ->withErrors(['language' => 'Cannot deactivate the frontend default language.']);
         }
 
         $language->update([
-            'is_frontend_active' => !$language->is_frontend_active,
+            'is_frontend_active' => ! $language->is_frontend_active,
             'updated_by' => Auth::id(),
         ]);
 
         $status = $language->is_frontend_active ? 'activated' : 'deactivated';
 
         return Redirect::back()
-                      ->with('success', "Language '{$language->name}' {$status} for frontend successfully.");
+            ->with('success', "Language '{$language->name}' {$status} for frontend successfully.");
     }
 
     /**
@@ -439,7 +441,7 @@ class LanguageController extends Controller
         $this->checkPermission(['view-languages', 'edit-languages']);
 
         $languages = Language::frontendActive()->orderBy('sort_order')->orderBy('name')->get();
-        $fontService = new \App\Services\FontService();
+        $fontService = new FontService;
         $availableFonts = $fontService->getActiveFontsList();
 
         return Inertia::render('Admin/Languages/FontSettings', [
@@ -459,16 +461,18 @@ class LanguageController extends Controller
             'frontend_font_family' => 'nullable|string|max:255',
             'frontend_body_font_family' => 'nullable|string|max:255',
             'frontend_heading_font_family' => 'nullable|string|max:255',
+            'frontend_links_font_family' => 'nullable|string|max:255',
         ]);
 
         $language->update([
             'frontend_font_family' => $validated['frontend_font_family'],
             'frontend_body_font_family' => $validated['frontend_body_font_family'],
             'frontend_heading_font_family' => $validated['frontend_heading_font_family'],
+            'frontend_links_font_family' => $validated['frontend_links_font_family'] ?? null,
             'updated_by' => Auth::id(),
         ]);
 
         return Redirect::back()
-                      ->with('success', "Font settings updated for '{$language->name}' successfully.");
+            ->with('success', "Font settings updated for '{$language->name}' successfully.");
     }
 }

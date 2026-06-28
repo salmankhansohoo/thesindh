@@ -1,45 +1,31 @@
-import React from 'react';
-import MarkdownIt from 'markdown-it';
-import MdEditor from 'react-markdown-editor-lite';
-import 'react-markdown-editor-lite/lib/index.css';
+import React, { lazy, Suspense } from 'react';
 
-interface RichTextareaMarkdownFieldProps {
-  value: string;
-  onChange: (value: string) => void;
-  label?: string;
-  error?: string;
+const MdxRichTextEditor = lazy(() => import('@/components/MdxRichTextEditor'));
+
+function MdxEditorFallback() {
+    return (
+        <div
+            className="flex min-h-[240px] items-center justify-center rounded-md border bg-muted/30 text-sm text-muted-foreground"
+            aria-busy="true"
+        >
+            Loading editor…
+        </div>
+    );
 }
 
-const mdParser = new MarkdownIt();
+export interface RichTextareaMarkdownFieldProps {
+    value: string;
+    onChange: (value: string) => void;
+    label?: string;
+    error?: string;
+}
 
-const RichTextareaMarkdownField: React.FC<RichTextareaMarkdownFieldProps> = ({ value, onChange, label, error }) => {
-  return (
-    <div className="mb-4">
-      {label && <label className="block text-sm font-medium mb-1">{label}</label>}
-      <MdEditor
-        value={value}
-        style={{ height: '300px' }}
-        renderHTML={text => mdParser.render(text)}
-        onChange={({ text }) => onChange(text)}
-        view={{ menu: true, md: true, html: true }}
-        config={{
-          view: {
-            menu: true,
-            md: true,
-            html: true,
-          },
-          canView: {
-            menu: true,
-            md: true,
-            html: true,
-            fullScreen: true,
-            hideMenu: true,
-          },
-        }}
-      />
-      {error && <div className="text-xs text-red-600 mt-1">{error}</div>}
-    </div>
-  );
-};
-
-export default RichTextareaMarkdownField;
+export default function RichTextareaMarkdownField({ value, onChange, label, error }: RichTextareaMarkdownFieldProps) {
+    return (
+        <div className="mb-4">
+            <Suspense fallback={<MdxEditorFallback />}>
+                <MdxRichTextEditor value={value} onChange={onChange} label={label} error={error} showHelperText={false} />
+            </Suspense>
+        </div>
+    );
+}

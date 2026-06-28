@@ -1,10 +1,6 @@
 import AppLogoIcon from '@/components/app-logo-icon';
-import { Link, usePage } from '@inertiajs/react';
-import { type PropsWithChildren } from 'react';
-import type { SharedData } from '@/types';
-import { getTranslation } from '@/utils/translation';
-import { useLanguage } from '@/contexts/LanguageContext';
-import FontProvider from '@/components/Frontend/FontProvider';
+import { Link } from '@inertiajs/react';
+import { type PropsWithChildren, useEffect } from 'react';
 import { Star } from 'lucide-react';
 
 interface AuthLayoutProps {
@@ -14,25 +10,51 @@ interface AuthLayoutProps {
 }
 
 export default function AuthSimpleLayout({ children, title, description }: PropsWithChildren<AuthLayoutProps>) {
-    const { translations } = usePage<SharedData>().props;
-    const { direction, isRtl } = useLanguage();
+    const secureAuthText = 'Secure authentication system';
+    const contentMgmtText = 'Advanced content management';
+    const modernDesignText = 'Modern and responsive design';
+    const quoteText = 'Experience the future of content management with our modern, secure, and intuitive platform.';
 
-    const secureAuthText = getTranslation(translations?.frontend, 'auth.features.secure_auth', 'Secure authentication system');
-    const contentMgmtText = getTranslation(translations?.frontend, 'auth.features.content_management', 'Advanced content management');
-    const modernDesignText = getTranslation(translations?.frontend, 'auth.features.modern_design', 'Modern and responsive design');
-    const quoteText = getTranslation(
-        translations?.frontend,
-        'auth.features.quote',
-        'Experience the future of content management with our modern, secure, and intuitive platform.'
-    );
+    const leftColumnTextClass = 'text-center lg:text-left';
 
-    const leftColumnTextClass = isRtl ? 'text-center lg:text-right' : 'text-center lg:text-left';
+    // Force English / LTR on the entire document while any auth page is mounted.
+    // data-auth-page tells LanguageContext to skip its MutationObserver restoration.
+    useEffect(() => {
+        const prevDir  = document.documentElement.getAttribute('dir')  ?? 'ltr';
+        const prevLang = document.documentElement.getAttribute('lang') ?? 'en';
+        const prevBodyFont  = document.body.style.fontFamily;
+        const prevBodyClass = document.body.className;
+
+        // Mark page as auth so LanguageContext backs off
+        document.body.setAttribute('data-auth-page', 'true');
+
+        // Force the html element
+        document.documentElement.setAttribute('dir',  'ltr');
+        document.documentElement.setAttribute('lang', 'en');
+
+        // Force body classes and font
+        const baseClasses = document.body.className
+            .split(/\s+/)
+            .filter(cls => !cls.startsWith('lang-') && cls !== 'ltr' && cls !== 'rtl')
+            .join(' ')
+            .trim();
+        document.body.className = `${baseClasses} lang-en ltr`.trim();
+        document.body.style.fontFamily = "var(--font-en, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif)";
+
+        return () => {
+            document.body.removeAttribute('data-auth-page');
+            document.documentElement.setAttribute('dir',  prevDir);
+            document.documentElement.setAttribute('lang', prevLang);
+            document.body.style.fontFamily = prevBodyFont;
+            document.body.className = prevBodyClass;
+        };
+    }, []);
 
     return (
-        <FontProvider>
             <div
                 className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-secondary/20 flex items-center justify-center p-4 relative overflow-hidden"
-                dir={direction}
+                dir="ltr"
+                style={{ fontFamily: "var(--font-en, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif)" }}
             >
             {/* Animated background elements */}
             <div className="absolute inset-0 overflow-hidden">
@@ -76,9 +98,7 @@ export default function AuthSimpleLayout({ children, title, description }: Props
 
                             {/* Feature highlights as a semantic list with styled bullets */}
                             <ul
-                                className={`mt-2 space-y-2 text-sm text-muted-foreground list-disc list-inside marker:text-primary marker:text-lg ${
-                                    isRtl ? 'text-right pr-4' : 'text-left lg:text-left pl-2'
-                                }`}
+                                className="mt-2 space-y-2 text-sm text-muted-foreground list-disc list-inside marker:text-primary marker:text-lg text-left lg:text-left pl-2"
                             >
                                 <li>{secureAuthText}</li>
                                 <li>{contentMgmtText}</li>
@@ -125,6 +145,5 @@ export default function AuthSimpleLayout({ children, title, description }: Props
                 </div>
             </div>
         </div>
-        </FontProvider>
     );
 }

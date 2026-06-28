@@ -2,21 +2,20 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\FontFormat;
 use App\Http\Controllers\Controller;
+use App\Jobs\ConvertFontJob;
 use App\Models\Font;
 use App\Services\FontConversionService;
-use App\Jobs\ConvertFontJob;
 use App\Services\PurePHPFontConversionService;
-use App\Enums\FontFormat;
-use App\Enums\ConversionStatus;
+use App\Traits\HasPermissionChecking;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
-use App\Traits\HasPermissionChecking;
 
 class FontController extends Controller
 {
@@ -45,7 +44,7 @@ class FontController extends Controller
 
     public function create()
     {
-        $this->checkPermission('create-fonts');
+        $this->checkPermission('upload-fonts');
 
         $localFontFiles = $this->scanLocalFonts();
 
@@ -56,7 +55,7 @@ class FontController extends Controller
 
     public function store(Request $request)
     {
-        $this->checkPermission('create-fonts');
+        $this->checkPermission('upload-fonts');
 
         $validatedData = $request->validate([
             'name' => 'required|string|max:255',
@@ -65,7 +64,7 @@ class FontController extends Controller
             'type' => 'required|in:local,uploaded,web_font',
             'file_path' => 'nullable|string',
             'url' => 'nullable|url',
-            'font_file' => 'nullable|file|mimes:' . implode(',', FontFormat::allFormats()) . '|max:5120', // 5MB max
+            'font_file' => 'nullable|file|mimes:'.implode(',', FontFormat::allFormats()).'|max:5120', // 5MB max
             'font_files' => 'nullable|array',
             'css_properties' => 'nullable|array',
             'description' => 'nullable|string',
@@ -83,7 +82,7 @@ class FontController extends Controller
         // Handle file upload for uploaded fonts
         if ($request->hasFile('font_file') && $validatedData['type'] === 'uploaded') {
             $file = $request->file('font_file');
-            $filename = time() . '_' . Str::slug($validatedData['name']) . '.' . $file->getClientOriginalExtension();
+            $filename = time().'_'.Str::slug($validatedData['name']).'.'.$file->getClientOriginalExtension();
             $path = $file->storeAs('fonts', $filename, 'public');
             $validatedData['file_path'] = $path;
         }
@@ -154,7 +153,7 @@ class FontController extends Controller
             'type' => 'required|in:local,uploaded,web_font',
             'file_path' => 'nullable|string',
             'url' => 'nullable|url',
-            'font_file' => 'nullable|file|mimes:' . implode(',', FontFormat::allFormats()) . '|max:5120',
+            'font_file' => 'nullable|file|mimes:'.implode(',', FontFormat::allFormats()).'|max:5120',
             'font_files' => 'nullable|array',
             'css_properties' => 'nullable|array',
             'description' => 'nullable|string',
@@ -180,7 +179,7 @@ class FontController extends Controller
             }
 
             $file = $request->file('font_file');
-            $filename = time() . '_' . Str::slug($validatedData['name']) . '.' . $file->getClientOriginalExtension();
+            $filename = time().'_'.Str::slug($validatedData['name']).'.'.$file->getClientOriginalExtension();
             $path = $file->storeAs('fonts', $filename, 'public');
             $validatedData['file_path'] = $path;
             $shouldConvert = true; // New file uploaded
@@ -217,14 +216,14 @@ class FontController extends Controller
 
     public function scanLocal()
     {
-        $this->checkPermission('create-fonts');
+        $this->checkPermission('upload-fonts');
 
         $localFonts = $this->scanLocalFonts();
         $existingFonts = Font::where('type', 'local')->pluck('file_path')->toArray();
 
         $newFonts = [];
         foreach ($localFonts as $fontFile) {
-            if (!in_array($fontFile, $existingFonts)) {
+            if (! in_array($fontFile, $existingFonts)) {
                 $fontName = pathinfo($fontFile, PATHINFO_FILENAME);
                 $fontName = str_replace(['-', '_'], ' ', $fontName);
 
@@ -241,9 +240,10 @@ class FontController extends Controller
             }
         }
 
-        if (!empty($newFonts)) {
+        if (! empty($newFonts)) {
             Font::insert($newFonts);
             $count = count($newFonts);
+
             return redirect()->route('admin.fonts.index')
                 ->with('success', "Scanned and added {$count} new local fonts.");
         }
@@ -260,7 +260,7 @@ class FontController extends Controller
         $css = "/* Auto-generated font CSS */\n\n";
 
         foreach ($fonts as $font) {
-            $css .= $font->generateCssRule() . "\n";
+            $css .= $font->generateCssRule()."\n";
         }
 
         return response($css, 200, [
@@ -308,32 +308,37 @@ class FontController extends Controller
         return $fontFiles;
     }
 
-    private function handleFontConversion(Font $font, array $formats = null, bool $usePurePHP = false)
+    private function handleFontConversion(Font $font, ?array $formats = null, bool $usePurePHP = false)
     {
         if ($formats === null) {
             $formats = FontFormat::recommendedFormats();
         }
         if ($usePurePHP) {
-            $conversionService = new PurePHPFontConversionService();
+            $conversionService = new PurePHPFontConversionService;
         } else {
-            $conversionService = new FontConversionService();
+            $conversionService = new FontConversionService;
         }
 
         // Get the full path to the font file
         $inputPath = $font->type === 'local'
             ? public_path($font->file_path)
-            : storage_path('app/public/' . $font->file_path);
+            : storage_path('app/public/'.$font->file_path);
 
         // Convert the font
         $convertedFiles = $conversionService->convertFont($inputPath, $formats);
+
+        // Determine status based on successful conversions
+        $hasConversions = ! empty($convertedFiles);
+        $status = $hasConversions ? 'completed' : 'failed';
+        $error = $hasConversions ? null : 'No files were converted successfully. Check server logs for details.';
 
         // Update font record with conversion data
         $font->update([
             'font_variants' => $formats,
             'converted_files' => $convertedFiles,
             'last_converted_at' => now(),
-            'conversion_status' => 'completed',
-            'conversion_error' => null,
+            'conversion_status' => $status,
+            'conversion_error' => $error,
         ]);
     }
 
@@ -345,35 +350,47 @@ class FontController extends Controller
         $useBackground = request('background', true);
         $usePurePHP = request('pure_php', false);
 
-        if (!is_array($formats)) {
+        if (! is_array($formats)) {
             $formats = FontFormat::recommendedFormats();
         }
 
         try {
             if ($useBackground) {
+                // Update status to queued immediately
+                $font->update(['conversion_status' => 'queued']);
+
                 // Dispatch background job
                 ConvertFontJob::dispatch($font, $formats, Auth::id());
 
                 return response()->json([
                     'message' => 'Font conversion started in background',
                     'status' => 'queued',
-                    'font_id' => $font->id
+                    'font_id' => $font->id,
                 ]);
             } else {
                 // Immediate conversion
                 $this->handleFontConversion($font, $formats, $usePurePHP);
+
+                if (request()->ajax() || request()->wantsJson()) {
+                    return response()->json([
+                        'message' => 'Font conversion completed successfully!',
+                        'status' => 'completed',
+                        'font' => $font->fresh(['createdBy', 'updatedBy']),
+                    ]);
+                }
+
                 return redirect()->back()->with('success', 'Font conversion completed successfully.');
             }
         } catch (\Exception $e) {
-            Log::error('Font conversion failed for font ID ' . $font->id . ': ' . $e->getMessage());
+            Log::error('Font conversion failed for font ID '.$font->id.': '.$e->getMessage());
 
-            if ($useBackground) {
+            if (request()->ajax() || request()->wantsJson() || $useBackground) {
                 return response()->json([
-                    'message' => 'Font conversion failed: ' . $e->getMessage(),
-                    'status' => 'failed'
+                    'message' => 'Font conversion failed: '.$e->getMessage(),
+                    'status' => 'failed',
                 ], 422);
             } else {
-                return redirect()->back()->with('error', 'Font conversion failed: ' . $e->getMessage());
+                return redirect()->back()->with('error', 'Font conversion failed: '.$e->getMessage());
             }
         }
     }
@@ -388,7 +405,7 @@ class FontController extends Controller
         // Get status from cache (set by background job)
         $status = \Cache::get("font_conversion_status_{$font->id}");
 
-        if (!$status) {
+        if (! $status) {
             // Check font record for status
             $status = [
                 'font_id' => $font->id,
@@ -409,8 +426,8 @@ class FontController extends Controller
     {
         $this->checkPermission('view-fonts');
 
-        $pythonService = new FontConversionService();
-        $phpService = new PurePHPFontConversionService();
+        $pythonService = new FontConversionService;
+        $phpService = new PurePHPFontConversionService;
 
         $pythonCapabilities = $pythonService->checkConversionCapabilities();
         $phpCapabilities = $phpService->checkCapabilities();
@@ -448,18 +465,17 @@ class FontController extends Controller
         $this->checkPermission('edit-fonts');
 
         $request->validate([
-            'font_ids' => 'required|array',
-            'font_ids.*' => 'exists:fonts,id',
+            'font_ids' => 'required|array|min:1',
             'formats' => 'array',
-            'formats.*' => 'in:' . implode(',', FontFormat::allFormats()),
-            'use_background' => 'boolean',
-            'use_pure_php' => 'boolean',
+            'formats.*' => 'in:'.implode(',', FontFormat::allFormats()),
+            'background' => 'boolean',
+            'pure_php' => 'boolean',
         ]);
 
         $fontIds = $request->input('font_ids');
         $formats = $request->input('formats', FontFormat::recommendedFormats());
-        $useBackground = $request->input('use_background', true);
-        $usePurePHP = $request->input('use_pure_php', false);
+        $useBackground = $request->input('background', false); // Default to immediate
+        $usePurePHP = $request->input('pure_php', false);
 
         $fonts = Font::whereIn('id', $fontIds)->get();
         $results = [];
@@ -471,16 +487,18 @@ class FontController extends Controller
                 // Check if font is already being processed
                 if (in_array($font->conversion_status, ['processing', 'queued'])) {
                     $alreadyProcessing++;
+
                     continue;
                 }
 
                 if ($useBackground) {
+                    $font->update(['conversion_status' => 'queued']);
                     ConvertFontJob::dispatch($font, $formats, Auth::id());
                     $results[] = [
                         'font_id' => $font->id,
                         'name' => $font->name,
                         'status' => 'queued',
-                        'message' => 'Queued for background conversion'
+                        'message' => 'Queued for background conversion',
                     ];
                 } else {
                     $this->handleFontConversion($font, $formats, $usePurePHP);
@@ -488,33 +506,32 @@ class FontController extends Controller
                         'font_id' => $font->id,
                         'name' => $font->name,
                         'status' => 'completed',
-                        'message' => 'Conversion completed successfully'
+                        'message' => 'Conversion completed successfully',
                     ];
                 }
             } catch (\Exception $e) {
                 $errors[] = [
                     'font_id' => $font->id,
                     'name' => $font->name,
-                    'error' => $e->getMessage()
+                    'error' => $e->getMessage(),
                 ];
                 $results[] = [
                     'font_id' => $font->id,
                     'name' => $font->name,
                     'status' => 'failed',
-                    'message' => $e->getMessage()
+                    'message' => $e->getMessage(),
                 ];
             }
         }
 
         return response()->json([
-            'message' => 'Bulk conversion process initiated',
-            'results' => $results,
-            'total_fonts' => count($fonts),
-            'queued' => collect($results)->where('status', 'queued')->count(),
-            'completed' => collect($results)->where('status', 'completed')->count(),
-            'failed' => collect($results)->where('status', 'failed')->count(),
+            'message' => 'Bulk conversion completed',
+            'total' => count($fontIds),
+            'queued' => count($results) - $alreadyProcessing - count($errors),
+            'completed' => count(array_filter($results, fn ($r) => $r['status'] === 'completed')),
             'already_processing' => $alreadyProcessing,
             'errors' => $errors,
+            'results' => $results,
         ]);
     }
 }

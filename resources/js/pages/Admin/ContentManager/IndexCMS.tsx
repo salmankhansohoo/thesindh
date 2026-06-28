@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { Plus, Edit, Trash2, Eye, RotateCcw, ChevronDown, MoreVertical, Check, Pencil, Copy, Loader2, Search, Columns, FileMinus, FileCheck, Inbox, ExternalLink, FileText } from 'lucide-react';
+import { Plus, Edit, Trash2, Eye, RotateCcw, ChevronDown, MoreVertical, Check, Pencil, Copy, Loader2, Search, Columns, FileMinus, FileCheck, Inbox, ExternalLink, FileText, List, Hash, Star, X, MessageCircle } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -38,6 +38,8 @@ import {
 } from '@/components/ui/alert-dialog';
 
 import ContentTypeSidebar from './partials/sidebar';
+import { toast } from 'sonner';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 
 interface ContentTypeData {
   id: number;
@@ -49,6 +51,9 @@ interface ContentTypeData {
   pagebuilder_enabled: boolean;
   frontend_slug?: string;
   is_frontend_enabled: boolean;
+  collection_settings?: {
+    allow_comments: boolean;
+  };
 }
 
 interface ContentManagerEntry {
@@ -77,6 +82,8 @@ interface Props {
   entries: ContentManagerEntry[];
   pagination: PaginationMeta;
   search: string;
+  category?: string;
+  tag?: string;
   per_page?: number;
   tabCounts: TabCounts;
   contentTypes: any; // Add this for sidebar
@@ -144,7 +151,7 @@ type BulkAction = {
   icon?: React.ReactNode;
 };
 
-export default function ContentManagerIndex({ contentType, entries, pagination, search, per_page = 10, tabCounts, contentTypes, auth }: Props) {
+export default function ContentManagerIndex({ contentType, entries, pagination, search, category, tag, per_page = 10, tabCounts, contentTypes, auth }: Props) {
   const getInitialTab = () => {
     if (typeof window !== 'undefined') {
       const urlTab = new URLSearchParams(window.location.search).get('tab');
@@ -161,6 +168,8 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
   // Filters state
   const [filters, setFilters] = useState({
     search: search || '',
+    category: category || '',
+    tag: tag || '',
     tab: getInitialTab(),
     per_page: per_page || 10,
   });
@@ -196,15 +205,23 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
     { name: 'Trash', key: 'trash', count: tabCounts.trash },
   ];
 
-  // Columns for dynamic content
-  const columns = [
+  const columns: any[] = [
     {
       label: 'Content',
       render: (row: any) => (
-        <div className="font-medium truncate max-w-xs">
-          <div className="font-semibold">{getDisplayValue(row)}</div>
-          <div className="text-xs text-muted-foreground">
-            ID: {row.id} • Entry: {row.entry_id || 'N/A'}
+        <div className="group font-medium truncate max-w-xs relative py-1">
+          <div className="font-semibold text-gray-900 dark:text-gray-100 truncate pr-8">{getDisplayValue(row)}</div>
+          <div className="text-[10px] text-muted-foreground flex items-center mt-0.5">
+            <span>ID: {row.id}</span>
+            <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center ml-2">
+              <span className="text-gray-300 dark:text-gray-600 mr-2">•</span>
+              <Link 
+                href={route('admin.content-manager.collection.edit', [contentType.api_id, row.id])} 
+                className="text-primary hover:text-primary/80 hover:underline font-medium"
+              >
+                Edit
+              </Link>
+            </span>
           </div>
           {row.data && typeof row.data === 'object' && (
             <div className="text-xs text-muted-foreground mt-1">
@@ -243,24 +260,89 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
       ),
     },
     {
+      label: 'Featured',
+      render: (row: any) => (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            router.patch(route('admin.content-manager.collection.toggle-featured', [contentType.api_id, row.id]), {}, { preserveScroll: true });
+          }}
+          className={`p-1.5 rounded-full transition-colors ${row.is_featured ? 'text-yellow-500 hover:text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20' : 'text-gray-300 hover:text-yellow-400 hover:bg-yellow-50 dark:hover:bg-yellow-900/20'}`}
+          title={row.is_featured ? "Remove featured status" : "Mark as featured"}
+        >
+          <Star className={`h-5 w-5 ${row.is_featured ? 'fill-current' : ''}`} />
+        </button>
+      ),
+    }
+  ];
+
+  if (contentType.supports_categories) {
+    columns.push({
+      label: 'Categories',
+      render: (row: any) => (
+        row.categories?.length > 0 ? (
+          <div className="flex flex-wrap items-center">
+            {row.categories.map((cat: any, i: number) => (
+              <span key={cat.id}>
+                <Link 
+                  href={route('admin.content-manager.collection.index', { api_id: contentType.api_id, ...filters, category: cat.slug })}
+                  preserveScroll
+                  className="text-primary hover:text-primary/80 hover:underline text-sm transition-colors"
+                >
+                  {cat.name}
+                </Link>
+                {i < row.categories.length - 1 && <span className="text-muted-foreground mr-1">,</span>}
+              </span>
+            ))}
+          </div>
+        ) : <span className="text-muted-foreground text-sm">-</span>
+      )
+    });
+  }
+
+  if (contentType.supports_tags) {
+    columns.push({
+      label: 'Tags',
+      render: (row: any) => (
+        row.tags?.length > 0 ? (
+          <div className="flex flex-wrap items-center">
+            {row.tags.map((tag: any, i: number) => (
+              <span key={tag.id}>
+                <Link 
+                  href={route('admin.content-manager.collection.index', { api_id: contentType.api_id, ...filters, tag: tag.slug })}
+                  preserveScroll
+                  className="text-primary hover:text-primary/80 hover:underline text-sm transition-colors"
+                >
+                  {tag.name}
+                </Link>
+                {i < row.tags.length - 1 && <span className="text-muted-foreground mr-1">,</span>}
+              </span>
+            ))}
+          </div>
+        ) : <span className="text-muted-foreground text-sm">-</span>
+      )
+    });
+  }
+
+  columns.push(
+    {
       label: 'Created By',
       render: (row: any) => (
         <div className="text-sm">
-          <div>{row.created_by_name || 'Unknown'}</div>
+          <div>
+            {row.created_by ? (
+              <Link href={route('admin.users.show', row.created_by)} className="text-primary hover:underline font-medium">
+                {row.created_by_name || 'Unknown'}
+              </Link>
+            ) : (
+              <span>Unknown</span>
+            )}
+          </div>
           <div className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleDateString()}</div>
         </div>
       ),
-    },
-    {
-      label: 'Updated',
-      render: (row: any) => (
-        <div className="text-sm">
-          <div>{row.updated_by_name || 'Unknown'}</div>
-          <div className="text-xs text-muted-foreground">{new Date(row.updated_at).toLocaleDateString()}</div>
-        </div>
-      ),
-    },
-  ];
+    }
+  );
 
   // Accepts the whole entry, supports both entry.data and root-level fields
   const getDisplayValue = (entry: any): string => {
@@ -370,6 +452,11 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
           : <FileCheck className="h-4 w-4 mr-2 text-green-600" />, 
         onClick: () => router.patch(route('admin.content-manager.collection.toggle-published', [contentType.api_id, row.id]), {}, { preserveScroll: true }),
       });
+      actions.push({
+        label: row.is_featured ? 'Unfeature' : 'Feature',
+        icon: <Star className={`h-4 w-4 mr-2 ${row.is_featured ? 'text-yellow-500 fill-current' : 'text-gray-400'}`} />, 
+        onClick: () => router.patch(route('admin.content-manager.collection.toggle-featured', [contentType.api_id, row.id]), {}, { preserveScroll: true }),
+      });
       if (contentType.pagebuilder_enabled) {
         actions.push({
           label: 'Customize',
@@ -478,6 +565,23 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
     setFilters(f => ({ ...f, search: value }));
   };
 
+  const handleQuickCreateDraft = useCallback(() => {
+    router.post(
+      route('admin.content-manager.collection.quick-create', contentType.api_id),
+      {},
+      {
+        preserveScroll: true,
+        onError: (errors) => {
+          const msg =
+            typeof errors.error === 'string'
+              ? errors.error
+              : 'Could not create a draft. Try the full create form or check required fields.';
+          toast.error(msg);
+        },
+      },
+    );
+  }, [contentType.api_id]);
+
   // Custom empty state component
   const EmptyState = () => (
     <div className="text-center py-12">
@@ -493,11 +597,12 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
       </p>
       {filters.tab !== 'trash' && contentType.kind === 'collection' && (
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <Button asChild>
-            <Link href={route('admin.content-manager.collection.create', contentType.api_id)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add {contentType.singular_name}
-            </Link>
+          <Button type="button" onClick={handleQuickCreateDraft}>
+            <Plus className="h-4 w-4 mr-2" />
+            Add {contentType.singular_name}
+          </Button>
+          <Button variant="outline" type="button" asChild>
+            <Link href={route('admin.content-manager.collection.create', contentType.api_id)}>Full create form</Link>
           </Button>
         </div>
       )}
@@ -513,6 +618,18 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
     );
     setConfirmBulkDeleteOpen(false);
     setBulkIdsToDelete([]);
+  };
+
+  const handleClearFilter = (type: 'category' | 'tag') => {
+    const newFilters = { ...filters, [type]: '' };
+    setFilters(newFilters);
+    // Remove empty parameters from URL
+    const queryParams: any = { ...newFilters };
+    if (!queryParams.category) delete queryParams.category;
+    if (!queryParams.tag) delete queryParams.tag;
+    if (!queryParams.search) delete queryParams.search;
+    
+    router.get(route('admin.content-manager.collection.index', contentType.api_id), queryParams, { preserveState: true, replace: true });
   };
 
   return (
@@ -552,12 +669,28 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
             </Button>
             {filters.tab !== 'trash' && contentType.kind === 'collection' && (
               <>
-                <Button asChild size="sm">
-                  <Link href={route('admin.content-manager.collection.create', contentType.api_id)}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    <span className="hidden sm:inline">Add {contentType.singular_name}</span>
-                    <span className="sm:hidden">Add</span>
-                  </Link>
+                {contentType.supports_categories && (
+                  <Button variant="outline" asChild size="sm" className="text-muted-foreground hover:text-indigo-600 transition-colors">
+                    <Link href={route('admin.content-manager.categories.index', contentType.api_id)}>
+                      <List className="h-4 w-4 mr-2" />
+                      <span className="hidden sm:inline">Manage Categories</span>
+                      <span className="sm:hidden">Cats</span>
+                    </Link>
+                  </Button>
+                )}
+                {contentType.supports_tags && (
+                  <Button variant="outline" asChild size="sm" className="text-muted-foreground hover:text-teal-600 transition-colors">
+                    <Link href={route('admin.content-manager.tags.index', contentType.api_id)}>
+                      <Hash className="h-4 w-4 mr-2" />
+                      <span className="hidden sm:inline">Manage Tags</span>
+                      <span className="sm:hidden">Tags</span>
+                    </Link>
+                  </Button>
+                )}
+                <Button type="button" size="sm" onClick={handleQuickCreateDraft}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  <span className="hidden sm:inline">Add {contentType.singular_name}</span>
+                  <span className="sm:hidden">Add</span>
                 </Button>
               </>
             )}
@@ -565,8 +698,68 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
         </div>
       </div>
 
+      <div className="rounded-xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900/50">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 min-w-0">
+              <MessageCircle className="h-5 w-5 shrink-0 text-[#880808] dark:text-red-400 mt-0.5" aria-hidden />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Comments / chat on public pages</p>
+                <p className="text-xs text-muted-foreground mt-1 max-w-2xl leading-relaxed">
+                  Collection default for the floating chat widget. When off, it stays hidden unless a single entry is set to “Show”. When on,
+                  you can still hide it per entry with “Hide”.
+                </p>
+              </div>
+            </div>
+            <ModernToggle
+              checked={contentType.collection_settings?.allow_comments ?? true}
+              onCheckedChange={(allow_comments) => {
+                router.patch(
+                  route('admin.content-manager.collection.frontend-comments', contentType.api_id),
+                  { allow_comments },
+                  {
+                    preserveScroll: true,
+                    onSuccess: () => toast.success(allow_comments ? 'Comments enabled for this collection.' : 'Comments disabled for this collection.'),
+                    onError: () => toast.error('Could not save setting'),
+                  },
+                );
+              }}
+            />
+          </div>
+        </div>
+
+      {/* Active Filters */}
+      {(filters.category || filters.tag) && (
+        <div className="flex items-center gap-2 mt-4 mb-2">
+          <span className="text-sm font-medium text-muted-foreground mr-1">Active Filters:</span>
+          {filters.category && (
+            <Badge variant="secondary" className="flex items-center gap-1.5 px-3 py-1">
+              Category: <span className="font-bold">{filters.category}</span>
+              <button 
+                onClick={() => handleClearFilter('category')}
+                className="ml-1 hover:text-foreground text-muted-foreground rounded-full hover:bg-muted p-0.5 transition-colors"
+                title="Clear category filter"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+          {filters.tag && (
+            <Badge variant="secondary" className="flex items-center gap-1.5 px-3 py-1">
+              Tag: <span className="font-bold">{filters.tag}</span>
+              <button 
+                onClick={() => handleClearFilter('tag')}
+                className="ml-1 hover:text-foreground text-muted-foreground rounded-full hover:bg-muted p-0.5 transition-colors"
+                title="Clear tag filter"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+        </div>
+      )}
+
       {/* Content Table */}
-      <div className="relative">
+      <div className="relative mt-4">
         <TabbedTable
           data={entries}
           columns={columns}

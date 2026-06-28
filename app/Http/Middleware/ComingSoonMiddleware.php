@@ -52,6 +52,7 @@ class ComingSoonMiddleware
             'hot',            // dev: Vite hot file
             'node_modules',   // dev: Vite deps
             'livewire',       // if livewire assets present
+            'coming-soon',    // password verify endpoint
         ];
 
         foreach ($ignoredPrefixes as $prefix) {
@@ -63,6 +64,18 @@ class ComingSoonMiddleware
         // Load translations and language data for coming soon page (non-Inertia)
         /** @var TranslationService $translationService */
         $translationService = app(TranslationService::class);
+
+        // Password protection check — allow through if visitor has a valid access cookie
+        $passwordRequired = false;
+        $passwordEnabled = filter_var(GlobalSetting::getSetting('coming_soon_password_enabled', false), FILTER_VALIDATE_BOOLEAN);
+        if ($passwordEnabled) {
+            $storedToken = GlobalSetting::getSetting('coming_soon_access_token', null);
+            $cookieValue = $request->cookie('coming_soon_access');
+            if ($storedToken && $cookieValue === $storedToken) {
+                return $next($request);
+            }
+            $passwordRequired = true;
+        }
         $currentLanguage = $translationService->getCurrentLanguage();
 
         // Prefer frontend languages (same as Inertia shared data)
@@ -191,6 +204,7 @@ class ComingSoonMiddleware
             'currentLanguage' => $currentLanguageFrontend,
             'frontendTranslations' => $frontendTranslations,
             'allFrontendTranslations' => $allFrontendTranslations,
+            'passwordRequired' => $passwordRequired,
         ], 503);
     }
 }

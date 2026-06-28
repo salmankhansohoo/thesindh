@@ -5,19 +5,350 @@ namespace App\Http\Controllers\Frontend;
 use App\Http\Controllers\Controller;
 use App\Models\ContentType;
 use App\PageBuilder\Models\PageBuilderData;
+use App\Services\ContentManagerArticleDiscoveryResolver;
+use App\Services\ContentManagerFrontendPresenter;
+use App\Services\ContentManagerNeighborResolver;
+use App\Services\ContentManagerPublicChatPolicy;
+use App\Services\SeoService;
 use App\Services\UrlStructureService;
+use App\Models\Category;
+use App\Models\Tag;
+use Carbon\Carbon;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class FrontendController extends Controller
 {
     protected UrlStructureService $urlService;
 
-    public function __construct(UrlStructureService $urlService)
-    {
+    protected SeoService $seoService;
+
+    protected ContentManagerFrontendPresenter $contentManagerPresenter;
+
+    protected ContentManagerNeighborResolver $contentManagerNeighborResolver;
+
+    protected ContentManagerArticleDiscoveryResolver $contentManagerArticleDiscoveryResolver;
+
+    public function __construct(
+        UrlStructureService $urlService,
+        SeoService $seoService,
+        ContentManagerFrontendPresenter $contentManagerPresenter,
+        ContentManagerNeighborResolver $contentManagerNeighborResolver,
+        ContentManagerArticleDiscoveryResolver $contentManagerArticleDiscoveryResolver,
+    ) {
         $this->urlService = $urlService;
+        $this->seoService = $seoService;
+        $this->contentManagerPresenter = $contentManagerPresenter;
+        $this->contentManagerNeighborResolver = $contentManagerNeighborResolver;
+        $this->contentManagerArticleDiscoveryResolver = $contentManagerArticleDiscoveryResolver;
+    }
+
+    /**
+     * Resolve the collection content type used for /blogs (admin often uses api_id like "api::post").
+     */
+    protected function resolveBlogCollectionContentType(): ?ContentType
+    {
+        $preferred = ['blog', 'blogs', 'post', 'posts', 'api::post', 'api::posts'];
+
+        $ct = ContentType::query()
+            ->where('kind', 'collection')
+            ->whereIn('api_id', $preferred)
+            ->orderBy('id')
+            ->first();
+
+        if ($ct) {
+            return $ct;
+        }
+
+        $ct = ContentType::query()
+            ->where('kind', 'collection')
+            ->where(function ($q) {
+                $q->where('api_id', 'like', 'api::post%')
+                    ->orWhere('api_id', 'like', '%::post');
+            })
+            ->orderBy('id')
+            ->first();
+
+        if ($ct) {
+            return $ct;
+        }
+
+        return ContentType::query()
+            ->where('kind', 'collection')
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(singular_name) IN (?, ?)', ['post', 'blog'])
+                    ->orWhereRaw('LOWER(plural_name) IN (?, ?)', ['posts', 'blogs']);
+            })
+            ->orderBy('id')
+            ->first();
+    }
+
+    /**
+     * When no content type row matches, try common legacy table names (seed used content_posts).
+     */
+    protected function legacyBlogTableFallback(): ?ContentType
+    {
+        foreach (['content_posts', 'content_post'] as $table) {
+            if (Schema::hasTable($table)) {
+                return new ContentType([
+                    'api_id' => 'post',
+                    'table_name' => $table,
+                ]);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Resolve a collection content type for a specific public page.
+     */
+    protected function resolveCollectionContentType(array $preferredApiIds): ?ContentType
+    {
+        $ct = ContentType::query()
+            ->where('kind', 'collection')
+            ->whereIn('api_id', $preferredApiIds)
+            ->orderBy('id')
+            ->first();
+
+        if ($ct) {
+            return $ct;
+        }
+
+        // Try matching api::prefix variants (api::history, etc.)
+        $needles = collect($preferredApiIds)
+            ->map(fn ($id) => str_contains($id, '::') ? $id : "api::{$id}")
+            ->unique()
+            ->values()
+            ->all();
+
+        return ContentType::query()
+            ->where('kind', 'collection')
+            ->whereIn('api_id', $needles)
+            ->orderBy('id')
+            ->first();
+    }
+
+    protected function legacyTableFallback(array $candidateTables, string $apiId): ?ContentType
+    {
+        foreach ($candidateTables as $table) {
+            if (Schema::hasTable($table)) {
+                return new ContentType([
+                    'api_id' => $apiId,
+                    'table_name' => $table,
+                ]);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Published entries visible on public listings: not trashed, and publish time has passed (or not set).
+     */
+    protected function applyPublicVisibleCollectionConstraints(Builder $query, string $tableName): void
+    {
+        $query->where($tableName . '.status', 'published');
+
+        if (Schema::hasColumn($tableName, 'deleted_at')) {
+            $query->whereNull($tableName . '.deleted_at');
+        }
+
+        if (Schema::hasColumn($tableName, 'published_at')) {
+            $query->where(function ($q) use ($tableName) {
+                $q->whereNull($tableName . '.published_at')
+                    ->orWhere($tableName . '.published_at', '<=', now());
+            });
+        }
+    }
+
+    protected function transformListingItems($paginator): array
+    {
+        $items = collect($paginator->items())->map(function ($row) {
+            $data = is_string($row->data ?? null) ? json_decode($row->data, true) : ($row->data ?? []);
+
+            $rawExcerpt = $row->excerpt
+                ?? $row->description
+                ?? ($data['excerpt'] ?? ($data['description'] ?? ''));
+
+            $excerpt = trim(preg_replace('/\s+/', ' ', strip_tags((string) $rawExcerpt)));
+            if (strlen($excerpt) > 260) {
+                $excerpt = mb_substr($excerpt, 0, 260).'…';
+            }
+
+            return [
+                'id' => $row->id,
+                'title' => $row->title ?? ($data['title'] ?? 'Untitled'),
+                'slug' => $row->slug ?? (string) $row->id,
+                'excerpt' => $excerpt,
+                'featured_image' => $row->featured_image
+                    ?? ($data['featured_image'] ?? ($data['image'] ?? null)),
+                'published_at' => $row->published_at ?? null,
+                'created_at' => $row->created_at ?? null,
+            ];
+        })->values();
+
+        return [
+            'data' => $items,
+            'current_page' => $paginator->currentPage(),
+            'last_page' => $paginator->lastPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+        ];
+    }
+
+    protected function attachCategoriesAndTags(string $contentTypeApiId, array $entryIds): array
+    {
+        if (empty($entryIds)) {
+            return ['categories' => [], 'tags' => []];
+        }
+        if (!Schema::hasTable('content_categories') || !Schema::hasTable('content_tags')) {
+            return ['categories' => [], 'tags' => []];
+        }
+
+        $categories = DB::table('content_categories')
+            ->where('categorizable_type', 'App\\Models\\ContentManager')
+            ->where('content_type', $contentTypeApiId)
+            ->whereIn('categorizable_id', $entryIds)
+            ->get(['categorizable_id', 'category_id'])
+            ->groupBy('categorizable_id')
+            ->map(fn ($rows) => $rows->pluck('category_id')->unique()->values()->all())
+            ->toArray();
+
+        $tags = DB::table('content_tags')
+            ->where('taggable_type', 'App\\Models\\ContentManager')
+            ->where('content_type', $contentTypeApiId)
+            ->whereIn('taggable_id', $entryIds)
+            ->get(['taggable_id', 'tag_id'])
+            ->groupBy('taggable_id')
+            ->map(fn ($rows) => $rows->pluck('tag_id')->unique()->values()->all())
+            ->toArray();
+
+        $categoryIds = collect($categories)->flatten()->unique()->values()->all();
+        $tagIds = collect($tags)->flatten()->unique()->values()->all();
+
+        $categoryMap = Category::query()
+            ->whereIn('id', $categoryIds)
+            ->get(['id', 'name', 'slug'])
+            ->keyBy('id');
+
+        $tagMap = Tag::query()
+            ->whereIn('id', $tagIds)
+            ->get(['id', 'name', 'slug'])
+            ->keyBy('id');
+
+        $categoriesOut = [];
+        foreach ($categories as $entryId => $ids) {
+            $categoriesOut[$entryId] = collect($ids)
+                ->map(fn ($id) => $categoryMap->get($id))
+                ->filter()
+                ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'slug' => $c->slug])
+                ->values()
+                ->all();
+        }
+
+        $tagsOut = [];
+        foreach ($tags as $entryId => $ids) {
+            $tagsOut[$entryId] = collect($ids)
+                ->map(fn ($id) => $tagMap->get($id))
+                ->filter()
+                ->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'slug' => $t->slug])
+                ->values()
+                ->all();
+        }
+
+        return ['categories' => $categoriesOut, 'tags' => $tagsOut];
+    }
+
+    protected function applyDateRangeFilter(Builder $query, string $tableName, ?string $from, ?string $to): void
+    {
+        if (!$from && !$to) {
+            return;
+        }
+
+        $col = Schema::hasColumn($tableName, 'published_at') ? $tableName . '.published_at' : $tableName . '.created_at';
+
+        $fromDate = $from ? Carbon::parse($from)->startOfDay() : null;
+        $toDate = $to ? Carbon::parse($to)->endOfDay() : null;
+
+        if ($fromDate && $toDate) {
+            $query->whereBetween($col, [$fromDate, $toDate]);
+            return;
+        }
+        if ($fromDate) {
+            $query->where($col, '>=', $fromDate);
+        }
+        if ($toDate) {
+            $query->where($col, '<=', $toDate);
+        }
+    }
+
+    protected function resolveSearchableColumns(?ContentType $contentType, string $tableName, array $fallback): array
+    {
+        $settings = $contentType?->filter_settings ?? [];
+        if (is_string($settings)) {
+            $settings = json_decode($settings, true) ?: [];
+        }
+        $configured = isset($settings['searchable_fields']) && is_array($settings['searchable_fields'])
+            ? $settings['searchable_fields']
+            : $fallback;
+
+        $columns = [];
+        foreach ($configured as $col) {
+            if (is_string($col) && Schema::hasColumn($tableName, $col)) {
+                $columns[] = $col;
+            }
+        }
+
+        // Always allow slug search if present.
+        if (Schema::hasColumn($tableName, 'slug') && !in_array('slug', $columns, true)) {
+            $columns[] = 'slug';
+        }
+
+        return array_values(array_unique($columns));
+    }
+
+    protected function applySearchFilter(Builder $query, string $tableName, array $columns, string $search): void
+    {
+        if (!$search || empty($columns)) {
+            return;
+        }
+        $query->where(function ($q) use ($columns, $search) {
+            foreach ($columns as $col) {
+                $q->orWhere($col, 'like', "%{$search}%");
+            }
+        });
+    }
+
+    /**
+     * Published posts visible on the public blog: not trashed, and publish time has passed (or not set).
+     */
+    protected function applyPublicVisibleBlogConstraints(Builder $query, string $tableName): void
+    {
+        $query->where($tableName.'.status', 'published');
+
+        if (Schema::hasColumn($tableName, 'deleted_at')) {
+            $query->whereNull($tableName.'.deleted_at');
+        }
+
+        $query->where(function ($q) use ($tableName) {
+            $q->whereNull($tableName.'.published_at')
+                ->orWhere($tableName.'.published_at', '<=', now());
+        });
+    }
+
+    protected function orderBlogEntries(Builder $query, string $tableName): void
+    {
+        $grammar = DB::connection()->getQueryGrammar();
+        $published = $grammar->wrap($tableName.'.published_at');
+        $updated = $grammar->wrap($tableName.'.updated_at');
+        $created = $grammar->wrap($tableName.'.created_at');
+        $query->orderByRaw("COALESCE({$published}, {$updated}, {$created}) DESC");
     }
 
     /**
@@ -25,38 +356,181 @@ class FrontendController extends Controller
      */
     public function home()
     {
+        // Dynamically fetch summaries from all content_ tables if they exist
+        $historyCount = Schema::hasTable('content_history') ? DB::table('content_history')->where('status', 'published')->count() : 50;
+        $cultureCount = Schema::hasTable('content_culture') ? DB::table('content_culture')->where('status', 'published')->count() : 25;
+        $geographyCount = Schema::hasTable('content_geography') ? DB::table('content_geography')->where('status', 'published')->count() : 10;
+        $blogsCount = Schema::hasTable('content_post') ? DB::table('content_post')->where('status', 'published')->count() : 100;
+
+        // Fetch recent items for summaries
+        $recentHistory = Schema::hasTable('content_history') ? DB::table('content_history')->where('status', 'published')->orderBy('created_at', 'desc')->limit(3)->get() : [];
+        $recentCulture = Schema::hasTable('content_culture') ? DB::table('content_culture')->where('status', 'published')->orderBy('created_at', 'desc')->limit(3)->get() : [];
+
         return Inertia::render('Public/Home', [
             'stats' => [
-                'historicalSites' => 50,
-                'culturalFestivals' => 25,
+                'historicalSites' => $historyCount,
+                'culturalFestivals' => $cultureCount,
+                'geographicalWonders' => $geographyCount,
+                'articles' => $blogsCount,
                 'languages' => 5,
-                'population' => '55.6M'
-            ]
+                'population' => '55.6M',
+            ],
+            'recentContent' => [
+                'history' => $recentHistory,
+                'culture' => $recentCulture,
+            ],
+            'seo' => [
+                'title' => __('frontend.home.seo_title', [], 'The Sindh — Latest Sindh News, Politics & Stories'),
+                'description' => __('frontend.home.seo_description', [], 'Stay updated with the latest news from Sindh. Covering breaking news, politics, culture, economy, and stories across Sindh.'),
+                'image' => asset('images/logo.png'),
+                'type' => 'website',
+                'schema' => $this->seoService->generateOrganizationSchema(),
+            ],
         ]);
     }
 
     /**
      * Display the history page
      */
-    public function history()
+    public function history(Request $request)
     {
-        return Inertia::render('Public/History');
+        $contentType = $this->resolveCollectionContentType(['history', 'api::history'])
+            ?? $this->legacyTableFallback(['content_history'], 'history');
+
+        $items = [
+            'data' => [],
+            'current_page' => 1,
+            'last_page' => 1,
+            'per_page' => 12,
+            'total' => 0,
+        ];
+
+        if ($contentType && Schema::hasTable($contentType->table_name)) {
+            $table = $contentType->table_name;
+            $query = DB::table($table);
+            $this->applyPublicVisibleCollectionConstraints($query, $table);
+            $this->applyDateRangeFilter($query, $table, $request->get('from'), $request->get('to'));
+            if ($request->filled('search')) {
+                $search = trim((string) $request->get('search'));
+                $cols = $this->resolveSearchableColumns($contentType, $table, ['title', 'excerpt', 'description']);
+                $this->applySearchFilter($query, $table, $cols, $search);
+            }
+            $query->orderBy($table . '.created_at', 'asc');
+            $paginator = $query->paginate(12)->withQueryString();
+            $items = $this->transformListingItems($paginator);
+
+            $ids = collect($paginator->items())->pluck('id')->map(fn ($v) => (int) $v)->all();
+            $tax = $this->attachCategoriesAndTags($contentType->api_id, $ids);
+            $items['data'] = $items['data']->map(function ($row) use ($tax) {
+                $id = (string) ($row['id'] ?? '');
+                return array_merge($row, [
+                    'categories' => $tax['categories'][$id] ?? [],
+                    'tags' => $tax['tags'][$id] ?? [],
+                ]);
+            })->values();
+        }
+
+        return Inertia::render('Public/History', [
+            'historyItems' => $items,
+            'filters' => [
+                'search' => $request->get('search', ''),
+                'from' => $request->get('from', ''),
+                'to' => $request->get('to', ''),
+                'category' => $request->get('category', ''),
+                'tag' => $request->get('tag', ''),
+            ],
+            'seo' => [
+                'title' => __('frontend.history.seo_title', [], 'History of Sindh — Ancient Civilizations & Heritage | The Sindh'),
+                'description' => __('frontend.history.seo_description', [], 'Explore the rich history of Sindh, from the Indus Valley Civilization to modern times. Discover archaeological sites and milestones.'),
+                'type' => 'website',
+            ],
+        ]);
     }
 
     /**
      * Display the culture page
      */
-    public function culture()
+    public function culture(Request $request)
     {
-        return Inertia::render('Public/Culture');
+        $contentType = $this->resolveCollectionContentType(['culture', 'api::culture'])
+            ?? $this->legacyTableFallback(['content_culture'], 'culture');
+
+        $items = [
+            'data' => [],
+            'current_page' => 1,
+            'last_page' => 1,
+            'per_page' => 12,
+            'total' => 0,
+        ];
+
+        if ($contentType && Schema::hasTable($contentType->table_name)) {
+            $table = $contentType->table_name;
+            $query = DB::table($table);
+            $this->applyPublicVisibleCollectionConstraints($query, $table);
+            if ($request->filled('search')) {
+                $search = trim((string) $request->get('search'));
+                $cols = $this->resolveSearchableColumns($contentType, $table, ['title', 'excerpt', 'description']);
+                $this->applySearchFilter($query, $table, $cols, $search);
+            }
+            $query->orderBy($table . '.created_at', 'desc');
+            $paginator = $query->paginate(12)->withQueryString();
+            $items = $this->transformListingItems($paginator);
+        }
+
+        return Inertia::render('Public/Culture', [
+            'cultureItems' => $items,
+            'filters' => [
+                'search' => $request->get('search', ''),
+            ],
+            'seo' => [
+                'title' => __('frontend.culture.seo_title', [], 'Sindh Culture & Heritage — Art, Music, Traditions | The Sindh'),
+                'description' => __('frontend.culture.seo_description', [], 'Explore Sindh\'s rich culture — Ajrak, Sindhi music, festivals, traditions, and the history of the Sindhi people.'),
+                'type' => 'website',
+            ],
+        ]);
     }
 
     /**
      * Display the geography page
      */
-    public function geography()
+    public function geography(Request $request)
     {
-        return Inertia::render('Public/Geography');
+        $contentType = $this->resolveCollectionContentType(['geography', 'api::geography'])
+            ?? $this->legacyTableFallback(['content_geography'], 'geography');
+
+        $items = [
+            'data' => [],
+            'current_page' => 1,
+            'last_page' => 1,
+            'per_page' => 12,
+            'total' => 0,
+        ];
+
+        if ($contentType && Schema::hasTable($contentType->table_name)) {
+            $table = $contentType->table_name;
+            $query = DB::table($table);
+            $this->applyPublicVisibleCollectionConstraints($query, $table);
+            if ($request->filled('search')) {
+                $search = trim((string) $request->get('search'));
+                $cols = $this->resolveSearchableColumns($contentType, $table, ['title', 'excerpt', 'description']);
+                $this->applySearchFilter($query, $table, $cols, $search);
+            }
+            $query->orderBy($table . '.created_at', 'desc');
+            $paginator = $query->paginate(12)->withQueryString();
+            $items = $this->transformListingItems($paginator);
+        }
+
+        return Inertia::render('Public/Geography', [
+            'geographyItems' => $items,
+            'filters' => [
+                'search' => $request->get('search', ''),
+            ],
+            'seo' => [
+                'title' => __('frontend.geography.seo_title', [], 'Geography of Sindh — Landscapes & Natural Wonders | The Sindh'),
+                'description' => __('frontend.geography.seo_description', [], 'Discover the diverse geography of Sindh, from the Indus River to the Thar Desert. Explore the natural beauty of the province.'),
+                'type' => 'website',
+            ],
+        ]);
     }
 
     /**
@@ -64,90 +538,165 @@ class FrontendController extends Controller
      */
     public function blogs(Request $request)
     {
-        // Find the blog content type
-        $contentType = ContentType::where('api_id', 'blog')
-            ->orWhere('api_id', 'blogs')
-            ->orWhere('api_id', 'post')
-            ->orWhere('api_id', 'posts')
-            ->where('is_frontend_enabled', true)
-            ->first();
+        $contentType = $this->resolveBlogCollectionContentType() ?? $this->legacyBlogTableFallback();
 
-        if (!$contentType) {
+        if (! $contentType) {
             return Inertia::render('Public/Blogs/Index', [
                 'posts' => [
                     'data' => [],
                     'current_page' => 1,
                     'last_page' => 1,
                     'per_page' => 12,
-                    'total' => 0
+                    'total' => 0,
                 ],
-                'categories' => []
+                'categories' => [],
             ]);
         }
 
         $tableName = $contentType->table_name;
-        
-        if (!Schema::hasTable($tableName)) {
+
+        if (! Schema::hasTable($tableName)) {
             return Inertia::render('Public/Blogs/Index', [
                 'posts' => [
                     'data' => [],
                     'current_page' => 1,
                     'last_page' => 1,
                     'per_page' => 12,
-                    'total' => 0
+                    'total' => 0,
                 ],
-                'categories' => []
+                'categories' => [],
             ]);
         }
 
-        $query = DB::table($tableName)
-            ->where('status', 'published')
-            ->whereNotNull('published_at')
-            ->orderBy('published_at', 'desc');
+        $query = DB::table($tableName);
+        $this->applyPublicVisibleBlogConstraints($query, $tableName);
+        $this->orderBlogEntries($query, $tableName);
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->get('search'));
+            $cols = $this->resolveSearchableColumns($contentType instanceof ContentType ? $contentType : null, $tableName, ['title', 'excerpt', 'description', 'content']);
+            $this->applySearchFilter($query, $tableName, $cols, $search);
+        }
+
+        // Date range filter
+        if ($request->filled('from')) {
+            $query->where(function ($q) use ($tableName, $request) {
+                $from = $request->get('from');
+                if (Schema::hasColumn($tableName, 'published_at')) {
+                    $q->orWhereDate('published_at', '>=', $from);
+                }
+                if (Schema::hasColumn($tableName, 'created_at')) {
+                    $q->orWhereDate('created_at', '>=', $from);
+                }
+            });
+        }
+        if ($request->filled('to')) {
+            $query->where(function ($q) use ($tableName, $request) {
+                $to = $request->get('to');
+                if (Schema::hasColumn($tableName, 'published_at')) {
+                    $q->orWhereDate('published_at', '<=', $to);
+                }
+                if (Schema::hasColumn($tableName, 'created_at')) {
+                    $q->orWhereDate('created_at', '<=', $to);
+                }
+            });
+        }
 
         // Filter by category if provided
         $selectedCategory = null;
-        if ($request->has('category')) {
+        if ($request->filled('category')) {
             $selectedCategory = $request->get('category');
-            // You can implement category filtering based on your data structure
         }
 
-        $posts = $query->paginate(12);
+        // Filter by tag if provided
+        $selectedTag = $request->get('tag');
+
+        $posts = $query->paginate(12)->withQueryString();
 
         // Transform posts data
         $transformedPosts = collect($posts->items())->map(function ($post) {
             $data = is_string($post->data ?? null) ? json_decode($post->data, true) : ($post->data ?? []);
-            
+            $data = is_array($data) ? $data : [];
+
+            // Resolve category
+            $categoryName = $data['category'] ?? null;
+            $category = $categoryName ? [
+                'name' => $categoryName,
+                'slug' => Str::slug($categoryName),
+            ] : null;
+
+            // Resolve tags
+            $rawTags = $data['tags'] ?? [];
+            $tags = collect((array) $rawTags)->map(fn ($t) => is_array($t)
+                ? ['id' => $t['id'] ?? null, 'name' => $t['name'] ?? $t, 'slug' => $t['slug'] ?? Str::slug($t['name'] ?? $t)]
+                : ['id' => null, 'name' => (string) $t, 'slug' => Str::slug((string) $t)]
+            )->values()->all();
+
             return [
-                'id' => $post->id,
-                'title' => $data['title'] ?? $post->title ?? 'Untitled',
-                'slug' => $post->slug ?? $post->id,
-                'excerpt' => $data['excerpt'] ?? $data['description'] ?? '',
-                'content' => $data['content'] ?? '',
-                'featured_image' => $data['featured_image'] ?? $data['image'] ?? null,
-                'published_at' => $post->published_at,
-                'author' => [
-                    'name' => $data['author_name'] ?? 'Admin',
-                    'avatar' => $data['author_avatar'] ?? null
+                'id'             => $post->id,
+                'title'          => $post->title ?? ($data['title'] ?? 'Untitled'),
+                'slug'           => $post->slug ?? (string) $post->id,
+                'excerpt'        => $post->excerpt ?? $post->description ?? ($data['excerpt'] ?? ($data['description'] ?? '')),
+                'content'        => $post->content ?? ($data['content'] ?? ''),
+                'featured_image' => $post->featured_image ?? ($data['featured_image'] ?? ($data['image'] ?? null)),
+                'published_at'   => $post->published_at ?? null,
+                'created_at'     => $post->created_at ?? null,
+                'updated_at'     => $post->updated_at ?? null,
+                'author'         => [
+                    'name'   => $data['author_name'] ?? 'Admin',
+                    'avatar' => $data['author_avatar'] ?? null,
                 ],
-                'category' => isset($data['category']) ? [
-                    'name' => $data['category'],
-                    'slug' => \Illuminate\Support\Str::slug($data['category'])
-                ] : null,
-                'reading_time' => isset($data['content']) ? ceil(str_word_count(strip_tags($data['content'])) / 200) : 5
+                'category'     => $category,
+                'tags'         => $tags,
+                'reading_time' => (int) ceil(max(1, str_word_count(strip_tags((string) ($post->content ?? ($data['content'] ?? '')))) / 200)),
             ];
         });
 
+        // Collect unique categories from transformed posts for filter UI
+        $categories = $transformedPosts
+            ->pluck('category')
+            ->filter()
+            ->unique('slug')
+            ->values()
+            ->map(fn ($c) => ['id' => 0, 'name' => $c['name'], 'slug' => $c['slug'], 'count' => 0])
+            ->all();
+
+        // Apply in-memory tag filter (tags live inside JSON data)
+        if ($selectedTag) {
+            $transformedPosts = $transformedPosts->filter(
+                fn ($p) => collect($p['tags'])->contains(fn ($t) => $t['slug'] === $selectedTag)
+            )->values();
+        }
+
+        // Apply in-memory category filter
+        if ($selectedCategory) {
+            $transformedPosts = $transformedPosts->filter(
+                fn ($p) => ($p['category']['slug'] ?? null) === $selectedCategory
+            )->values();
+        }
+
         return Inertia::render('Public/Blogs/Index', [
             'posts' => [
-                'data' => $transformedPosts,
+                'data'         => $transformedPosts->values(),
                 'current_page' => $posts->currentPage(),
-                'last_page' => $posts->lastPage(),
-                'per_page' => $posts->perPage(),
-                'total' => $posts->total()
+                'last_page'    => $posts->lastPage(),
+                'per_page'     => $posts->perPage(),
+                'total'        => $posts->total(),
             ],
-            'categories' => [],
-            'selectedCategory' => $selectedCategory
+            'categories'       => $categories,
+            'selectedCategory' => $selectedCategory,
+            'filters' => [
+                'search'   => $request->get('search', ''),
+                'from'     => $request->get('from', ''),
+                'to'       => $request->get('to', ''),
+                'category' => $selectedCategory,
+                'tag'      => $selectedTag,
+            ],
+            'seo' => [
+                'title' => $selectedCategory ? "$selectedCategory News — The Sindh" : 'Latest Sindh News, Politics & Breaking Stories | The Sindh',
+                'description' => 'Stay updated with the latest news, articles and analysis from Sindh. Covering Karachi, Hyderabad, and more.',
+                'type' => 'website',
+            ],
         ]);
     }
 
@@ -156,84 +705,127 @@ class FrontendController extends Controller
      */
     public function blogShow($slug)
     {
-        // Find the blog content type
-        $contentType = ContentType::where('api_id', 'blog')
-            ->orWhere('api_id', 'blogs')
-            ->orWhere('api_id', 'post')
-            ->orWhere('api_id', 'posts')
-            ->where('is_frontend_enabled', true)
-            ->first();
+        $contentType = $this->resolveBlogCollectionContentType() ?? $this->legacyBlogTableFallback();
 
-        if (!$contentType) {
+        if (! $contentType) {
             abort(404);
         }
 
         $tableName = $contentType->table_name;
-        
-        if (!Schema::hasTable($tableName)) {
+
+        if (! Schema::hasTable($tableName)) {
             abort(404);
         }
 
-        $post = DB::table($tableName)
-            ->where('slug', $slug)
-            ->orWhere('id', $slug)
-            ->where('status', 'published')
-            ->first();
+        $postQuery = DB::table($tableName);
+        $this->applyPublicVisibleBlogConstraints($postQuery, $tableName);
+        $post = $postQuery->where(function ($q) use ($slug) {
+            $q->where('slug', $slug);
+            if (is_numeric($slug)) {
+                $q->orWhere('id', (int) $slug);
+            }
+        })->first();
 
-        if (!$post) {
+        if (! $post) {
             abort(404);
         }
 
         $data = is_string($post->data ?? null) ? json_decode($post->data, true) : ($post->data ?? []);
-        
+
         $transformedPost = [
             'id' => $post->id,
-            'title' => $data['title'] ?? $post->title ?? 'Untitled',
-            'slug' => $post->slug ?? $post->id,
-            'excerpt' => $data['excerpt'] ?? $data['description'] ?? '',
-            'content' => $data['content'] ?? '',
-            'featured_image' => $data['featured_image'] ?? $data['image'] ?? null,
+            'title' => $post->title ?? ($data['title'] ?? 'Untitled'),
+            'slug' => $post->slug ?? (string) $post->id,
+            'excerpt' => $post->excerpt
+                ?? $post->description
+                ?? ($data['excerpt'] ?? ($data['description'] ?? '')),
+            'content' => $post->content ?? ($data['content'] ?? ''),
+            'featured_image' => $post->featured_image
+                ?? ($data['featured_image'] ?? ($data['image'] ?? null)),
             'published_at' => $post->published_at,
             'author' => [
                 'name' => $data['author_name'] ?? 'Admin',
                 'avatar' => $data['author_avatar'] ?? null,
-                'bio' => $data['author_bio'] ?? null
+                'bio' => $data['author_bio'] ?? null,
             ],
             'category' => isset($data['category']) ? [
                 'name' => $data['category'],
-                'slug' => \Illuminate\Support\Str::slug($data['category'])
+                'slug' => Str::slug($data['category']),
             ] : null,
             'tags' => isset($data['tags']) ? collect($data['tags'])->map(function ($tag) {
                 return [
                     'name' => $tag,
-                    'slug' => \Illuminate\Support\Str::slug($tag)
+                    'slug' => Str::slug($tag),
                 ];
             })->toArray() : [],
-            'reading_time' => isset($data['content']) ? ceil(str_word_count(strip_tags($data['content'])) / 200) : 5
+            'reading_time' => ceil(max(1, str_word_count(strip_tags((string) ($post->content ?? ($data['content'] ?? '')))) / 200)),
         ];
 
         // Get related posts
-        $relatedPosts = DB::table($tableName)
-            ->where('status', 'published')
+        $relatedQuery = DB::table($tableName);
+        $this->applyPublicVisibleBlogConstraints($relatedQuery, $tableName);
+        $this->orderBlogEntries($relatedQuery, $tableName);
+        $relatedPosts = $relatedQuery
             ->where('id', '!=', $post->id)
-            ->orderBy('published_at', 'desc')
             ->limit(3)
             ->get()
             ->map(function ($relatedPost) {
                 $relatedData = is_string($relatedPost->data ?? null) ? json_decode($relatedPost->data, true) : ($relatedPost->data ?? []);
+
                 return [
                     'id' => $relatedPost->id,
-                    'title' => $relatedData['title'] ?? $relatedPost->title ?? 'Untitled',
-                    'slug' => $relatedPost->slug ?? $relatedPost->id,
-                    'excerpt' => $relatedData['excerpt'] ?? $relatedData['description'] ?? '',
-                    'featured_image' => $relatedData['featured_image'] ?? $relatedData['image'] ?? null,
+                    'title' => $relatedPost->title ?? ($relatedData['title'] ?? 'Untitled'),
+                    'slug' => $relatedPost->slug ?? (string) $relatedPost->id,
+                    'excerpt' => $relatedPost->excerpt
+                        ?? $relatedPost->description
+                        ?? ($relatedData['excerpt'] ?? ($relatedData['description'] ?? '')),
+                    'featured_image' => $relatedPost->featured_image
+                        ?? ($relatedData['featured_image'] ?? ($relatedData['image'] ?? null)),
                 ];
             });
 
+        $chatPolicy = app(ContentManagerPublicChatPolicy::class);
+
         return Inertia::render('Public/Blogs/Show', [
             'post' => $transformedPost,
-            'relatedPosts' => $relatedPosts
+            'relatedPosts' => $relatedPosts,
+            'contentTypeId' => $contentType->id,
+            'allowComments' => $chatPolicy->shouldAllowCommentsForEntry($contentType, $post),
+            'neighborEntries' => $this->contentManagerNeighborResolver->resolve($contentType, $post),
+            'seo' => [
+                'title' => $transformedPost['title'].' | The Sindh',
+                'description' => $transformedPost['excerpt'],
+                'image' => $transformedPost['featured_image'],
+                'type' => 'article',
+                'author' => $transformedPost['author']['name'],
+                'published_at' => $transformedPost['published_at'],
+                'schema' => $this->seoService->generateNewsArticleSchema(array_merge($transformedPost, ['image' => $transformedPost['featured_image']])),
+            ],
         ]);
+    }
+
+    /**
+     * Display dynamic page content
+     */
+    public function showPage($slug)
+    {
+        return $this->showContentManager('pages', $slug);
+    }
+
+    /**
+     * Alias for blogs listing
+     */
+    public function showBlog(Request $request)
+    {
+        return $this->blogs($request);
+    }
+
+    /**
+     * Alias for blogShow
+     */
+    public function showPost($slug)
+    {
+        return $this->blogShow($slug);
     }
 
     /**
@@ -252,22 +844,22 @@ class FrontendController extends Controller
 
         // Check if this is a preview request
         $isPreviewRequest = request()->has('preview');
-        
+
         // Check if user is admin (including token-based auth)
         $isAdmin = $this->isAdmin();
-        
+
         // Allow preview of draft content if user is admin or has preview parameter
-        if (!$isPreviewRequest && !$isAdmin) {
+        if (! $isPreviewRequest && ! $isAdmin) {
             $entry->where('status', 'published');
         }
 
         // Try to find by slug first, then by ID (since we now have proper slugs)
-        $entry = $entry->where(function($query) use ($identifier) {
+        $entry = $entry->where(function ($query) use ($identifier) {
             $query->where('slug', $identifier)
-                  ->orWhere('id', $identifier);
+                ->orWhere('id', $identifier);
         })->first();
 
-        if (!$entry) {
+        if (! $entry) {
             // If it's a preview request and entry not found, provide helpful error
             if ($isPreviewRequest) {
                 abort(404, 'Entry not found. Please check if the entry exists and you have permission to preview it.');
@@ -276,19 +868,74 @@ class FrontendController extends Controller
         }
 
         // For preview requests, check if user has permission
-        if ($isPreviewRequest && !$isAdmin) {
+        if ($isPreviewRequest && ! $isAdmin) {
             abort(403, 'You do not have permission to preview this content. Please log in as an administrator.');
         }
 
         // Get page builder data if it exists
         $pageBuilderData = PageBuilderData::forContentManager($entry->id);
 
+        if ($entry->status === 'published' && ! $isPreviewRequest && Schema::hasColumn($tableName, 'view_count')) {
+            DB::table($tableName)->where('id', $entry->id)->increment('view_count');
+        }
+
+        $chatPolicy = app(ContentManagerPublicChatPolicy::class);
+
         return Inertia::render('Frontend/DynamicContent', [
-            'entry' => $entry,
+            'entry' => $this->contentManagerPresenter->presentEntry($contentType, $entry),
             'contentType' => $contentType,
             'pageBuilderData' => $pageBuilderData,
             'url' => request()->url(),
             'isPreview' => $entry->status === 'draft' && ($isPreviewRequest || $isAdmin),
+            'neighborEntries' => $this->contentManagerNeighborResolver->resolve($contentType, $entry),
+            'articleDiscovery' => $this->contentManagerArticleDiscoveryResolver->resolve($contentType, $entry),
+            'chatWidgetSuppressed' => ! $chatPolicy->shouldShowWidgetForEntry($contentType, $entry),
+            'allowComments' => $chatPolicy->shouldAllowCommentsForEntry($contentType, $entry),
+        ]);
+    }
+
+    /**
+     * Public entry page for curated collections (history/culture/geography).
+     * Uses the DynamicContent renderer but does NOT require is_frontend_enabled.
+     */
+    public function publicCollectionEntry(string $collection, string $identifier)
+    {
+        $contentType = $this->resolveCollectionContentType([$collection, "api::{$collection}"])
+            ?? $this->legacyTableFallback(["content_{$collection}"], $collection);
+
+        if (! $contentType || ! Schema::hasTable($contentType->table_name)) {
+            throw new NotFoundHttpException();
+        }
+
+        $tableName = $contentType->table_name;
+        $entryQuery = DB::table($tableName);
+        $this->applyPublicVisibleCollectionConstraints($entryQuery, $tableName);
+
+        $entry = $entryQuery->where(function ($q) use ($tableName, $identifier) {
+            if (Schema::hasColumn($tableName, 'slug')) {
+                $q->where($tableName.'.slug', $identifier);
+            }
+            $q->orWhere($tableName.'.id', $identifier);
+        })->first();
+
+        if (! $entry) {
+            throw new NotFoundHttpException();
+        }
+
+        $pageBuilderData = PageBuilderData::forContentManager($entry->id);
+
+        $chatPolicy = app(ContentManagerPublicChatPolicy::class);
+
+        return Inertia::render('Frontend/DynamicContent', [
+            'entry' => $this->contentManagerPresenter->presentEntry($contentType, $entry),
+            'contentType' => $contentType,
+            'pageBuilderData' => $pageBuilderData,
+            'url' => request()->url(),
+            'isPreview' => false,
+            'neighborEntries' => $this->contentManagerNeighborResolver->resolve($contentType, $entry),
+            'articleDiscovery' => $this->contentManagerArticleDiscoveryResolver->resolve($contentType, $entry),
+            'chatWidgetSuppressed' => true,
+            'allowComments' => $chatPolicy->shouldAllowCommentsForEntry($contentType, $entry),
         ]);
     }
 
@@ -301,7 +948,8 @@ class FrontendController extends Controller
         $entries = DB::table($tableName)
             ->where('status', 'published')
             ->orderBy('created_at', 'desc')
-            ->paginate(12);
+            ->paginate(12)
+            ->through(fn ($row) => $this->contentManagerPresenter->presentEntry($contentType, $row));
 
         return Inertia::render('Frontend/DynamicContentListing', [
             'entries' => $entries,
@@ -319,7 +967,7 @@ class FrontendController extends Controller
             ->orWhere('api_id', $contentTypeSlug)
             ->first();
 
-        if (!$contentType || !$contentType->is_frontend_enabled) {
+        if (! $contentType || ! $contentType->is_frontend_enabled) {
             abort(404);
         }
 
@@ -337,7 +985,7 @@ class FrontendController extends Controller
      */
     protected function findContentManagerEntry(ContentType $contentType, $identifier)
     {
-        if (!Schema::hasTable($contentType->table_name)) {
+        if (! Schema::hasTable($contentType->table_name)) {
             return null;
         }
 
@@ -346,8 +994,8 @@ class FrontendController extends Controller
 
         // Try to find by slug first, then by ID
         $entry = $query->where('slug', $identifier)->first();
-        
-        if (!$entry) {
+
+        if (! $entry) {
             $entry = $query->where('id', $identifier)->first();
         }
 
@@ -359,7 +1007,7 @@ class FrontendController extends Controller
      */
     protected function getContentManagerEntries(ContentType $contentType, Request $request)
     {
-        if (!Schema::hasTable($contentType->table_name)) {
+        if (! Schema::hasTable($contentType->table_name)) {
             return collect([]);
         }
 
@@ -373,11 +1021,11 @@ class FrontendController extends Controller
             $search = $request->get('search');
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('slug', 'like', "%{$search}%");
+                    ->orWhere('slug', 'like', "%{$search}%");
             });
         }
 
-        return $query->paginate(12);
+        return $query->paginate(12)->through(fn ($row) => $this->contentManagerPresenter->presentEntry($contentType, $row));
     }
 
     /**
@@ -389,31 +1037,31 @@ class FrontendController extends Controller
         if (request()->has('admin_token')) {
             $adminToken = request()->get('admin_token');
             $cachedUserId = cache()->get("admin_preview_{$adminToken}");
-            
+
             // If we have a cached user ID, they're an admin
             if ($cachedUserId) {
                 return true;
             }
         }
-        
-        if (!auth()->check()) {
+
+        if (! auth()->check()) {
             return false;
         }
 
         $user = auth()->user();
-        
+
         // Check if user has admin role or admin permissions
         $hasAdminRole = method_exists($user, 'hasRole') && $user->hasRole('admin');
         $hasAdminPermission = method_exists($user, 'hasPermissionTo') && (
-            $user->hasPermissionTo('access-admin') || 
+            $user->hasPermissionTo('access-admin') ||
             $user->hasPermissionTo('view-draft-content')
         );
-        
+
         // Also check if user is in admin guard (for admin panel users)
-        $isAdminGuard = auth()->getDefaultDriver() === 'web' && 
-                       session()->has('admin_session') && 
+        $isAdminGuard = auth()->getDefaultDriver() === 'web' &&
+                       session()->has('admin_session') &&
                        session('admin_session') === true;
-        
+
         return $hasAdminRole || $hasAdminPermission || $isAdminGuard;
     }
-} 
+}
