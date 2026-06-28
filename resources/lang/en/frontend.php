@@ -48,8 +48,9 @@ return [
     ],
     'home' => [
         'title' => 'Home - Discover Sindh',
-        'seo_title' => 'The Sindh — Latest Sindh News, Politics & Stories',
-        'seo_description' => 'Stay updated with the latest news from Sindh. Covering breaking news, politics, culture, economy, and stories across Sindh.',
+        'seo_title' => 'The Sindh — Discover Sindh History, Culture & Heritage',
+        'seo_description' => 'Explore Sindh — Indus Valley Civilization, Mohenjo-daro, Sindhi culture, Ajrak, geography, history, and stories from Pakistan\'s southeastern province.',
+        'seo_keywords' => 'Sindh, Sindhi culture, Indus Valley Civilization, Mohenjo-daro, Sindh history, Sindhi heritage, Pakistan, Karachi, Thar Desert, Ajrak, Makli Necropolis',
         'hero' => [
             'badge' => 'Cradle of Civilization Since 3300 BCE',
             'title' => 'The Land of Seven Rivers',
@@ -502,8 +503,9 @@ return [
     ],
     'history' => [
         'title' => 'History of Sindh',
-        'seo_title' => 'History of Sindh — Ancient Civilizations & Heritage | The Sindh',
-        'seo_description' => 'Explore the rich history of Sindh, from the Indus Valley Civilization to modern times. Discover archaeological sites and milestones.',
+        'seo_title' => 'History of Sindh — Indus Valley Civilization & Heritage | The Sindh',
+        'seo_description' => 'Explore the history of Sindh from Mohenjo-daro and the Indus Valley Civilization to modern Pakistan. Archaeological sites, dynasties, and Sindhi heritage.',
+        'seo_keywords' => 'Sindh history, Indus Valley Civilization, Mohenjo-daro, Makli Necropolis, ancient Sindh, archaeological sites Pakistan, Sindh heritage',
         'hero' => [
             'badge' => '5000+ Years of History',
             'title' => 'History of Sindh',
@@ -652,8 +654,9 @@ return [
     ],
     'culture' => [
         'title' => 'Culture of Sindh',
-        'seo_title' => 'Sindh Culture & Heritage — Art, Music, Traditions | The Sindh',
-        'seo_description' => 'Explore Sindh\'s rich culture — Ajrak, Sindhi music, festivals, traditions, and the history of the Sindhi people.',
+        'seo_title' => 'Sindhi Culture & Heritage — Ajrak, Music, Traditions | The Sindh',
+        'seo_description' => 'Discover Sindhi culture — Ajrak, Sindhi topi, folk music, Sufi traditions, festivals, and the living heritage of the Sindhi people.',
+        'seo_keywords' => 'Sindhi culture, Ajrak, Sindhi topi, Sindhi music, Sufi Sindh, Sindhi festivals, Sindhi traditions, Sindhi language, Shah Abdul Latif Bhittai',
         'hero' => [
             'badge' => 'Sacred Cradle of Spirit',
             'title' => 'Culture of Sindh',
@@ -787,8 +790,9 @@ return [
     ],
     'geography' => [
         'title' => 'Geography of Sindh',
-        'seo_title' => 'Geography of Sindh — Landscapes & Natural Wonders | The Sindh',
-        'seo_description' => 'Discover the diverse geography of Sindh, from the Indus River to the Thar Desert. Explore the natural beauty of the province.',
+        'seo_title' => 'Geography of Sindh — Indus River, Thar Desert & Landscapes | The Sindh',
+        'seo_description' => 'Discover the geography of Sindh — the Indus River, Thar Desert, Kirthar Mountains, Karachi coast, and natural wonders of Pakistan\'s southeastern province.',
+        'seo_keywords' => 'geography of Sindh, Indus River, Thar Desert, Kirthar Mountains, Karachi, Hyderabad Sindh, Sindh landscapes, Arabian Sea coast',
         'hero' => [
             'badge' => 'The Sacred Delta & Desert',
             'title' => 'Geography of Sindh',
@@ -925,6 +929,9 @@ return [
     ],
     'blogs' => [
         'title' => 'Blog — The Sindh',
+        'seo_title' => 'Sindh News, Stories & Articles | The Sindh',
+        'seo_description' => 'Read the latest Sindh news, culture stories, and in-depth articles about Karachi, Hyderabad, and communities across Sindh province.',
+        'seo_keywords' => 'Sindh news, Sindh politics, Karachi news, Hyderabad news, Sindhi stories, Pakistan news, Sindh culture articles',
         'hero' => [
             'badge' => 'Journal',
             'title' => 'Stories from Sindh',

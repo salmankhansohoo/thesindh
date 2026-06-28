@@ -30,6 +30,7 @@ use App\Http\Controllers\Appearance\MenusController;
 use App\Http\Controllers\Appearance\ThemesController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Frontend\FrontendController;
+use App\Http\Controllers\Frontend\RobotsController;
 use App\Http\Controllers\Frontend\SitemapController;
 use App\Http\Controllers\Frontend\ComingSoonPasswordController;
 use App\Http\Controllers\Settings\GeneralSettingsController;
@@ -73,6 +74,7 @@ Route::get('/posts', [FrontendController::class, 'blogs'])->name('public.blogs.i
 Route::get('/posts/{slug}', [FrontendController::class, 'blogShow'])->name('public.blogs.show');
 
 // Sitemaps
+Route::get('/robots.txt', RobotsController::class)->name('robots');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap.index');
 Route::get('/news-sitemap.xml', [SitemapController::class, 'news'])->name('sitemap.news');
 

@@ -12,6 +12,7 @@ interface Props {
     providers: Provider[];
     customProviders: Provider[];
     activeProvider: string;
+    migrationRequired?: boolean;
     auth: { user: User };
 }
 
@@ -21,7 +22,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'AI Providers', href: route('admin.settings.ai-providers') },
 ];
 
-export default function AIProviders({ providers: initialProviders, customProviders: initialCustom, auth }: Props) {
+export default function AIProviders({ providers: initialProviders, customProviders: initialCustom, migrationRequired = false, auth }: Props) {
     const [providers, setProviders] = useState<Provider[]>(initialProviders);
     const [customProviders, setCustomProviders] = useState<Provider[]>(initialCustom);
     const [saving, setSaving] = useState<Record<string, boolean>>({});
@@ -158,6 +159,13 @@ export default function AIProviders({ providers: initialProviders, customProvide
                         </Button>
                     </Link>
                 </div>
+
+                {migrationRequired && (
+                    <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+                        <strong>Database update required.</strong> The AI provider tables have not been migrated on this server yet.
+                        SSH in and run <code className="rounded bg-black/10 px-1.5 py-0.5">php artisan migrate --force</code>, then reload this page.
+                    </div>
+                )}
 
                 {/* Hint banner */}
                 <div className="rounded-2xl bg-primary/5 border border-primary/20 p-4 flex items-start gap-3">

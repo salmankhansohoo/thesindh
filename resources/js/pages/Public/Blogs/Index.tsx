@@ -1,10 +1,10 @@
-import { Head, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import PublicLayout from '@/layouts/PublicLayout';
+import { type PageSeoProps, type SharedData } from '@/types';
 import { Badge } from '@/components/ui/badge';
 import { Typography } from '@/components/Frontend/Typography';
 import FontProvider from '@/components/Frontend/FontProvider';
 import { getTranslation } from '@/utils/translation';
-import { type SharedData } from '@/types';
 import { BookOpen } from 'lucide-react';
 import { format } from 'date-fns';
 import AnimatedSection, { FadeIn } from '@/components/Frontend/AnimatedSection';
@@ -61,9 +61,10 @@ interface BlogsIndexProps {
         tag?: string;
 
     };
+    seo?: PageSeoProps;
 }
 
-export default function BlogsIndex({ posts, categories = [], selectedCategory, filters }: BlogsIndexProps) {
+export default function BlogsIndex({ posts, categories = [], selectedCategory, filters, seo }: BlogsIndexProps) {
     const { translations } = usePage<SharedData>().props;
     const t = (key: string, fallback?: string) => getTranslation(translations?.frontend, key, fallback);
 
@@ -78,9 +79,7 @@ export default function BlogsIndex({ posts, categories = [], selectedCategory, f
 
     return (
         <FontProvider>
-            <PublicLayout>
-            <Head title={t('blogs.title', 'Blogs - The Sindh')} />
-
+            <PublicLayout seo={seo}>
             {/* Hero Section — scale matches History / Culture landings */}
             <section
                 className="relative overflow-hidden min-h-[min(85dvh,44rem)] flex items-center bg-fixed bg-cover bg-center"

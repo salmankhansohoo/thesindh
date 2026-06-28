@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import MarkdownIt from 'markdown-it';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import CommentSection from '@/components/Public/CommentSection';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { type SharedData } from '@/types';
+import { type PageSeoProps } from '@/types';
 import FontProvider from '@/components/Frontend/FontProvider';
 import PublicLayout from '@/layouts/PublicLayout';
 import PageBuilderRenderer from '@/components/PageBuilderRenderer';
@@ -109,6 +109,7 @@ interface Props {
   /** When true, hide the site chat/comments widget on this page (admin + per-entry rules). */
   chatWidgetSuppressed?: boolean;
   allowComments?: boolean;
+  seo?: PageSeoProps;
 }
 
 /** Fixed to viewport edges (large screens); optional cover image + layered overlays. */
@@ -255,6 +256,7 @@ export default function ContentManagerView({
   articleDiscovery = { recent: [], popular: [], featured: [] },
   chatWidgetSuppressed = false,
   allowComments = false,
+  seo: pageSeo,
 }: Props) {
   const { frontendSettings, translations = {}, currentLanguage: pageLanguage } = usePage<SharedData>().props;
   const { currentLanguage: ctxCurrentLanguage } = useLanguage();
@@ -425,51 +427,18 @@ export default function ContentManagerView({
     articleDiscovery.recent.length > 0 ||
     articleDiscovery.popular.length > 0;
 
+  const resolvedSeo: PageSeoProps = pageSeo ?? {
+    title: metaTitle,
+    description: metaDescription,
+    ...(isPreview ? { robots: 'noindex, nofollow' } : {}),
+  };
+
   return (
     <FontProvider>
       <PublicLayout
-        seo={{
-          title: metaTitle,
-          description: metaDescription,
-        }}
+        seo={resolvedSeo}
         chatWidgetSuppressed={chatWidgetSuppressed}
       >
-        <Head>
-          {seoSettings?.google_analytics_id && (
-            <script async src={`https://www.googletagmanager.com/gtag/js?id=${seoSettings.google_analytics_id}`} />
-          )}
-          {seoSettings?.google_analytics_id && (
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `
-                window.dataLayer = window.dataLayer || [];
-                function gtag(){dataLayer.push(arguments);}
-                gtag('js', new Date());
-                gtag('config', '${seoSettings.google_analytics_id}');
-              `,
-              }}
-            />
-          )}
-          {seoSettings?.facebook_pixel_id && (
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `
-                !function(f,b,e,v,n,t,s)
-                {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-                n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-                if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-                n.queue=[];t=b.createElement(e);t.async=!0;
-                t.src=v;s=b.getElementsByTagName(e)[0];
-                s.parentNode.insertBefore(t,s)}(window, document,'script',
-                'https://connect.facebook.net/en_US/fbevents.js');
-                fbq('init', '${seoSettings.facebook_pixel_id}');
-                fbq('track', 'PageView');
-              `,
-              }}
-            />
-          )}
-        </Head>
-
         <div
           dir={pageDirection}
           className={`font-frontend bg-[#F5F5DC] ${PUBLIC_PAGE_TOP_OFFSET} ${currentLanguage ? `lang-${currentLanguage.code}` : ''}`}

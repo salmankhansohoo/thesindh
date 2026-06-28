@@ -103,7 +103,10 @@ class AIProviderSettingsController extends Controller
 
     public function index(): \Inertia\Response
     {
-        $dbConfigs = AIProviderConfig::all()->keyBy('key');
+        $migrationRequired = ! AIProviderConfig::tableAvailable();
+        $dbConfigs = $migrationRequired
+            ? collect()
+            : AIProviderConfig::all()->keyBy('key');
 
         $providers = collect(self::$CATALOG)->map(function ($cat) use ($dbConfigs) {
             $db = $dbConfigs->get($cat['key']);
@@ -137,13 +140,30 @@ class AIProviderSettingsController extends Controller
             'providers'      => $providers,
             'customProviders' => $customProviders,
             'activeProvider' => AIProviderConfig::getDefaultProvider(),
+            'migrationRequired' => $migrationRequired,
         ]);
+    }
+
+    protected function ensureProviderTable(): ?\Illuminate\Http\JsonResponse
+    {
+        if (AIProviderConfig::tableAvailable()) {
+            return null;
+        }
+
+        return response()->json([
+            'success' => false,
+            'message' => 'AI provider storage is not ready. Run `php artisan migrate` on the server.',
+        ], 503);
     }
 
     // ── Save a single provider config ─────────────────────────────
 
     public function update(Request $request, string $key): \Illuminate\Http\JsonResponse
     {
+        if ($response = $this->ensureProviderTable()) {
+            return $response;
+        }
+
         $data = $request->validate([
             'name'       => 'nullable|string|max:120',
             'api_key'    => 'nullable|string',
@@ -177,6 +197,10 @@ class AIProviderSettingsController extends Controller
 
     public function storeCustom(Request $request): \Illuminate\Http\JsonResponse
     {
+        if ($response = $this->ensureProviderTable()) {
+            return $response;
+        }
+
         $data = $request->validate([
             'name'     => 'required|string|max:120',
             'base_url' => 'required|url|max:255',
@@ -207,6 +231,10 @@ class AIProviderSettingsController extends Controller
 
     public function destroy(string $key): \Illuminate\Http\JsonResponse
     {
+        if ($response = $this->ensureProviderTable()) {
+            return $response;
+        }
+
         $config = AIProviderConfig::where('key', $key)->where('is_custom', true)->firstOrFail();
         $config->delete();
 
@@ -217,6 +245,10 @@ class AIProviderSettingsController extends Controller
 
     public function getApiKey(string $key): \Illuminate\Http\JsonResponse
     {
+        if (! AIProviderConfig::tableAvailable()) {
+            return response()->json(['api_key' => null]);
+        }
+
         $config = AIProviderConfig::where('key', $key)->first();
         if (!$config) {
             return response()->json(['api_key' => null]);
@@ -228,6 +260,10 @@ class AIProviderSettingsController extends Controller
 
     public function fetchModels(string $key): \Illuminate\Http\JsonResponse
     {
+        if (! AIProviderConfig::tableAvailable()) {
+            return response()->json(['error' => 'AI provider storage is not ready. Run migrations first.'], 503);
+        }
+
         $config = AIProviderConfig::where('key', $key)->first();
         $apiKey = $config?->getDecryptedApiKey();
 

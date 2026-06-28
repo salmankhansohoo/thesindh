@@ -1,5 +1,6 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import PublicLayout from '@/layouts/PublicLayout';
+import { type PageSeoProps } from '@/types';
 import FontProvider from '@/components/Frontend/FontProvider';
 import { type SharedData } from '@/types';
 import { Badge } from '@/components/ui/badge';
@@ -66,9 +67,10 @@ interface BlogShowProps {
         previous: NeighborEntryLink | null;
         next: NeighborEntryLink | null;
     };
+    seo?: PageSeoProps;
 }
 
-export default function BlogShow({ post, relatedPosts = [], contentTypeId, allowComments = false, neighborEntries = { previous: null, next: null } }: BlogShowProps) {
+export default function BlogShow({ post, relatedPosts = [], contentTypeId, allowComments = false, neighborEntries = { previous: null, next: null }, seo }: BlogShowProps) {
     const { t } = useTranslation();
     const { frontendSettings } = usePage<SharedData>().props;
 
@@ -97,16 +99,7 @@ export default function BlogShow({ post, relatedPosts = [], contentTypeId, allow
 
     return (
         <FontProvider>
-        <PublicLayout>
-            <Head title={`${post.title} - ${t('site.name', 'The Sindh')}`}>
-                <meta name="description" content={post.excerpt} />
-                <meta property="og:title"       content={post.title} />
-                <meta property="og:description" content={post.excerpt} />
-                {post.featured_image && (
-                    <meta property="og:image" content={post.featured_image} />
-                )}
-            </Head>
-
+        <PublicLayout seo={seo}>
             <article className="min-h-screen" style={{ fontFamily: bodyFont }}>
 
                 {/* ── Hero ─────────────────────────────────────────────── */}
