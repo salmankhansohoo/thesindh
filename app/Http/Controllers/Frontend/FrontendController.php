@@ -379,13 +379,17 @@ class FrontendController extends Controller
                 'history' => $recentHistory,
                 'culture' => $recentCulture,
             ],
-            'seo' => [
-                'title' => __('frontend.home.seo_title', [], 'The Sindh — Latest Sindh News, Politics & Stories'),
-                'description' => __('frontend.home.seo_description', [], 'Stay updated with the latest news from Sindh. Covering breaking news, politics, culture, economy, and stories across Sindh.'),
-                'image' => asset('images/logo.png'),
+            'seo' => $this->seoService->page([
+                'title' => __('frontend.home.seo_title', [], 'The Sindh — Discover Sindh History, Culture & Heritage'),
+                'description' => __('frontend.home.seo_description', [], 'Explore Sindh — Indus Valley Civilization, Mohenjo-daro, Sindhi culture, Ajrak, geography, history, and stories from Pakistan\'s heartland.'),
+                'keywords' => __('frontend.home.seo_keywords', [], 'Sindh, Sindhi culture, Indus Valley Civilization, Mohenjo-daro, Sindh history, Sindhi heritage, Pakistan, Karachi, Thar Desert, Ajrak'),
+                'image' => $this->seoService->logoUrl(),
                 'type' => 'website',
-                'schema' => $this->seoService->generateOrganizationSchema(),
-            ],
+                'schema' => $this->seoService->encodeSchemas([
+                    $this->seoService->generateWebSiteSchema(),
+                    $this->seoService->generateOrganizationSchema(),
+                ]),
+            ]),
         ]);
     }
 
@@ -439,11 +443,13 @@ class FrontendController extends Controller
                 'category' => $request->get('category', ''),
                 'tag' => $request->get('tag', ''),
             ],
-            'seo' => [
-                'title' => __('frontend.history.seo_title', [], 'History of Sindh — Ancient Civilizations & Heritage | The Sindh'),
-                'description' => __('frontend.history.seo_description', [], 'Explore the rich history of Sindh, from the Indus Valley Civilization to modern times. Discover archaeological sites and milestones.'),
-                'type' => 'website',
-            ],
+            'seo' => $this->listingPageSeo(
+                'history',
+                url('/history'),
+                __('frontend.history.seo_title', [], 'History of Sindh — Indus Valley Civilization & Heritage | The Sindh'),
+                __('frontend.history.seo_description', [], 'Explore the history of Sindh from Mohenjo-daro and the Indus Valley Civilization to modern Pakistan. Archaeological sites, dynasties, and Sindhi heritage.'),
+                __('frontend.history.seo_keywords', [], 'Sindh history, Indus Valley Civilization, Mohenjo-daro, Makli Necropolis, ancient Sindh, archaeological sites Pakistan')
+            ),
         ]);
     }
 
@@ -482,11 +488,13 @@ class FrontendController extends Controller
             'filters' => [
                 'search' => $request->get('search', ''),
             ],
-            'seo' => [
-                'title' => __('frontend.culture.seo_title', [], 'Sindh Culture & Heritage — Art, Music, Traditions | The Sindh'),
-                'description' => __('frontend.culture.seo_description', [], 'Explore Sindh\'s rich culture — Ajrak, Sindhi music, festivals, traditions, and the history of the Sindhi people.'),
-                'type' => 'website',
-            ],
+            'seo' => $this->listingPageSeo(
+                'culture',
+                url('/culture'),
+                __('frontend.culture.seo_title', [], 'Sindhi Culture & Heritage — Ajrak, Music, Traditions | The Sindh'),
+                __('frontend.culture.seo_description', [], 'Discover Sindhi culture — Ajrak, Sindhi topi, folk music, Sufi traditions, festivals, and the living heritage of the Sindhi people.'),
+                __('frontend.culture.seo_keywords', [], 'Sindhi culture, Ajrak, Sindhi topi, Sindhi music, Sufi Sindh, Sindhi festivals, Sindhi traditions, Sindhi language')
+            ),
         ]);
     }
 
@@ -525,11 +533,13 @@ class FrontendController extends Controller
             'filters' => [
                 'search' => $request->get('search', ''),
             ],
-            'seo' => [
-                'title' => __('frontend.geography.seo_title', [], 'Geography of Sindh — Landscapes & Natural Wonders | The Sindh'),
-                'description' => __('frontend.geography.seo_description', [], 'Discover the diverse geography of Sindh, from the Indus River to the Thar Desert. Explore the natural beauty of the province.'),
-                'type' => 'website',
-            ],
+            'seo' => $this->listingPageSeo(
+                'geography',
+                url('/geography'),
+                __('frontend.geography.seo_title', [], 'Geography of Sindh — Indus River, Thar Desert & Landscapes | The Sindh'),
+                __('frontend.geography.seo_description', [], 'Discover the geography of Sindh — the Indus River, Thar Desert, Kirthar Mountains, Karachi coast, and natural wonders of Pakistan\'s southeastern province.'),
+                __('frontend.geography.seo_keywords', [], 'geography of Sindh, Indus River, Thar Desert, Kirthar Mountains, Karachi, Hyderabad Sindh, Sindh landscapes')
+            ),
         ]);
     }
 
@@ -692,11 +702,13 @@ class FrontendController extends Controller
                 'category' => $selectedCategory,
                 'tag'      => $selectedTag,
             ],
-            'seo' => [
-                'title' => $selectedCategory ? "$selectedCategory News — The Sindh" : 'Latest Sindh News, Politics & Breaking Stories | The Sindh',
-                'description' => 'Stay updated with the latest news, articles and analysis from Sindh. Covering Karachi, Hyderabad, and more.',
-                'type' => 'website',
-            ],
+            'seo' => $this->listingPageSeo(
+                'blogs',
+                url('/posts'),
+                $selectedCategory ? "{$selectedCategory} — Sindh News | The Sindh" : __('frontend.blogs.seo_title', [], 'Sindh News, Stories & Articles | The Sindh'),
+                __('frontend.blogs.seo_description', [], 'Read the latest Sindh news, culture stories, and in-depth articles about Karachi, Hyderabad, and communities across Sindh province.'),
+                __('frontend.blogs.seo_keywords', [], 'Sindh news, Sindh politics, Karachi news, Hyderabad news, Sindhi stories, Pakistan news')
+            ),
         ]);
     }
 
@@ -792,15 +804,27 @@ class FrontendController extends Controller
             'contentTypeId' => $contentType->id,
             'allowComments' => $chatPolicy->shouldAllowCommentsForEntry($contentType, $post),
             'neighborEntries' => $this->contentManagerNeighborResolver->resolve($contentType, $post),
-            'seo' => [
-                'title' => $transformedPost['title'].' | The Sindh',
-                'description' => $transformedPost['excerpt'],
-                'image' => $transformedPost['featured_image'],
+            'seo' => $this->seoService->page([
+                'title' => $transformedPost['title'].' | '.$this->seoService->siteName(),
+                'description' => Str::limit(strip_tags((string) $transformedPost['excerpt']), 160, ''),
+                'keywords' => __('frontend.blogs.seo_keywords', [], 'Sindh news, Sindhi culture, Pakistan'),
+                'image' => $transformedPost['featured_image'] ?: $this->seoService->logoUrl(),
                 'type' => 'article',
                 'author' => $transformedPost['author']['name'],
                 'published_at' => $transformedPost['published_at'],
-                'schema' => $this->seoService->generateNewsArticleSchema(array_merge($transformedPost, ['image' => $transformedPost['featured_image']])),
-            ],
+                'modified_at' => $post->updated_at ?? $transformedPost['published_at'],
+                'schema' => $this->seoService->encodeSchemas([
+                    $this->seoService->generateNewsArticleSchema(array_merge($transformedPost, [
+                        'image' => $transformedPost['featured_image'],
+                        'updated_at' => $post->updated_at ?? $transformedPost['published_at'],
+                    ])),
+                    $this->seoService->generateBreadcrumbSchema([
+                        ['name' => 'Home', 'url' => url('/')],
+                        ['name' => 'Articles', 'url' => url('/posts')],
+                        ['name' => $transformedPost['title'], 'url' => url()->current()],
+                    ]),
+                ]),
+            ]),
         ]);
     }
 
@@ -880,6 +904,11 @@ class FrontendController extends Controller
         }
 
         $chatPolicy = app(ContentManagerPublicChatPolicy::class);
+        $seo = $this->seoService->forEntry($contentType, $entry, $this->entryBreadcrumbs($contentType, $entry));
+
+        if ($entry->status === 'draft' && ($isPreviewRequest || $isAdmin)) {
+            $seo['robots'] = 'noindex, nofollow';
+        }
 
         return Inertia::render('Frontend/DynamicContent', [
             'entry' => $this->contentManagerPresenter->presentEntry($contentType, $entry),
@@ -891,6 +920,7 @@ class FrontendController extends Controller
             'articleDiscovery' => $this->contentManagerArticleDiscoveryResolver->resolve($contentType, $entry),
             'chatWidgetSuppressed' => ! $chatPolicy->shouldShowWidgetForEntry($contentType, $entry),
             'allowComments' => $chatPolicy->shouldAllowCommentsForEntry($contentType, $entry),
+            'seo' => $seo,
         ]);
     }
 
@@ -936,6 +966,7 @@ class FrontendController extends Controller
             'articleDiscovery' => $this->contentManagerArticleDiscoveryResolver->resolve($contentType, $entry),
             'chatWidgetSuppressed' => true,
             'allowComments' => $chatPolicy->shouldAllowCommentsForEntry($contentType, $entry),
+            'seo' => $this->seoService->forEntry($contentType, $entry, $this->entryBreadcrumbs($contentType, $entry, $collection)),
         ]);
     }
 
@@ -1063,5 +1094,141 @@ class FrontendController extends Controller
                        session('admin_session') === true;
 
         return $hasAdminRole || $hasAdminPermission || $isAdminGuard;
+    }
+
+    /**
+     * Author profile page for blog writers.
+     */
+    public function authorShow(string $slug)
+    {
+        $contentType = $this->resolveBlogCollectionContentType() ?? $this->legacyBlogTableFallback();
+
+        if (! $contentType || ! Schema::hasTable($contentType->table_name)) {
+            abort(404);
+        }
+
+        $tableName = $contentType->table_name;
+        $query = DB::table($tableName);
+        $this->applyPublicVisibleBlogConstraints($query, $tableName);
+        $rows = $query->orderByDesc('published_at')->get();
+
+        $authorName = null;
+        $authorBio = null;
+        $authorAvatar = null;
+        $posts = collect();
+
+        foreach ($rows as $row) {
+            $data = is_string($row->data ?? null) ? json_decode($row->data, true) : ($row->data ?? []);
+            $name = $data['author_name'] ?? 'Admin';
+            $authorSlug = $data['author_slug'] ?? Str::slug($name);
+
+            if ($authorSlug !== $slug) {
+                continue;
+            }
+
+            $authorName ??= $name;
+            $authorBio ??= $data['author_bio'] ?? null;
+            $authorAvatar ??= $data['author_avatar'] ?? null;
+
+            $posts->push([
+                'id' => $row->id,
+                'title' => $row->title ?? ($data['title'] ?? 'Untitled'),
+                'slug' => $row->slug ?? (string) $row->id,
+                'excerpt' => $row->excerpt ?? ($data['excerpt'] ?? ''),
+                'featured_image' => $row->featured_image ?? ($data['featured_image'] ?? null),
+                'published_at' => $row->published_at,
+            ]);
+        }
+
+        if (! $authorName) {
+            abort(404);
+        }
+
+        $authorUrl = url("/author/{$slug}");
+
+        return Inertia::render('Public/Author/Show', [
+            'author' => [
+                'name' => $authorName,
+                'slug' => $slug,
+                'bio' => $authorBio,
+                'avatar' => $authorAvatar,
+                'url' => $authorUrl,
+            ],
+            'posts' => $posts->values(),
+            'seo' => $this->seoService->page([
+                'title' => "{$authorName} — Sindh Author | ".$this->seoService->siteName(),
+                'description' => $authorBio ?: "Articles and stories about Sindh by {$authorName}.",
+                'keywords' => 'Sindh authors, Sindh writers, Sindhi journalism, Sindh news',
+                'type' => 'profile',
+                'url' => $authorUrl,
+                'schema' => $this->seoService->encodeSchemas([
+                    $this->seoService->generatePersonSchema([
+                        'name' => $authorName,
+                        'bio' => $authorBio,
+                        'avatar' => $authorAvatar,
+                        'url' => $authorUrl,
+                    ]),
+                    $this->seoService->generateBreadcrumbSchema([
+                        ['name' => 'Home', 'url' => url('/')],
+                        ['name' => 'Articles', 'url' => url('/posts')],
+                        ['name' => $authorName, 'url' => $authorUrl],
+                    ]),
+                ]),
+            ]),
+        ]);
+    }
+
+    /**
+     * @return list<array{name: string, url: string}>
+     */
+    protected function entryBreadcrumbs(ContentType $contentType, object $entry, ?string $collectionPrefix = null): array
+    {
+        $row = json_decode(json_encode($entry), true);
+        $data = is_string($row['data'] ?? null) ? json_decode($row['data'], true) : ($row['data'] ?? []);
+        $title = $row['title'] ?? $data['title'] ?? $row['name'] ?? $data['name'] ?? 'Article';
+
+        $sectionPath = match ($collectionPrefix ?? $contentType->api_id) {
+            'history' => '/history',
+            'culture' => '/culture',
+            'geography' => '/geography',
+            default => '/'.trim($contentType->getFrontendSlug(), '/'),
+        };
+
+        $crumbs = [
+            ['name' => 'Home', 'url' => url('/')],
+        ];
+
+        if ($contentType->kind === 'collection') {
+            $crumbs[] = [
+                'name' => $contentType->plural_name ?? ucfirst($contentType->api_id),
+                'url' => url($sectionPath),
+            ];
+        }
+
+        $crumbs[] = ['name' => (string) $title, 'url' => request()->url()];
+
+        return $crumbs;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function listingPageSeo(string $section, string $pageUrl, string $title, string $description, string $keywords): array
+    {
+        $sectionLabel = ucfirst($section === 'blogs' ? 'Articles' : $section);
+
+        return $this->seoService->page([
+            'title' => $title,
+            'description' => $description,
+            'keywords' => $keywords,
+            'url' => $pageUrl,
+            'schema' => $this->seoService->encodeSchemas([
+                $this->seoService->generateWebPageSchema($title, $description, $pageUrl),
+                $this->seoService->generateBreadcrumbSchema([
+                    ['name' => 'Home', 'url' => url('/')],
+                    ['name' => $sectionLabel, 'url' => $pageUrl],
+                ]),
+            ]),
+        ]);
     }
 }

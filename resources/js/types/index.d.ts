@@ -25,6 +25,21 @@ export interface NavItem {
     badge?: number | string; // Badge count or text
 }
 
+export interface PageSeoProps {
+  title?: string;
+  description?: string;
+  keywords?: string;
+  image?: string;
+  type?: string;
+  url?: string;
+  author?: string;
+  published_at?: string;
+  modified_at?: string;
+  schema?: string;
+  robots?: string;
+  breadcrumbs?: { name: string; url: string }[];
+}
+
 export interface FrontendSettings {
   fonts: {
     default_font_family: string;

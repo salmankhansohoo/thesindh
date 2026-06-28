@@ -1,5 +1,6 @@
-import { Head, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import PublicLayout from '@/layouts/PublicLayout';
+import { type PageSeoProps } from '@/types';
 import FontProvider from '@/components/Frontend/FontProvider';
 import { getTranslation } from '@/utils/translation';
 import { type SharedData } from '@/types';
@@ -28,9 +29,10 @@ interface HomeProps {
         history: any[];
         culture: any[];
     };
+    seo?: PageSeoProps;
 }
 
-export default function Home({ featuredBlogs = [], stats, recentContent }: HomeProps) {
+export default function Home({ featuredBlogs = [], stats, recentContent, seo }: HomeProps) {
     const { translations, currentLanguage } = usePage<SharedData>().props;
 
     const defaultStats = {
@@ -42,9 +44,7 @@ export default function Home({ featuredBlogs = [], stats, recentContent }: HomeP
 
     return (
         <FontProvider>
-            <PublicLayout>
-                <Head title={getTranslation(translations?.frontend, 'home.title', 'Home - Discover Sindh')} />
-
+            <PublicLayout seo={seo}>
                 {/* Hero Section */}
                 <Hero translations={translations} />
 

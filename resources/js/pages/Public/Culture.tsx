@@ -1,5 +1,6 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import PublicLayout from '@/layouts/PublicLayout';
+import { type PageSeoProps } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,9 +27,10 @@ interface CultureProps {
         tag?: string;
         cols?: string | number;
     };
+    seo?: PageSeoProps;
 }
 
-export default function Culture({ cultureItems, filters }: CultureProps) {
+export default function Culture({ cultureItems, filters, seo }: CultureProps) {
     const { translations } = usePage<SharedData>().props;
     const t = (key: string, fallback?: string) => getTranslation(translations?.frontend, key, fallback);
 
@@ -159,9 +161,7 @@ export default function Culture({ cultureItems, filters }: CultureProps) {
 
     return (
         <FontProvider>
-            <PublicLayout>
-                <Head title={t('culture.title', 'Culture of Sindh')} />
-
+            <PublicLayout seo={seo}>
                 <section 
                     className="relative overflow-hidden min-h-dvh flex items-center bg-fixed bg-cover bg-center" 
                     style={{ backgroundImage: "url('/images/sindh/homepage/cultural-celebration.png')" }}

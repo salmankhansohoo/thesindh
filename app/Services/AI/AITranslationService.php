@@ -55,6 +55,10 @@ class AITranslationService
     /** Return all enabled providers with availability flags */
     public function getAllProviders(): array
     {
+        if (! AIProviderConfig::tableAvailable()) {
+            return [];
+        }
+
         $dbEnabled = AIProviderConfig::where('is_enabled', true)->get()->keyBy('key');
 
         return collect($dbEnabled)->map(function ($dbConfig) {
