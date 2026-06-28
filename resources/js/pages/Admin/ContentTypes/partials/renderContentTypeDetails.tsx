@@ -36,6 +36,8 @@ interface Props {
   fields: any[];
   setFields: (fields: any[]) => void;
   originalFields: any[];
+  requestOpenEdit?: boolean;
+  onRequestOpenEditHandled?: () => void;
 }
 
 const defaultFieldTypes = [
@@ -208,6 +210,8 @@ const RenderContentTypeDetails: React.FC<Props> = ({
   fields,
   setFields,
   originalFields,
+  requestOpenEdit,
+  onRequestOpenEditHandled,
 }) => {
   const isSingle = ct.kind === 'single';
   const addFieldLabel = isSingle ? 'Add another field to this single type' : 'Add another field to this CMS dynamic block';
@@ -243,6 +247,17 @@ const RenderContentTypeDetails: React.FC<Props> = ({
   const [editProcessing, setEditProcessing] = React.useState(false);
   const [showRenameDialog, setShowRenameDialog] = React.useState(false);
   const [pendingFieldForm, setPendingFieldForm] = React.useState<any | null>(null);
+
+  React.useEffect(() => {
+    if (!requestOpenEdit) return;
+
+    const timer = window.setTimeout(() => {
+      setEditModalOpen(true);
+      onRequestOpenEditHandled?.();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [requestOpenEdit, onRequestOpenEditHandled]);
 
   React.useEffect(() => {
     setEditForm({

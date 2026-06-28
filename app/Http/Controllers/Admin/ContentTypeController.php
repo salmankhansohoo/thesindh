@@ -726,36 +726,56 @@ class ContentTypeController extends Controller
      */
     public function duplicate($id, Request $request)
     {
-        $original = ContentType::with('contentTypeFields')->findOrFail($id);
-        $baseName = $original->name.' Copy';
-        $baseApiId = $original->api_id.'_copy';
-        $apiId = $baseApiId;
-        $count = 1;
-        while (ContentType::where('api_id', $apiId)->exists()) {
-            $apiId = $baseApiId.'_'.$count++;
-        }
-        $newContentType = DB::transaction(function () use ($original, $baseName, $apiId) {
+        $original = ContentType::with(['contentTypeFields' => function ($query) {
+            $query->orderBy('order');
+        }])->findOrFail($id);
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'api_id' => 'required|string|max:255|regex:/^[a-z0-9_]+$/|unique:content_types,api_id',
+            'singular_name' => 'nullable|string|max:255',
+            'plural_name' => 'nullable|string|max:255',
+        ]);
+
+        $apiId = $validated['api_id'];
+        $tableName = $original->kind === 'single'
+            ? 'content_single_'.$apiId
+            : 'content_'.$apiId;
+
+        $nextOrder = (int) ContentType::max('order') + 1;
+
+        $contentType = DB::transaction(function () use ($original, $validated, $apiId, $tableName, $nextOrder) {
             $contentType = ContentType::create([
-                'name' => $baseName,
+                'name' => $validated['name'],
                 'api_id' => $apiId,
-                'singular_name' => $original->singular_name.' Copy',
-                'plural_name' => $original->plural_name.' Copy',
+                'singular_name' => $validated['singular_name'] ?? $validated['name'],
+                'plural_name' => $validated['plural_name'] ?? $validated['name'].'s',
                 'kind' => $original->kind,
                 'description' => $original->description,
                 'icon' => $original->icon,
-                'fields' => $original->fields,
-                'table_name' => 'content_' + $apiId,
+                'options' => $original->options,
+                'fields' => [],
+                'container_settings' => $original->container_settings,
+                'table_name' => $tableName,
                 'is_translatable' => $original->is_translatable,
-                'frontend_slug' => $original->frontend_slug,
+                'frontend_slug' => null,
                 'url_pattern' => $original->url_pattern,
                 'is_frontend_enabled' => $original->is_frontend_enabled,
                 'pagebuilder_enabled' => $original->pagebuilder_enabled,
                 'is_published' => false,
+                'is_system' => false,
                 'created_by' => Auth::id(),
                 'updated_by' => Auth::id(),
-                'order' => $original->order,
+                'order' => $nextOrder,
+                'supports_categories' => $original->supports_categories,
+                'supports_tags' => $original->supports_tags,
+                'category_settings' => $original->category_settings,
+                'tag_settings' => $original->tag_settings,
+                'related_content_types' => $original->related_content_types,
+                'filter_settings' => $original->filter_settings,
+                'collection_settings' => $original->collection_settings,
             ]);
-            // Duplicate fields
+
             foreach ($original->contentTypeFields as $field) {
                 $fieldCopy = $field->replicate();
                 $fieldCopy->content_type_id = $contentType->id;
@@ -765,7 +785,31 @@ class ContentTypeController extends Controller
             return $contentType;
         });
 
-        return redirect()->route('admin.content-types.index')->with('success', 'Content type duplicated successfully.');
+        $contentType->load(['contentTypeFields' => function ($query) {
+            $query->orderBy('order');
+        }]);
+
+        $orderedFields = $contentType->contentTypeFields->map(function ($field) {
+            return [
+                'id' => (string) $field->id,
+                'name' => $field->name,
+                'api_id' => $field->api_id,
+                'type' => $field->type,
+                'options' => $field->options,
+                'validations' => $field->validations,
+                'order' => $field->order,
+                'is_required' => $field->is_required,
+                'is_unique' => $field->is_unique,
+                'is_translatable' => $field->is_translatable,
+                'is_default' => $field->is_default,
+            ];
+        })->toArray();
+
+        $contentType->update(['fields' => $orderedFields]);
+        $contentType->createDynamicTable();
+
+        return redirect()->route('admin.content-types.index', ['api_id' => $contentType->api_id])
+            ->with('success', 'Content type duplicated successfully.');
     }
 
     /**

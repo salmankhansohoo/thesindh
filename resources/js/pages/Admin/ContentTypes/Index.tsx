@@ -108,6 +108,20 @@ export default function ContentTypesIndex({
   const [processing, setProcessing] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingType, setDeletingType] = useState<any | null>(null);
+  const [duplicateModalOpen, setDuplicateModalOpen] = useState(false);
+  const [duplicateSource, setDuplicateSource] = useState<any | null>(null);
+  const [duplicateForm, setDuplicateForm] = useState({
+    name: '',
+    api_id: '',
+    singular_name: '',
+    plural_name: '',
+  });
+  const [duplicateFormErrors, setDuplicateFormErrors] = useState<Record<string, string>>({});
+  const [duplicateProcessing, setDuplicateProcessing] = useState(false);
+  const [requestOpenEdit, setRequestOpenEdit] = useState(false);
+  const handleRequestOpenEditHandled = useCallback(() => {
+    setRequestOpenEdit(false);
+  }, []);
 
   // State for field editing modal
   const [fieldModalOpen, setFieldModalOpen] = useState(false);
@@ -370,9 +384,60 @@ export default function ContentTypesIndex({
   // Enhanced onSelect handler
   const handleSidebarSelect = (ct: any) => {
     setSelectedType(ct);
-    // Navigate to /admin/content-types/api::{api_id}
-    console.log(ct);
     router.get(`/admin/content-types/api::${ct.api_id}`, {}, { replace: true, preserveScroll: true });
+  };
+
+  const handleSidebarEdit = (ct: any) => {
+    const openEditModal = () => {
+      window.requestAnimationFrame(() => setRequestOpenEdit(true));
+    };
+
+    if (selectedType?.id === ct.id) {
+      openEditModal();
+      return;
+    }
+
+    setSelectedType(ct);
+    router.get(`/admin/content-types/api::${ct.api_id}`, {}, {
+      replace: true,
+      preserveScroll: true,
+      onFinish: openEditModal,
+    });
+  };
+
+  const handleSidebarConfigure = (ct: any) => {
+    router.get(route('admin.content-types.configurations.edit', { api_id: ct.api_id }));
+  };
+
+  const handleDuplicateOpen = (ct: any) => {
+    setDuplicateSource(ct);
+    setDuplicateForm({ name: '', api_id: '', singular_name: '', plural_name: '' });
+    setDuplicateFormErrors({});
+    setDuplicateModalOpen(true);
+  };
+
+  const handleDuplicateFormChange = (data: Partial<typeof duplicateForm>) => {
+    setDuplicateForm(prev => ({ ...prev, ...data }));
+  };
+
+  const handleDuplicateSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!duplicateSource) return;
+    setDuplicateProcessing(true);
+    setDuplicateFormErrors({});
+    router.post(route('admin.content-types.duplicate', duplicateSource.id), duplicateForm, {
+      onSuccess: () => {
+        setDuplicateProcessing(false);
+        setDuplicateModalOpen(false);
+        setDuplicateSource(null);
+      },
+      onError: (errors) => {
+        setDuplicateProcessing(false);
+        setDuplicateFormErrors(errors as Record<string, string>);
+        const errorMessages = Object.values(errors).flat();
+        toast.error((errorMessages[0] as string) || 'Failed to duplicate content type.');
+      },
+    });
   };
 
   // On mount, select type from URL path if present, otherwise select first CMS Dynamic Block (collection) and update URL
@@ -465,6 +530,10 @@ export default function ContentTypesIndex({
           onDiscard={handleDiscard}
           canUndo={canUndo}
           canRedo={canRedo}
+          onEdit={handleSidebarEdit}
+          onDuplicate={handleDuplicateOpen}
+          onConfigure={handleSidebarConfigure}
+          onDelete={handleDelete}
         />
       }
       breadcrumbs={breadcrumbs}
@@ -503,6 +572,8 @@ export default function ContentTypesIndex({
             fields={fields}
             setFields={handleFieldsChange}
             originalFields={selectedType?.fields || []}
+            requestOpenEdit={requestOpenEdit}
+            onRequestOpenEditHandled={handleRequestOpenEditHandled}
           />
         )}
       </div>
@@ -541,6 +612,60 @@ export default function ContentTypesIndex({
           <>
             <Button onClick={handleFormSubmit} disabled={processing}>
               {processing ? 'Creating...' : 'Create'}
+            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">Cancel</Button>
+            </DialogClose>
+          </>
+        }
+      />
+      {/* Modal for Duplicate Content Type */}
+      <Modal
+        open={duplicateModalOpen}
+        size="lg"
+        onOpenChange={setDuplicateModalOpen}
+        header={
+          <span>
+            Duplicate Content Type
+            {duplicateSource && (
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                from {duplicateSource.name}
+              </span>
+            )}
+          </span>
+        }
+        content={
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              handleDuplicateSubmit();
+            }}
+            className="space-y-4"
+          >
+            <p className="text-sm text-muted-foreground">
+              All fields, settings, and layout configuration will be copied. Enter a name for the new content type.
+            </p>
+            <ContentTypeBasicForm
+              value={{
+                ...duplicateForm,
+                kind: duplicateSource?.kind ?? 'collection',
+                description: '',
+                is_translatable: false,
+                is_published: false,
+                supports_categories: false,
+                supports_tags: false,
+                icon: '',
+              }}
+              onChange={handleDuplicateFormChange}
+              errors={duplicateFormErrors}
+              onSubmit={handleDuplicateSubmit}
+            />
+          </form>
+        }
+        footer={
+          <>
+            <Button onClick={handleDuplicateSubmit} disabled={duplicateProcessing || !duplicateForm.name.trim()}>
+              {duplicateProcessing ? 'Duplicating...' : 'Duplicate'}
             </Button>
             <DialogClose asChild>
               <Button type="button" variant="ghost">Cancel</Button>
