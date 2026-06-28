@@ -84,4 +84,47 @@ class Permission extends Model implements Auditable
             ->values()
             ->toArray();
     }
+
+    public static function denialMessageForSlug(string $slug): string
+    {
+        $permission = static::query()
+            ->where('slug', $slug)
+            ->first();
+
+        if ($permission?->name) {
+            return "You don't have permission to {$permission->name}.";
+        }
+
+        return 'You do not have permission to perform this action.';
+    }
+
+    /**
+     * @param  list<string>  $slugs
+     */
+    public static function denialMessageForSlugs(array $slugs): string
+    {
+        $permissions = static::query()
+            ->whereIn('slug', $slugs)
+            ->orderBy('name')
+            ->get(['name', 'slug']);
+
+        if ($permissions->count() === 1) {
+            return static::denialMessageForSlug($permissions->first()->slug);
+        }
+
+        if ($permissions->isNotEmpty()) {
+            $names = $permissions->pluck('name')->all();
+
+            if (count($names) === 2) {
+                return "You need the {$names[0]} or {$names[1]} permission.";
+            }
+
+            $last = array_pop($names);
+            $list = implode(', ', $names);
+
+            return "You need the {$list}, or {$last} permission.";
+        }
+
+        return 'You do not have permission to perform this action.';
+    }
 }
