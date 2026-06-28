@@ -2,6 +2,7 @@
 
 namespace App\Traits;
 
+use App\Models\Permission;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -86,11 +87,7 @@ trait HasPermissionChecking
         $user = Auth::user();
 
         if (!$user->hasAnyPermission($permissionSlugs)) {
-            $message = "Insufficient permissions. You need at least one of these permissions: " .
-                      implode(", ", array_map(fn($verb) => "{$verb} {$this->permissionResourceName}", $verbsForMessage)) .
-                      ". Required permissions: " . implode(", ", $permissionSlugs);
-
-            abort(403, $message);
+            abort(403, Permission::denialMessageForSlugs($permissionSlugs));
         }
     }
 
@@ -129,16 +126,7 @@ trait HasPermissionChecking
         $permission = $this->determinePermissionForAction($actionOrPermissionSlug, $resourceNameOverride);
 
         if (!$user->hasPermission($permission)) {
-            $resourceContextForMessage = $resourceNameOverride ?: ($this->permissionResourceName ?? null);
-            $verbForMessage = $this->defaultActionVerbs[$actionOrPermissionSlug] ?? $actionOrPermissionSlug;
-
-            $message = "Insufficient permissions to {$verbForMessage}";
-            // Only add resource context if it was likely a verb-based check for a resource
-            if ($resourceContextForMessage && ($resourceNameOverride || isset($this->defaultActionVerbs[$actionOrPermissionSlug]))) {
-                $message .= " {$resourceContextForMessage}";
-            }
-            $message .= ". Required permission: '{$permission}'";
-            abort(403, $message);
+            abort(403, Permission::denialMessageForSlug($permission));
         }
     }
 

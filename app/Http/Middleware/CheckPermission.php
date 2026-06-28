@@ -43,7 +43,7 @@ class CheckPermission
                 return redirect()->route('account.suspended');
             }
 
-            abort(403, 'Insufficient permissions');
+            abort(403, 'You do not have permission to access the admin area.');
         }
 
         return $next($request);

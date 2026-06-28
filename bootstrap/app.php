@@ -15,8 +15,14 @@ use App\Providers\AppServiceProvider;
 use App\Providers\AuthorizationServiceProvider;
 use App\Providers\DynamicRouteServiceProvider;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Throwable;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -56,6 +62,28 @@ return Application::configure(basePath: dirname(__DIR__))
         AuthorizationServiceProvider::class,
         DynamicRouteServiceProvider::class,
     ])
-    ->withExceptions(function () {
-        //
+    ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
+            $status = $response->getStatusCode();
+
+            if (! in_array($status, [403, 404, 500, 503], true)) {
+                return $response;
+            }
+
+            if ($request->is('api/*') || ($request->expectsJson() && ! $request->header('X-Inertia'))) {
+                return $response;
+            }
+
+            $message = $exception instanceof HttpException ? $exception->getMessage() : null;
+
+            if ($message === '' || $message === 'Forbidden' || $message === 'Not Found') {
+                $message = null;
+            }
+
+            return Inertia::render('Error', [
+                'status' => $status,
+                'message' => $message,
+                'context' => $request->is('admin/*') ? 'admin' : 'public',
+            ])->toResponse($request)->setStatusCode($status);
+        });
     })->create();
