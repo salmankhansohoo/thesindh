@@ -30,7 +30,19 @@ class CheckPermission
             }
         }
 
-        if (!$user->hasPermission($permission, $team)) {
+        if (! $user->hasPermission($permission, $team)) {
+            if ($permission === 'access-admin' && $user->isAccountPending()) {
+                return redirect()->route('account.pending');
+            }
+
+            if ($permission === 'access-admin' && $user->isAccountRejected()) {
+                return redirect()->route('account.rejected');
+            }
+
+            if ($permission === 'access-admin' && $user->isAccountSuspended()) {
+                return redirect()->route('account.suspended');
+            }
+
             abort(403, 'Insufficient permissions');
         }
 
