@@ -3,22 +3,25 @@
 namespace App\Http\Controllers\Admin;
 
 use Inertia\Inertia;
-use Illuminate\View\View;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use App\Traits\HasPermissionChecking;
 use App\Models\User;
 use App\Models\Media;
 use App\Models\ContentType;
-use App\Models\ContentManager;
 use OwenIt\Auditing\Models\Audit;
 use App\Models\LoginHistory;
+use App\Services\DynamicContentTableService;
 
 class DashboardController extends Controller
 {
     use HasPermissionChecking;
 
     protected string $permissionResourceName = 'dashboard';
+
+    public function __construct(
+        private DynamicContentTableService $dynamicContentTables,
+    ) {}
 
     /**
      * Display the admin dashboard.
@@ -60,24 +63,19 @@ class DashboardController extends Controller
         }
         $recentLogins = $loginQuery->limit(5)->get();
 
-        $ContentManagersCount = ContentType::all()->sum(function ($ct) {
-            if (\Schema::hasTable($ct->table_name)) {
-                return \DB::table($ct->table_name)->whereNull('deleted_at')->count();
-            }
-            return 0;
-        });
+        $ContentManagersCount = ContentType::all()->sum(
+            fn ($ct) => $this->dynamicContentTables->countRows($ct->table_name)
+        );
 
         // Pages and Posts counts
         $pagesCount = 0;
         $postsCount = 0;
         foreach (ContentType::all() as $ct) {
-            if (\Schema::hasTable($ct->table_name)) {
-                if ($ct->api_id === 'pages') {
-                    $pagesCount += \DB::table($ct->table_name)->whereNull('deleted_at')->count();
-                }
-                if ($ct->api_id === 'posts') {
-                    $postsCount += \DB::table($ct->table_name)->whereNull('deleted_at')->count();
-                }
+            if ($ct->api_id === 'pages') {
+                $pagesCount += $this->dynamicContentTables->countRows($ct->table_name);
+            }
+            if ($ct->api_id === 'posts') {
+                $postsCount += $this->dynamicContentTables->countRows($ct->table_name);
             }
         }
 
@@ -100,16 +98,24 @@ class DashboardController extends Controller
         // For dynamic contents, sum from all tables (showing just the latest from the first available for now)
         $recentContentManagers = [];
         foreach (ContentType::all() as $ct) {
-            if (\Schema::hasTable($ct->table_name)) {
-                $row = \DB::table($ct->table_name)->orderByDesc('created_at')->limit(1)->first();
-                if ($row) $recentContentManagers[] = [
+            $row = $this->dynamicContentTables
+                ->query($ct->table_name, excludeTrashed: false)
+                ?->orderByDesc('created_at')
+                ->limit(1)
+                ->first();
+
+            if ($row) {
+                $recentContentManagers[] = [
                     'content_type_id' => $ct->id,
                     'content_type_name' => $ct->name,
                     'content_type_api_id' => $ct->api_id,
-                    'record' => $row
+                    'record' => $row,
                 ];
             }
-            if (count($recentContentManagers) >= 5) break;
+
+            if (count($recentContentManagers) >= 5) {
+                break;
+            }
         }
 
         return Inertia::render('Admin/Dashboard/Index', [
@@ -161,21 +167,18 @@ class DashboardController extends Controller
             $total = 0;
             $pages = 0;
             $posts = 0;
-            foreach (\App\Models\ContentType::all() as $ct) {
-                if (\Schema::hasTable($ct->table_name)) {
-                    $count = \DB::table($ct->table_name)
-                        ->whereNull('deleted_at')
-                        ->whereBetween('created_at', [
-                            $month . '-01 00:00:00',
-                            now()->parse($month . '-01')->endOfMonth()->format('Y-m-d 23:59:59')
-                        ])->count();
-                    $total += $count;
-                    if ($ct->api_id === 'pages') {
-                        $pages += $count;
-                    }
-                    if ($ct->api_id === 'posts') {
-                        $posts += $count;
-                    }
+            foreach (ContentType::all() as $ct) {
+                $count = $this->dynamicContentTables->countRowsCreatedBetween(
+                    $ct->table_name,
+                    $month . '-01 00:00:00',
+                    now()->parse($month . '-01')->endOfMonth()->format('Y-m-d 23:59:59'),
+                );
+                $total += $count;
+                if ($ct->api_id === 'pages') {
+                    $pages += $count;
+                }
+                if ($ct->api_id === 'posts') {
+                    $posts += $count;
                 }
             }
             $dynamicCounts[] = $total;

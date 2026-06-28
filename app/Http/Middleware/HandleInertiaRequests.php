@@ -9,6 +9,7 @@ use App\Services\FontService;
 use App\Services\TranslationService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
 
@@ -196,15 +197,12 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->pull('error'),     // Changed from get to pull
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'unreadChatCount' => $request->user() && $isAdmin
+            'unreadChatCount' => $request->user() && $isAdmin && Schema::hasTable('chat_messages')
                 ? ChatMessage::where('sender_type', 'user')
                     ->where('is_read', false)
                     ->count()
                 : 0,
-            'pendingCommentsCount' => $request->user() && $isAdmin
-                ? Comment::where('status', 'pending')->count()
-                : 0,
-            'pendingCommentsCount' => $request->user() && $isAdmin
+            'pendingCommentsCount' => $request->user() && $isAdmin && Schema::hasTable('comments')
                 ? Comment::pending()->count()
                 : 0,
         ];

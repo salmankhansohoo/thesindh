@@ -17,7 +17,7 @@ trait FileUploadTrait
      * @param string|null $diskPreference User's preferred disk.
      * @return string The disk to use.
      */
-    protected function determineStorageDisk(string $diskPreference = null): string
+    protected function determineStorageDisk(?string $diskPreference = null): string
     {
         if ($diskPreference === 'local') {
             // Treat 'local' preference as 'public' for web accessibility

@@ -114,7 +114,7 @@ trait HasPermissionChecking
      * @throws \Illuminate\Auth\Access\AuthorizationException
      * @throws \LogicException if User model is not set up with hasPermission method.
      */
-    public function authorizeAction(string $actionOrPermissionSlug, string $resourceNameOverride = null): void
+    public function authorizeAction(string $actionOrPermissionSlug, ?string $resourceNameOverride = null): void
     {
         if (!Auth::check()) {
             throw new AuthorizationException('User not authenticated.');
@@ -150,7 +150,7 @@ trait HasPermissionChecking
      * @return string The determined permission slug.
      * @throws \LogicException If a permission cannot be determined.
      */
-    protected function determinePermissionForAction(string $actionOrPermissionSlug, string $resourceNameOverride = null): string
+    protected function determinePermissionForAction(string $actionOrPermissionSlug, ?string $resourceNameOverride = null): string
     {
         // If the slug already contains a dash, treat it as a full permission slug
         if (strpos($actionOrPermissionSlug, '-') !== false) {
