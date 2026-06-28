@@ -1,19 +1,21 @@
 import React from 'react';
-import { Plus, FileText, Ellipsis, RotateCcw, RotateCw, Trash2 } from 'lucide-react';
+import { Plus, FileText, Ellipsis, RotateCcw, RotateCw, Trash2, Upload } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import DynamicLucideIcon from '@/components/DynamicLucideIcon';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Loader2 } from 'lucide-react';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import ContentTypeContextMenu, { useContentTypeContextMenu } from './ContentTypeContextMenu';
 
 
 interface ContentType {
   id: number | string;
   name: string;
   kind: 'collection' | 'single';
+  api_id?: string;
   icon?: string;
+  is_system?: boolean;
 }
 
 interface SidebarProps {
@@ -32,6 +34,12 @@ interface SidebarProps {
   canUndo?: boolean;
   canRedo?: boolean;
   mode?: 'default' | 'config';
+  onEdit?: (ct: ContentType) => void;
+  onDuplicate?: (ct: ContentType) => void;
+  onConfigure?: (ct: ContentType) => void;
+  onExport?: (ct: ContentType) => void;
+  onDelete?: (ct: ContentType) => void;
+  onImport?: () => void;
 }
 
 export default function ContentTypeSidebar({
@@ -50,8 +58,15 @@ export default function ContentTypeSidebar({
   canUndo,
   canRedo,
   mode = 'default',
+  onEdit,
+  onDuplicate,
+  onConfigure,
+  onDelete,
+  onExport,
+  onImport,
 }: SidebarProps) {
   const [search, setSearch] = React.useState('');
+  const { menu, openMenu, closeMenu } = useContentTypeContextMenu();
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
@@ -67,6 +82,23 @@ export default function ContentTypeSidebar({
   );
   const collectionTypes = filteredTypes.filter((ct) => ct.kind === 'collection');
   const singleTypes = filteredTypes.filter((ct) => ct.kind === 'single');
+
+  const renderTypeButton = (ct: ContentType) => (
+    <button
+      type="button"
+      onClick={() => handleSelect(ct)}
+      onContextMenu={(e) => openMenu(e, ct)}
+      className={`flex items-center gap-2 px-2 sm:px-3 py-2 rounded-lg w-full text-left transition-colors font-medium text-sm
+        ${selectedType && selectedType.id === ct.id ? 'bg-primary/10 text-primary shadow' : 'hover:bg-muted/60'}`}
+    >
+      {ct.icon ? (
+        <DynamicLucideIcon name={ct.icon} fallback={FileText} className="h-4 w-4 text-primary flex-shrink-0" />
+      ) : (
+        <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+      )}
+      <span className="truncate">{ct.name}</span>
+    </button>
+  );
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full gap-2 sticky top-0 z-10 bg-white dark:bg-neutral-900 overflow-y-auto">
@@ -122,6 +154,13 @@ export default function ContentTypeSidebar({
                   </Button>
                 </div>
                 <DropdownMenuSeparator />
+                <div
+                  onClick={onImport}
+                  className="flex items-center gap-2 px-2 py-1.5 text-sm cursor-pointer rounded-sm transition-colors hover:bg-accent"
+                >
+                  <Upload className="h-4 w-4" />
+                  <span>Import JSON</span>
+                </div>
                 <div onClick={onDiscard} className={`flex items-center justify-between px-2 py-1.5 text-sm cursor-pointer rounded-sm transition-colors text-red-600 ${!unsaved ? 'opacity-50 cursor-not-allowed' : 'hover:bg-accent'}`}>
                   <div className="flex items-center gap-2">
                     <Trash2 className="h-4 w-4" />
@@ -166,19 +205,7 @@ export default function ContentTypeSidebar({
           )}
           {collectionTypes.map((ct) => (
             <li key={ct.id} className="mb-1">
-              <button
-                type="button"
-                onClick={() => handleSelect(ct)}
-                className={`flex items-center gap-2 px-2 sm:px-3 py-2 rounded-lg w-full text-left transition-colors font-medium text-sm
-                  ${selectedType && selectedType.id === ct.id ? 'bg-primary/10 text-primary shadow' : 'hover:bg-muted/60'}`}
-              >
-                {ct.icon ? (
-                  <DynamicLucideIcon name={ct.icon} fallback={FileText} className="h-4 w-4 text-primary flex-shrink-0" />
-                ) : (
-                  <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                )}
-                <span className="truncate">{ct.name}</span>
-              </button>
+              {renderTypeButton(ct)}
             </li>
           ))}
         </ul>
@@ -208,19 +235,7 @@ export default function ContentTypeSidebar({
           )}
           {singleTypes.map((ct) => (
             <li key={ct.id} className="mb-1">
-              <button
-                type="button"
-                onClick={() => handleSelect(ct)}
-                className={`flex items-center gap-2 px-2 sm:px-3 py-2 rounded-lg w-full text-left transition-colors font-medium text-sm
-                  ${selectedType && selectedType.id === ct.id ? 'bg-primary/10 text-primary shadow' : 'hover:bg-muted/60'}`}
-              >
-                {ct.icon ? (
-                  <DynamicLucideIcon name={ct.icon} fallback={FileText} className="h-4 w-4 text-primary flex-shrink-0" />
-                ) : (
-                  <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                )}
-                <span className="truncate">{ct.name}</span>
-              </button>
+              {renderTypeButton(ct)}
             </li>
           ))}
         </ul>
@@ -231,6 +246,16 @@ export default function ContentTypeSidebar({
   return (
     <div className={cn('flex flex-col h-full gap-2 p-3 sm:p-4 overflow-y-auto', className)}>
       <SidebarContent />
+      <ContentTypeContextMenu
+        menu={menu}
+        onClose={closeMenu}
+        onEdit={(ct) => onEdit?.(ct)}
+        onDuplicate={(ct) => onDuplicate?.(ct)}
+        onConfigure={(ct) => onConfigure?.(ct)}
+        onExport={(ct) => onExport?.(ct)}
+        onDelete={(ct) => onDelete?.(ct)}
+        mode={mode}
+      />
     </div>
   );
 } 

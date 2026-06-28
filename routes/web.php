@@ -138,6 +138,8 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
 
         Route::patch('content-types/{contentType}/toggle-published', [ContentTypeController::class, 'togglePublished'])->name('content-types.togglePublished');
         Route::post('content-types/{id}/duplicate', [ContentTypeController::class, 'duplicate'])->name('content-types.duplicate');
+        Route::get('content-types/{id}/export', [ContentTypeController::class, 'export'])->name('content-types.export');
+        Route::post('content-types/import', [ContentTypeController::class, 'import'])->name('content-types.import');
         Route::get('content-types/sidebar-list', [ContentTypeController::class, 'sidebarList'])->name('content-types.sidebar-list');
         Route::get('content-types/api::{api_id}', [ContentTypeController::class, 'index'])->name('content-types.api');
         Route::patch('content-types/{id}/fields', [ContentTypeController::class, 'updateFields'])->name('content-types.update-fields');
