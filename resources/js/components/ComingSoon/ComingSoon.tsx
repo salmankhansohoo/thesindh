@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { getTranslation } from '@/utils/translation';
 import ChatWidget from '@/components/Chat/ChatWidget';
-
+import AnimatedBackground from '@/components/ui/animated-background';
 interface ComingSoonProps {
   title?: string;
   message?: string;
@@ -20,6 +20,7 @@ interface ComingSoonProps {
   } | null;
   translationsMap?: Record<string, any>;
   chatEnabled?: boolean;
+  passwordRequired?: boolean;
 }
 
 interface TimeLeft {
@@ -29,49 +30,6 @@ interface TimeLeft {
   seconds: number;
 }
 
-// Animated floating orb component
-const FloatingOrb: React.FC<{
-  size: number;
-  color: string;
-  delay: number;
-  duration: number;
-  initialX: number;
-  initialY: number;
-}> = ({ size, color, delay, duration, initialX, initialY }) => (
-  <div
-    className="floating-orb"
-    style={{
-      width: size,
-      height: size,
-      background: color,
-      left: `${initialX}%`,
-      top: `${initialY}%`,
-      animationDelay: `${delay}s`,
-      animationDuration: `${duration}s`,
-    }}
-  />
-);
-
-// Animated particle component
-const Particle: React.FC<{ index: number }> = ({ index }) => {
-  const left = Math.random() * 100;
-  const delay = Math.random() * 5;
-  const duration = 15 + Math.random() * 10;
-  const size = 2 + Math.random() * 3;
-
-  return (
-    <div
-      className="particle"
-      style={{
-        left: `${left}%`,
-        width: size,
-        height: size,
-        animationDelay: `${delay}s`,
-        animationDuration: `${duration}s`,
-      }}
-    />
-  );
-};
 
 // Countdown timer component
 const CountdownTimer: React.FC<{ targetDate: Date; labels?: { days: string; hours: string; minutes: string; seconds: string; } }> = ({ targetDate, labels }) => {
@@ -133,10 +91,50 @@ const ComingSoon: React.FC<ComingSoonProps> = ({
   currentLanguage,
   translationsMap = {},
   chatEnabled = false,
+  passwordRequired = false,
 }) => {
   const [email, setEmail] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Password protection state
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [password, setPassword] = useState('');
+  const [showPasswordText, setShowPasswordText] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [passwordSuccess, setPasswordSuccess] = useState(false);
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!password.trim()) return;
+    setPasswordError('');
+    setPasswordLoading(true);
+    try {
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+      const res = await fetch('/coming-soon/verify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-TOKEN': csrfToken || '',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify({ password }),
+      });
+      if (res.ok) {
+        setPasswordSuccess(true);
+        setTimeout(() => window.location.reload(), 600);
+      } else {
+        const data = await res.json();
+        setPasswordError(data.message || 'Incorrect password. Please try again.');
+      }
+    } catch {
+      setPasswordError('Something went wrong. Please try again.');
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
 
   // Calculate target date only once to prevent timer from resetting on re-renders
   const targetDate = useMemo(() => {
@@ -191,40 +189,11 @@ const ComingSoon: React.FC<ComingSoonProps> = ({
     setIsLoading(false);
   };
 
-  // Orb configurations for animated background - Sindhi Ajrak Theme
-  const orbs = [
-    { size: 400, color: 'radial-gradient(circle, rgba(139, 0, 0, 0.4) 0%, transparent 70%)', delay: 0, duration: 20, x: 10, y: 20 }, // Deep Red
-    { size: 300, color: 'radial-gradient(circle, rgba(30, 58, 138, 0.35) 0%, transparent 70%)', delay: 2, duration: 25, x: 70, y: 60 }, // Indigo
-    { size: 350, color: 'radial-gradient(circle, rgba(153, 27, 27, 0.3) 0%, transparent 70%)', delay: 4, duration: 22, x: 80, y: 10 }, // Red
-    { size: 250, color: 'radial-gradient(circle, rgba(30, 64, 175, 0.35) 0%, transparent 70%)', delay: 1, duration: 18, x: 20, y: 70 }, // Blue
-    { size: 200, color: 'radial-gradient(circle, rgba(185, 28, 28, 0.25) 0%, transparent 70%)', delay: 3, duration: 24, x: 50, y: 40 }, // Red
-  ];
 
   return (
     <div className="coming-soon-container" dir={containerDir}>
-      {/* Animated Background */}
-      <div className="animated-background">
-        {/* Floating Orbs */}
-        {orbs.map((orb, idx) => (
-          <FloatingOrb
-            key={idx}
-            size={orb.size}
-            color={orb.color}
-            delay={orb.delay}
-            duration={orb.duration}
-            initialX={orb.x}
-            initialY={orb.y}
-          />
-        ))}
-
-        {/* Particles */}
-        {Array.from({ length: 30 }).map((_, i) => (
-          <Particle key={i} index={i} />
-        ))}
-
-        {/* Grid overlay */}
-        <div className="grid-overlay" />
-      </div>
+      {/* Animated Background Component */}
+      <AnimatedBackground />
 
       {/* Main Content */}
       <div className="content-wrapper">
@@ -295,6 +264,76 @@ const ComingSoon: React.FC<ComingSoonProps> = ({
             <div className="bounce-dot" style={{ animationDelay: '0.15s' }} />
             <div className="bounce-dot" style={{ animationDelay: '0.3s' }} />
           </div>
+
+          {/* Password Protection */}
+          {passwordRequired && !passwordSuccess && (
+            <div className="password-section">
+              {!showPasswordForm ? (
+                <button
+                  type="button"
+                  className="enter-website-btn"
+                  onClick={() => setShowPasswordForm(true)}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginInlineEnd: '8px' }}>
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                  </svg>
+                  Enter Website
+                </button>
+              ) : (
+                <form onSubmit={handlePasswordSubmit} className="password-form">
+                  <div className="password-input-row">
+                    <div className="password-input-wrapper">
+                      <input
+                        type={showPasswordText ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => { setPassword(e.target.value); setPasswordError(''); }}
+                        placeholder="Enter password…"
+                        className="email-input"
+                        autoFocus
+                        disabled={passwordLoading}
+                      />
+                      <button
+                        type="button"
+                        className="password-visibility-btn"
+                        onClick={() => setShowPasswordText((v) => !v)}
+                        tabIndex={-1}
+                        aria-label={showPasswordText ? 'Hide password' : 'Show password'}
+                      >
+                        {showPasswordText ? (
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                        ) : (
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        )}
+                      </button>
+                    </div>
+                    <button type="submit" className="subscribe-btn" disabled={passwordLoading}>
+                      {passwordLoading ? '…' : 'Unlock'}
+                    </button>
+                  </div>
+                  {passwordError && (
+                    <p className="password-error">{passwordError}</p>
+                  )}
+                  <button
+                    type="button"
+                    className="password-back-btn"
+                    onClick={() => { setShowPasswordForm(false); setPasswordError(''); setPassword(''); }}
+                  >
+                    ← Back
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+
+          {passwordSuccess && (
+            <div className="success-message">
+              <svg className="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <polyline points="20,6 9,17 4,12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span>Access granted! Redirecting…</span>
+            </div>
+          )}
         </div>
 
         {/* Footer */}
@@ -414,72 +453,7 @@ const ComingSoon: React.FC<ComingSoonProps> = ({
                 font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
               }
 
-              /* Animated Background */
-              .animated-background {
-                position: absolute;
-                inset: 0;
-                overflow: hidden;
-              }
 
-              .floating-orb {
-                position: absolute;
-                border-radius: 50%;
-                filter: blur(60px);
-                animation: float infinite ease-in-out;
-                will-change: transform;
-              }
-
-              @keyframes float {
-                0%, 100% {
-                  transform: translate(0, 0) scale(1);
-                }
-                25% {
-                  transform: translate(30px, -40px) scale(1.05);
-                }
-                50% {
-                  transform: translate(-20px, 20px) scale(0.95);
-                }
-                75% {
-                  transform: translate(40px, 30px) scale(1.02);
-                }
-              }
-
-              .particle {
-                position: absolute;
-                bottom: -10px;
-                background: rgba(255, 255, 255, 0.6);
-                border-radius: 50%;
-                animation: rise infinite linear;
-              }
-
-              @keyframes rise {
-                0% {
-                  transform: translateY(0) rotate(0deg);
-                  opacity: 0;
-                }
-                10% {
-                  opacity: 0.8;
-                }
-                90% {
-                  opacity: 0.4;
-                }
-                100% {
-                  transform: translateY(-100vh) rotate(720deg);
-                  opacity: 0;
-                }
-              }
-
-              /* Ajrak Geometric Pattern Overlay */
-              .grid-overlay {
-                position: absolute;
-                inset: 0;
-                opacity: 0.07;
-                background-image: 
-                  radial-gradient(#ffffff 2px, transparent 2px),
-                  radial-gradient(#ffffff 2px, transparent 2px);
-                background-size: 40px 40px;
-                background-position: 0 0, 20px 20px;
-              }
 
               /* Content */
               .content-wrapper {
@@ -727,6 +701,97 @@ const ComingSoon: React.FC<ComingSoonProps> = ({
                 justify-content: center;
                 gap: 8px;
                 margin-top: 8px;
+              }
+
+              /* Password Section */
+              .password-section {
+                margin-top: 24px;
+              }
+
+              .enter-website-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                padding: 14px 32px;
+                background: linear-gradient(135deg, #1e3a8a 0%, #1e1b4b 100%);
+                border: 1px solid rgba(99, 102, 241, 0.5);
+                border-radius: 14px;
+                color: #e0e7ff;
+                font-size: 15px;
+                font-weight: 600;
+                cursor: pointer;
+                transition: all 0.3s ease;
+                letter-spacing: 0.3px;
+              }
+
+              .enter-website-btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 10px 30px -8px rgba(99, 102, 241, 0.6);
+                border-color: rgba(129, 140, 248, 0.8);
+              }
+
+              .password-form {
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+              }
+
+              .password-input-row {
+                display: flex;
+                gap: 12px;
+                padding: 6px;
+                background: rgba(15, 23, 42, 0.6);
+                border: 1px solid rgba(99, 102, 241, 0.3);
+                border-radius: 16px;
+              }
+
+              .password-input-wrapper {
+                flex: 1;
+                position: relative;
+                display: flex;
+                align-items: center;
+              }
+
+              .password-input-wrapper .email-input {
+                padding-inline-end: 44px;
+                width: 100%;
+              }
+
+              .password-visibility-btn {
+                position: absolute;
+                inset-inline-end: 10px;
+                background: none;
+                border: none;
+                color: #64748b;
+                cursor: pointer;
+                padding: 4px;
+                display: flex;
+                align-items: center;
+              }
+
+              .password-visibility-btn:hover {
+                color: #94a3b8;
+              }
+
+              .password-error {
+                color: #f87171;
+                font-size: 13px;
+                text-align: center;
+                margin: 0;
+              }
+
+              .password-back-btn {
+                background: none;
+                border: none;
+                color: #64748b;
+                font-size: 13px;
+                cursor: pointer;
+                padding: 4px 0;
+                text-align: start;
+              }
+
+              .password-back-btn:hover {
+                color: #94a3b8;
               }
 
               .bounce-dot {

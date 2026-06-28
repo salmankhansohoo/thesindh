@@ -3,6 +3,7 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 import { useTranslation } from '@/contexts/LanguageContext';
+import { usePermissions } from '@/hooks/usePermissions';
 import { Button } from '@/components/ui/button';
 import { Users, FileText, Image, Folder, Layers, Plus, Sparkles, BarChart as BarChartIcon, Book, PieChart as PieChartIcon, Loader2, LineChart as LineChartIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -16,7 +17,7 @@ import React from 'react';
 import { CountUp } from '@/lib/CountUp';
 
 interface DashboardProps {
-    stats: Record<'users' | 'media' | 'content_types' | 'dynamic_contents' | 'pages' | 'posts', number>;
+    stats: Record<'users' | 'media' | 'content_types' | 'dynamic_contents' | 'pages' | 'posts', number | null>;
     recentAudits: any[];
     recentLogins: any[];
     canSeeMore: boolean;
@@ -33,6 +34,7 @@ const statCards = [
         label: 'Users',
         statKey: 'users',
         color: 'text-blue-600',
+        permission: 'view-users',
     },
     {
         icon: Image,
@@ -40,6 +42,7 @@ const statCards = [
         label: 'Media',
         statKey: 'media',
         color: 'text-purple-600',
+        permission: 'view-media',
     },
     {
         icon: Layers,
@@ -47,6 +50,7 @@ const statCards = [
         label: 'Content Types',
         statKey: 'content_types',
         color: 'text-pink-600',
+        permission: 'manage-content-types',
     },
     {
         icon: FileText,
@@ -54,6 +58,7 @@ const statCards = [
         label: 'Dynamic Contents',
         statKey: 'dynamic_contents',
         color: 'text-orange-600',
+        permission: 'access-content-manager',
     },
     {
         icon: Book,
@@ -61,6 +66,7 @@ const statCards = [
         label: 'Pages',
         statKey: 'pages',
         color: 'text-green-600',
+        permission: 'access-content-manager',
     },
     {
         icon: FileText,
@@ -68,6 +74,7 @@ const statCards = [
         label: 'Posts',
         statKey: 'posts',
         color: 'text-yellow-600',
+        permission: 'access-content-manager',
     },
 ];
 
@@ -118,12 +125,12 @@ const slideUp = {
 };
 
 const statSeries = [
-    { key: 'users', label: 'Users', color: '#3b82f6' },
-    { key: 'media', label: 'Media', color: '#a21caf' },
-    { key: 'content_types', label: 'Content Types', color: '#ec4899' },
-    { key: 'dynamic_contents', label: 'Dynamic Contents', color: '#10b981' },
-    { key: 'pages', label: 'Pages', color: '#22c55e' },
-    { key: 'posts', label: 'Posts', color: '#facc15' },
+    { key: 'users', label: 'Users', color: '#3b82f6', permission: 'view-users' },
+    { key: 'media', label: 'Media', color: '#a21caf', permission: 'view-media' },
+    { key: 'content_types', label: 'Content Types', color: '#ec4899', permission: 'manage-content-types' },
+    { key: 'dynamic_contents', label: 'Dynamic Contents', color: '#10b981', permission: 'access-content-manager' },
+    { key: 'pages', label: 'Pages', color: '#22c55e', permission: 'access-content-manager' },
+    { key: 'posts', label: 'Posts', color: '#facc15', permission: 'access-content-manager' },
 ];
 
 // Helper to map key to label
@@ -134,6 +141,9 @@ const statKeyToLabel = (key: string) => {
 
 export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMore, recentContentTypes, recentContentManagers, recentMedia, auth }: DashboardProps) {
     const { t } = useTranslation();
+    const { hasPermission, isAdmin } = usePermissions();
+    const allowedStatCards = statCards.filter(c => hasPermission(c.permission));
+    const allowedStatSeries = statSeries.filter(s => hasPermission(s.permission));
     const breadcrumbs: BreadcrumbItem[] = [
         {
             title: t('dashboard.title', 'Dashboard'),
@@ -166,7 +176,7 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
     // Custom legend component
     const CustomLegend = () => (
         <div className="flex flex-wrap gap-3 mt-2">
-            {statSeries.map(s => (
+            {allowedStatSeries.map(s => (
                 <span
                     key={s.key}
                     onClick={() => toggleSeries(s.key)}
@@ -200,18 +210,26 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="rounded-xl shadow-xl p-2 min-w-[220px]">
-                                <DropdownMenuItem asChild>
-                                    <Link href={route('admin.users.create')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.create_user', 'Create User')}</Link>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                    <Link href={route('admin.media.index')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.upload_media', 'Upload Media')}</Link>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                    <Link href={route('admin.categories.index')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.add_category', 'Add Category')}</Link>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                    <Link href={route('admin.content-types.create')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.add_content_type', 'Add Content Type')}</Link>
-                                </DropdownMenuItem>
+                                {isAdmin && (
+                                    <DropdownMenuItem asChild>
+                                        <Link href={route('admin.users.create')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.create_user', 'Create User')}</Link>
+                                    </DropdownMenuItem>
+                                )}
+                                {hasPermission('view-media') && (
+                                    <DropdownMenuItem asChild>
+                                        <Link href={route('admin.media.index')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.upload_media', 'Upload Media')}</Link>
+                                    </DropdownMenuItem>
+                                )}
+                                {hasPermission('view-categories') && (
+                                    <DropdownMenuItem asChild>
+                                        <Link href={route('admin.categories.index')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.add_category', 'Add Category')}</Link>
+                                    </DropdownMenuItem>
+                                )}
+                                {hasPermission('manage-content-types') && (
+                                    <DropdownMenuItem asChild>
+                                        <Link href={route('admin.content-types.create')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.add_content_type', 'Add Content Type')}</Link>
+                                    </DropdownMenuItem>
+                                )}
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>
@@ -224,7 +242,7 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                     initial="hidden"
                     animate="visible"
                 >
-                    {statCards.map((card, i) => {
+                    {allowedStatCards.map((card, i) => {
                         const Icon = card.icon;
                         return (
                             <motion.div key={card.label} variants={cardFadeIn}>
@@ -239,7 +257,7 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                                     >
                                         {t(`dashboard.${card.statKey}`, card.label)}
                                     </span>
-                                    <div className="text-3xl font-bold text-gray-900 dark:text-primary"><CountUp target={stats[card.statKey as keyof typeof stats]} /></div>
+                                    <div className="text-3xl font-bold text-gray-900 dark:text-primary"><CountUp target={stats[card.statKey as keyof typeof stats] ?? 0} /></div>
                                     <div className="w-full h-14 flex items-end justify-center">
                                         {monthlyStats ? (
                                             <ResponsiveContainer width="100%" height="100%">
@@ -302,7 +320,7 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                                         <BarChart
                                             data={monthlyStats.months.map((month, idx) => {
                                                 const row: any = { month };
-                                                statSeries.forEach(s => {
+                                                allowedStatSeries.forEach(s => {
                                                     row[s.key] = monthlyStats.series[s.key]?.[idx] ?? 0;
                                                 });
                                                 return row;
@@ -313,7 +331,7 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                                             <XAxis dataKey="month" />
                                             <YAxis allowDecimals={false} />
                                             <Tooltip formatter={(value, name) => [value, statKeyToLabel(String(name))]} />
-                                            {statSeries.filter(s => visibleSeries.includes(s.key)).map(s => (
+                                            {allowedStatSeries.filter(s => visibleSeries.includes(s.key)).map(s => (
                                                 <Bar key={s.key} dataKey={s.key} fill={s.color} stackId="a" radius={[8, 8, 0, 0]} />
                                             ))}
                                         </BarChart>
@@ -321,7 +339,7 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                                         <LineChart
                                             data={monthlyStats.months.map((month, idx) => {
                                                 const row: any = { month };
-                                                statSeries.forEach(s => {
+                                                allowedStatSeries.forEach(s => {
                                                     row[s.key] = monthlyStats.series[s.key]?.[idx] ?? 0;
                                                 });
                                                 return row;
@@ -332,7 +350,7 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                                             <XAxis dataKey="month" />
                                             <YAxis allowDecimals={false} />
                                             <Tooltip formatter={(value, name) => [value, statKeyToLabel(String(name))]} />
-                                            {statSeries.filter(s => visibleSeries.includes(s.key)).map(s => (
+                                            {allowedStatSeries.filter(s => visibleSeries.includes(s.key)).map(s => (
                                                 <Line key={s.key} type="monotone" dataKey={s.key} stroke={s.color} strokeWidth={2} dot label={{ position: 'top', fill: s.color, fontSize: 12 }} />
                                             ))}
                                         </LineChart>

@@ -52,16 +52,15 @@ export function LanguageUpdater({ children }: { children?: ReactNode }) {
         ? { ...translations.frontend, ...(translations.admin || {}) }
         : {};
 
-    // Update language context when Inertia props change
+    // Update language context when Inertia props change (including soft reload after language switch)
     useEffect(() => {
         if (!updateContext) return;
-        
+
         updateContext.updateLanguage(currentLanguage);
         updateContext.updateLanguages(languages);
         updateContext.updateTranslations(combinedTranslations);
-        // updateContext is stable (created with useState setters), so we don't need it in deps
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentLanguage?.id, currentLanguage?.code, languages.length]);
+    }, [currentLanguage?.id, currentLanguage?.code, languages, translations]);
 
     return <>{children}</>;
 }

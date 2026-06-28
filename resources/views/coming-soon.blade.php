@@ -43,6 +43,7 @@
         @if(!empty($frontendTranslations)) data-translations="{{ base64_encode(json_encode($frontendTranslations)) }}" @endif
         @if(!empty($allFrontendTranslations)) data-all-translations="{{ base64_encode(json_encode($allFrontendTranslations)) }}" @endif
         data-chat-enabled="{{ !empty($chatEnabled) ? 'true' : 'false' }}"
+        data-password-required="{{ !empty($passwordRequired) ? 'true' : 'false' }}"
     ></div>
 </body>
 </html>

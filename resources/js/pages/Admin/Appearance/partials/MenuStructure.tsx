@@ -34,7 +34,7 @@ type MenuItem = {
     custom_html_id?: string | null;
     // Fields for related items (e.g., from eager loading in Laravel)
     page_item?: RelatedItem | null;
-    post_item?: RelatedItem | null;
+    content_item?: RelatedItem | null;
     category_item?: RelatedItem | null;
 };
 

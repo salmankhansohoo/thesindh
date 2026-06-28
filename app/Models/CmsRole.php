@@ -16,7 +16,12 @@ class CmsRole extends Model implements Auditable
 
     protected $fillable = [
         'name',
+        'slug',
         'description',
+        'color',
+        'level',
+        'sort_order',
+        'is_default',
         'content_type_permissions',
         'is_system_role',
         'is_active',
@@ -28,6 +33,7 @@ class CmsRole extends Model implements Auditable
         'content_type_permissions' => 'array',
         'is_system_role' => 'boolean',
         'is_active' => 'boolean',
+        'is_default' => 'boolean',
     ];
 
     /**

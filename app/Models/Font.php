@@ -109,7 +109,12 @@ class Font extends Model implements Auditable
         $css .= "  font-family: '{$this->family_name}';\n";
 
         if ($this->getFontUrl()) {
-            $css .= "  src: url('{$this->getFontUrl()}');\n";
+            $origExt = strtolower(pathinfo($this->file_path ?? '', PATHINFO_EXTENSION));
+            $format = $origExt === 'ttf' ? 'truetype' : ($origExt === 'otf' ? 'opentype' : null);
+            $src = $format
+                ? "url('{$this->getFontUrl()}') format('{$format}')"
+                : "url('{$this->getFontUrl()}')";
+            $css .= "  src: {$src};\n";
         }
 
         if ($this->css_properties) {
@@ -210,13 +215,16 @@ class Font extends Model implements Auditable
             $srcDeclarations[] = "url('{$variants['woff']['url']}') format('woff')";
         }
 
-        if (isset($variants['svg'])) {
-            $srcDeclarations[] = "url('{$variants['svg']['url']}') format('svg')";
-        }
-
-        // Fallback to original font if no web variants
-        if (empty($srcDeclarations) && $this->getFontUrl()) {
-            $srcDeclarations[] = "url('{$this->getFontUrl()}')";
+        // Always include the original TTF/OTF as a fallback so the font renders
+        // even on older browsers or if web-font variants fail to load.
+        if ($this->getFontUrl()) {
+            $origExt = strtolower(pathinfo($this->file_path ?? '', PATHINFO_EXTENSION));
+            $format = $origExt === 'ttf' ? 'truetype' : ($origExt === 'otf' ? 'opentype' : null);
+            $srcDeclarations[] = $format
+                ? "url('{$this->getFontUrl()}') format('{$format}')"
+                : "url('{$this->getFontUrl()}')";
+        } elseif (empty($srcDeclarations)) {
+            // absolute last resort
         }
 
         if (!empty($srcDeclarations)) {

@@ -8,9 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { CountUp } from '@/lib/CountUp';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogCancel, AlertDialogAction } from '@/components/ui/alert-dialog';
-import { Switch } from '@/components/ui/switch';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 import { motion, AnimatePresence } from 'framer-motion';
-import { allLucideIconMap } from '@/lib/allLucideIcons';
 import ContentTypeSidebar from './partials/sidebar';
 import ContentTypeBasicForm from './ContentTypeBasicForm';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -101,6 +100,8 @@ export default function ContentTypesIndex({
     description: '',
     is_translatable: false,
     is_published: false,
+    supports_categories: false,
+    supports_tags: false,
     icon: '',
   });
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
@@ -159,7 +160,7 @@ export default function ContentTypesIndex({
       setUnsaved(false);
     }
     // eslint-disable-next-line
-  }, [selectedType]);
+  }, [selectedType?.id]);
 
   // Track changes to fields for undo/redo
   const handleFieldsChange = useCallback((newFields: any[]) => {
@@ -281,6 +282,8 @@ export default function ContentTypesIndex({
       description: '',
       is_translatable: false,
       is_published: false,
+      supports_categories: false,
+      supports_tags: false,
       icon: '',
     });
     setFormErrors({});
@@ -404,11 +407,14 @@ export default function ContentTypesIndex({
     setSaving(true);
     try {
       await router.patch(
-        route('admin.content-types.update-fields', selectedType.id),
-        { fields: fieldsToSave },
+        route('admin.content-types.update', selectedType.id),
+        { 
+          ...selectedType,
+          fields: fieldsToSave 
+        },
         {
           onSuccess: () => {
-            toast.success('Fields saved successfully!');
+            toast.success('All changes saved successfully!');
             setSelectedType((prev: any) => prev ? { ...prev, fields: fieldsToSave } : prev);
             setUnsaved(false);
             setHistory([]);
@@ -416,13 +422,13 @@ export default function ContentTypesIndex({
             removeFromLocal();
           },
           onError: (errors) => {
-            toast.error(errors?.fields || 'Failed to save fields.');
+            toast.error(Object.values(errors)[0] as string || 'Failed to save changes.');
           },
           onFinish: () => setSaving(false),
         }
       );
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to save fields.');
+      toast.error(err?.message || 'Failed to save changes.');
       setSaving(false);
     }
   };
@@ -437,6 +443,8 @@ export default function ContentTypesIndex({
       description: '',
       is_translatable: false,
       is_published: false,
+      supports_categories: false,
+      supports_tags: false,
       icon: '',
     });
   };
@@ -465,7 +473,7 @@ export default function ContentTypesIndex({
     >
       <Head title="Content Types" />
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col items-center justify-center p-2 lg:p-2">
+      <div className="flex-1 min-w-0 flex flex-col items-center justify-center">
         {!selectedType ? (
           <div className="flex flex-col items-center justify-center h-full mt-32">
             <FileText className="h-12 w-12 text-muted-foreground mb-4" />
@@ -487,6 +495,11 @@ export default function ContentTypesIndex({
             editingFieldIndex={editingFieldIndex}
             onFieldsReorder={(fields: any[]) => handleFieldsChange(fields)}
             onSave={handleSaveFields}
+            onEditSave={(updatedCt) => {
+              setSelectedType((prev: any) => ({ ...prev, ...updatedCt }));
+              setUnsaved(true);
+              toast.info('Changes pending. Click Save button to apply.');
+            }}
             fields={fields}
             setFields={handleFieldsChange}
             originalFields={selectedType?.fields || []}

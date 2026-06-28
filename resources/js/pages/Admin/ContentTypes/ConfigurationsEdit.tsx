@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import AppLayout from '@/layouts/app-layout';
+import React, { useState, useEffect } from 'react';
+import ContentSidebarLayout from '@/layouts/content-sidebar-layout';
 import { Head, router } from '@inertiajs/react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { Button } from '@/components/ui/button';
@@ -8,19 +8,6 @@ import { Edit, X, GripVertical, Plus, Maximize2, Minimize2, ArrowLeft } from 'lu
 import ContentTypeSidebar from './partials/sidebar';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { toast } from 'sonner';
-
-// Placeholder fields for demo
-const allFields = [
-  { id: 'title', label: 'title' },
-  { id: 'featuredImage', label: 'featuredImage' },
-  { id: 'gallery', label: 'gallery' },
-  { id: 'description', label: 'description' },
-];
-
-const initialColumns = [
-  ['featuredImage', 'gallery'],
-  ['description'],
-];
 
 const breadcrumbs = [
   { title: 'Dashboard', href: route('admin.dashboard') },
@@ -44,8 +31,7 @@ const ConfigurationsEdit: React.FC = (props: any) => {
   const [layout, setLayout] = useState<any[]>(initialLayout);
   const [insertOpen, setInsertOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-
-
+  const [unsaved, setUnsaved] = useState(false);
 
   // Compute available fields not in the grid (excluding title field and featured image fields)
   const titleFieldId = entryTitle || 'title';
@@ -56,24 +42,31 @@ const ConfigurationsEdit: React.FC = (props: any) => {
   const usedFieldIds = layout.flatMap((row: any) => row.columns.map((col: any) => col.fieldId)).filter(Boolean);
   const unusedFieldIds = availableFieldIds.filter((id: string) => !usedFieldIds.includes(id));
 
+  // Mark as unsaved when changes occur
+  const markDirty = () => setUnsaved(true);
+
   // Add a new row
   const handleAddRow = () => {
     setLayout(prev => [...prev, { columns: [{ fieldId: null }] }]);
+    markDirty();
   };
 
   // Add a new column to a row
   const handleAddColumn = (rowIdx: number) => {
     setLayout(prev => prev.map((row: any, idx: number) => idx === rowIdx ? { ...row, columns: [...row.columns, { fieldId: null }] } : row));
+    markDirty();
   };
 
   // Remove a row
   const handleRemoveRow = (rowIdx: number) => {
     setLayout(prev => prev.filter((_, idx) => idx !== rowIdx));
+    markDirty();
   };
 
   // Remove a column from a row
   const handleRemoveColumn = (rowIdx: number, colIdx: number) => {
     setLayout(prev => prev.map((row: any, idx: number) => idx === rowIdx ? { ...row, columns: row.columns.filter((_: any, cidx: number) => cidx !== colIdx) } : row));
+    markDirty();
   };
 
   // Insert a field into the first available empty column, or add a new row if none
@@ -92,11 +85,13 @@ const ConfigurationsEdit: React.FC = (props: any) => {
       return [...prev, { columns: [{ fieldId }] }];
     });
     setInsertOpen(false);
+    markDirty();
   };
 
   // Remove a field from a column
   const handleRemoveField = (rowIdx: number, colIdx: number) => {
     setLayout(prev => prev.map((row: any, idx: number) => idx === rowIdx ? { ...row, columns: row.columns.map((col: any, cidx: number) => cidx === colIdx ? { fieldId: null } : col) } : row));
+    markDirty();
   };
 
   // Drag and drop logic for nested grid
@@ -132,6 +127,7 @@ const ConfigurationsEdit: React.FC = (props: any) => {
 
       return newLayout;
     });
+    markDirty();
   };
 
   // Initial layout: fill from fields if empty and no backend layout exists
@@ -174,10 +170,13 @@ const ConfigurationsEdit: React.FC = (props: any) => {
     setSaving(true);
     try {
       await router.put(
-        `/admin/content-types/${contentType.id}/layout/update`,
+        route('admin.content-types.configurations.update', contentType.api_id),
         { entryTitle, layout },
         {
-          onSuccess: () => toast.success('Layout updated successfully'),
+          onSuccess: () => {
+            toast.success('Layout updated successfully');
+            setUnsaved(false);
+          },
           onError: () => toast.error('Failed to update layout'),
           preserveScroll: true,
           onFinish: () => setSaving(false),
@@ -190,53 +189,58 @@ const ConfigurationsEdit: React.FC = (props: any) => {
   };
 
   return (
-    <AppLayout breadcrumbs={breadcrumbs} auth={auth} noPadding>
-      <Head title="Configure Content Type View" />
-      <div className="flex w-full min-h-0">
+    <ContentSidebarLayout
+      breadcrumbs={breadcrumbs}
+      auth={auth}
+      noPadding
+      sidebar={
         <ContentTypeSidebar
           contentTypes={contentTypes}
           selectedType={selectedType}
           onSelect={handleSidebarSelect}
           onCreate={() => {}}
           mode="config"
+          unsaved={unsaved}
+          saving={saving}
+          onSave={handleSave}
         />
-        <div className="flex-1 min-w-0 flex flex-col items-center p-2">
-          <div className="w-full bg-white dark:bg-neutral-900 border border-muted-foreground/10 p-8 mt-0">
-            <div className="flex items-center justify-between mb-8">
-              <div className="flex items-center gap-4">
-                <Button
-                  variant="outline"
-                  className="px-4"
-                  onClick={() => router.get(`/admin/content-types/api::${contentType.api_id}`)}
-                >
-                  <ArrowLeft className="h-4 w-4 mr-2" /> Go Back
-                </Button>
-                <div>
-                  <h1 className="text-2xl font-bold">Configure the view — {contentType?.name || 'About'}</h1>
-                  <div className="text-muted-foreground mt-1">Customize how the edit view will look like.</div>
-                </div>
-              </div>
-              <Button variant="secondary" className="px-8" onClick={handleSave} disabled={saving}>
-                {saving ? <span className="animate-spin mr-2">⏳</span> : null}Save
-              </Button>
+      }
+    >
+      <Head title="Configure Content Type View" />
+      <div className="w-full">
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="outline"
+              className="px-4"
+              onClick={() => router.get(`/admin/content-types/api::${contentType.api_id}`)}
+            >
+              <ArrowLeft className="h-4 w-4 mr-2" /> Go Back
+            </Button>
+            <div>
+              <h1 className="text-2xl font-bold">Configure the view — {contentType?.name || 'About'}</h1>
+              <div className="text-muted-foreground mt-1">Customize how the edit view will look like.</div>
             </div>
-            <div className="mb-8">
-              <h2 className="text-lg font-semibold mb-2">Settings</h2>
-              <div className="mb-4">
-                <label className="block text-sm font-medium mb-1">Entry title</label>
-                <Select value={entryTitle} onValueChange={setEntryTitle}>
-                  <SelectTrigger className="w-64">
-                    <SelectValue placeholder="Select entry title" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(fields || []).map((f: any) => (
-                      <SelectItem key={f.api_id} value={f.api_id}>{f.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <div className="text-xs text-muted-foreground mt-1">Set the displayed field of your entry</div>
-              </div>
-            </div>
+          </div>
+          {/* Main Save button removed, moved to sidebar */}
+        </div>
+        <div className="mb-8">
+          <h2 className="text-lg font-semibold mb-2">Settings</h2>
+          <div className="mb-4">
+            <label className="block text-sm font-medium mb-1">Entry title</label>
+            <Select value={entryTitle} onValueChange={(val) => { setEntryTitle(val); markDirty(); }}>
+              <SelectTrigger className="w-64">
+                <SelectValue placeholder="Select entry title" />
+              </SelectTrigger>
+              <SelectContent>
+                {(fields || []).map((f: any) => (
+                  <SelectItem key={f.api_id} value={f.api_id}>{f.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="text-xs text-muted-foreground mt-1">Set the displayed field of your entry</div>
+          </div>
+        </div>
             <hr className="border-muted-foreground/20 my-8" />
             <div>
               <h2 className="text-lg font-semibold mb-2">View</h2>
@@ -342,9 +346,7 @@ const ConfigurationsEdit: React.FC = (props: any) => {
               </div>
             </div>
           </div>
-        </div>
-      </div>
-    </AppLayout>
+      </ContentSidebarLayout>
   );
 };
 

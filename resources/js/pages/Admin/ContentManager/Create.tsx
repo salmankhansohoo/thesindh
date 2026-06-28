@@ -1,13 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { ArrowLeft, Save, Plus, Link, Edit, ChevronDown, ChevronUp, Eye, Columns, Menu } from 'lucide-react';
+import { toast } from 'sonner';
+import { ArrowLeft, Save, Plus, Link, Copy, Edit, ChevronDown, ChevronUp, Eye, Columns, Menu } from 'lucide-react';
 import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -18,7 +19,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import MediaPicker from '@/components/MediaPicker';
-import RichTextEditor from '@/components/RichTextEditor';
 import RelationPicker from '@/components/RelationPicker';
 import FeaturedImage from '@/components/FeaturedImage';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -34,9 +34,23 @@ import PasswordField from './partials/fields/password';
 import MediaField from './partials/fields/media';
 import EnumerationField from './partials/fields/enumeration';
 import JSONField from './partials/fields/json';
-import RichTextareaBlocksField from './partials/fields/richtextarea-blocks';
 import RichTextareaMarkdownField from './partials/fields/richtextarea-markdown';
 import ContentTypeSidebar from './partials/sidebar';
+import { CategoryPicker } from '@/components/CategoryPicker';
+import { TagPicker } from '@/components/TagPicker';
+
+const MdxRichTextEditor = lazy(() => import('@/components/MdxRichTextEditor'));
+
+function MdxEditorFallback() {
+  return (
+    <div
+      className="flex min-h-[320px] items-center justify-center rounded-md border bg-muted/30 text-sm text-muted-foreground"
+      aria-busy="true"
+    >
+      Loading editor…
+    </div>
+  );
+}
 
 interface ContentTypeData {
   id: number;
@@ -46,6 +60,8 @@ interface ContentTypeData {
   plural_name: string;
   kind: 'collection' | 'single';
   is_translatable: boolean;
+  supports_categories: boolean;
+  supports_tags: boolean;
   frontend_slug?: string;
 }
 
@@ -84,14 +100,19 @@ interface Props {
   fields: FieldData[];
   container_settings?: ContainerLayout;
   contentTypes: ContentTypeData[];
+  categories?: any[];
+  tags?: any[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   auth: any;
 }
 
-export default function CreateContentManager({ contentType, fields, container_settings, contentTypes, auth }: Props) {
+export default function CreateContentManager({ contentType, fields, container_settings, contentTypes, categories, tags, auth }: Props) {
   const [formData, setFormData] = useState<Record<string, unknown>>({
     status: 'draft',
-    featured_image: null
+    featured_image: null,
+    featuredimage: null,
+    category_ids: [],
+    tag_ids: [],
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -159,12 +180,19 @@ export default function CreateContentManager({ contentType, fields, container_se
     setManualSlug(slug);
   };
 
-  // Handle featured image change
+  // Handle featured image change (sync both possible field api_ids)
   const handleFeaturedImageChange = (value: string | null) => {
     setFormData(prev => ({
       ...prev,
-      featured_image: value
+      featured_image: value,
+      featuredimage: value,
     }));
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next.featured_image;
+      delete next.featuredimage;
+      return next;
+    });
   };
 
   const handleSubmit = (status: 'draft' | 'published') => {
@@ -215,28 +243,57 @@ export default function CreateContentManager({ contentType, fields, container_se
                 <p className="text-sm text-red-500">{errors[field.api_id]}</p>
               )}
               
-              {/* Inline URL with editable slug */}
+              {/* Inline URL with editable slug — LTR so layout matches under RTL page direction */}
               <div className="space-y-2">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="text-muted-foreground flex items-center gap-1">
-                    <Link className="h-3 w-3" />
-                    Public URL: {window.location.origin}/{contentType.frontend_slug || contentType.api_id}/
-                  </span>
-                  <div className="relative flex-1">
-                    <Input
-                      type="text"
-                      value={slugValue}
-                      onChange={(e) => handleSlugChange(e.target.value)}
-                      placeholder="your-slug"
-                      className={`h-8 text-sm ${slugError ? 'border-red-500' : ''}`}
-                      readOnly={!isSlugEditing}
-                      onClick={() => !isSlugEditing && setIsSlugEditing(true)}
-                    />
-                    {!isSlugEditing && (
-                      <div className="absolute inset-0 bg-gray-100 dark:bg-gray-800 rounded-md flex items-center px-3 text-sm text-muted-foreground cursor-pointer" onClick={() => setIsSlugEditing(true)}>
-                        {slugValue || 'Click to edit slug'}
-                      </div>
-                    )}
+                <div dir="ltr" className="text-left">
+                  <div className="flex flex-row items-center gap-2 text-xs">
+                    <span className="text-muted-foreground flex shrink-0 items-center gap-1 whitespace-nowrap">
+                      <Link className="h-3 w-3" />
+                      Public URL: {window.location.origin}/{contentType.frontend_slug || contentType.api_id}/
+                    </span>
+                    <div className="relative min-w-0 flex-1">
+                      <Input
+                        type="text"
+                        value={slugValue}
+                        onChange={(e) => handleSlugChange(e.target.value)}
+                        placeholder="your-slug"
+                        className={`h-8 text-left text-sm ${slugError ? 'border-red-500' : ''}`}
+                        readOnly={!isSlugEditing}
+                        onClick={() => !isSlugEditing && setIsSlugEditing(true)}
+                      />
+                      {!isSlugEditing && (
+                        <div
+                          className="absolute inset-0 flex items-center rounded-md bg-gray-100 px-3 text-left text-sm text-muted-foreground cursor-pointer dark:bg-gray-800"
+                          onClick={() => setIsSlugEditing(true)}
+                        >
+                          {slugValue || 'Click to edit slug'}
+                        </div>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+                      title="Copy public URL"
+                      onClick={async () => {
+                        const segment = String(slugValue ?? '')
+                          .trim()
+                          .replace(/^\/+/, '')
+                          .replace(/\/+$/, '');
+                        const base = `${window.location.origin}/${contentType.frontend_slug || contentType.api_id}`;
+                        const url = segment ? `${base}/${segment}` : base;
+                        try {
+                          await navigator.clipboard.writeText(url);
+                          toast.success('URL copied to clipboard');
+                        } catch {
+                          toast.error('Could not copy URL');
+                        }
+                      }}
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      <span className="sr-only">Copy public URL</span>
+                    </Button>
                   </div>
                 </div>
                 {slugError && (
@@ -272,18 +329,40 @@ export default function CreateContentManager({ contentType, fields, container_se
         // Skip rendering slug field separately since it's now inline with title
         return null;
 
+      case 'excerpt':
       case 'textarea':
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label htmlFor={field.api_id} className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+              {formatFieldName(field.name)}
+              {field.is_required && <Badge variant="destructive" className="text-xs">Required</Badge>}
+            </Label>
+            <Textarea
+              id={field.api_id}
+              value={(value as string) || ''}
+              onChange={(e) => handleFieldChange(field.api_id, e.target.value)}
+              placeholder={`Enter ${field.name.toLowerCase()}`}
+              className={hasError ? 'border-red-500' : ''}
+              rows={field.type === 'excerpt' ? 3 : 6}
+            />
+            {hasError && (
+              <p className="text-sm text-red-500">{errors[field.api_id]}</p>
+            )}
+          </div>
+        );
+
       case 'richtext':
         return (
-          <RichTextEditor
-            key={field.id || field.api_id}
-            value={value as string || ''}
-            onChange={(newValue) => handleFieldChange(field.api_id, newValue)}
-            label={formatFieldName(field.name)}
-            required={field.is_required}
-            error={hasError ? errors[field.api_id] : undefined}
-            placeholder={`Enter ${field.name.toLowerCase()}`}
-          />
+          <Suspense key={field.id || field.api_id} fallback={<MdxEditorFallback />}>
+            <MdxRichTextEditor
+              value={value as string || ''}
+              onChange={(newValue) => handleFieldChange(field.api_id, newValue)}
+              label={formatFieldName(field.name)}
+              required={field.is_required}
+              error={hasError ? errors[field.api_id] : undefined}
+              placeholder={`Enter ${field.name.toLowerCase()}`}
+            />
+          </Suspense>
         );
 
       case 'number':
@@ -318,13 +397,13 @@ export default function CreateContentManager({ contentType, fields, container_se
               {field.is_required && <Badge variant="destructive" className="text-xs">Required</Badge>}
             </Label>
             <div className="flex items-center space-x-2">
-              <Switch
+              <ModernToggle
                 id={field.api_id}
                 checked={Boolean(value)}
                 onCheckedChange={(checked) => handleFieldChange(field.api_id, checked)}
               />
               <Label htmlFor={field.api_id} className="text-sm text-muted-foreground">
-                {Boolean(value) ? 'Enabled' : 'Disabled'}
+                {value ? 'Enabled' : 'Disabled'}
               </Label>
             </div>
             {hasError && (
@@ -340,16 +419,14 @@ export default function CreateContentManager({ contentType, fields, container_se
               {formatFieldName(field.name)}
               {field.is_required && <Badge variant="destructive" className="text-xs">Required</Badge>}
             </Label>
-            <Input
+            <DatepickerField
               id={field.api_id}
-              type="date"
+              inline
               value={String(value || '')}
-              onChange={(e) => handleFieldChange(field.api_id, e.target.value)}
-              className={hasError ? 'border-red-500' : ''}
+              onChange={(v) => handleFieldChange(field.api_id, v)}
+              error={hasError ? (errors[field.api_id] as string) : undefined}
+              showTimeSelect={false}
             />
-            {hasError && (
-              <p className="text-sm text-red-500">{errors[field.api_id]}</p>
-            )}
           </div>
         );
 
@@ -360,9 +437,27 @@ export default function CreateContentManager({ contentType, fields, container_se
               {formatFieldName(field.name)}
               {field.is_required && <Badge variant="destructive" className="text-xs">Required</Badge>}
             </Label>
+            <DatepickerField
+              id={field.api_id}
+              inline
+              value={String(value || '')}
+              onChange={(v) => handleFieldChange(field.api_id, v)}
+              error={hasError ? (errors[field.api_id] as string) : undefined}
+              showTimeSelect
+            />
+          </div>
+        );
+
+      case 'time':
+        return (
+          <div key={field.id || field.api_id} className="space-y-2">
+            <Label htmlFor={field.api_id} className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+              {formatFieldName(field.name)}
+              {field.is_required && <Badge variant="destructive" className="text-xs">Required</Badge>}
+            </Label>
             <Input
               id={field.api_id}
-              type="datetime-local"
+              type="time"
               value={String(value || '')}
               onChange={(e) => handleFieldChange(field.api_id, e.target.value)}
               className={hasError ? 'border-red-500' : ''}
@@ -740,16 +835,56 @@ export default function CreateContentManager({ contentType, fields, container_se
               </div>
             )}
 
+            {/* Categories Card - Modern */}
+            {contentType.supports_categories && categories && (
+              <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 uppercase tracking-wide">Categories</h3>
+                </div>
+                <div className="p-3 sm:p-4">
+                  <CategoryPicker
+                    categories={categories}
+                    selectedIds={formData.category_ids as number[] || []}
+                    onChange={(ids) => handleFieldChange('category_ids', ids)}
+                    placeholder="Select categories"
+                  />
+                  {errors.category_ids && (
+                    <p className="text-xs text-red-500 mt-1">{errors.category_ids}</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Tags Card - Modern */}
+            {contentType.supports_tags && tags && (
+              <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 uppercase tracking-wide">Tags</h3>
+                </div>
+                <div className="p-3 sm:p-4">
+                  <TagPicker
+                    tags={tags}
+                    selectedIds={formData.tag_ids as number[] || []}
+                    onChange={(ids) => handleFieldChange('tag_ids', ids)}
+                    placeholder="Select tags"
+                  />
+                  {errors.tag_ids && (
+                    <p className="text-xs text-red-500 mt-1">{errors.tag_ids}</p>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Featured Image - Modern */}
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
               <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
                 <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 uppercase tracking-wide">Featured Image</h3>
               </div>
               <div className="p-3 sm:p-4">
-                <FeaturedImage 
-                  value={formData.featured_image as string | null}
+                <FeaturedImage
+                  value={(formData.featured_image ?? formData.featuredimage) as string | null}
                   onChange={handleFeaturedImageChange}
-                  error={errors.featured_image}
+                  error={errors.featured_image || errors.featuredimage}
                 />
               </div>
             </div>

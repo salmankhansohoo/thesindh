@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { Pencil, Trash2, Eye, Plus, ArrowUp, ArrowDown, MoreHorizontal, Settings, Columns } from 'lucide-react';
+import { Pencil, Trash2, Eye, Plus, ArrowUp, ArrowDown, MoreHorizontal, Settings, Columns, Type, CheckCircle2, Zap, Languages, Monitor, FolderOpen } from 'lucide-react';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type User as AuthUser } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -58,6 +58,9 @@ interface Font {
     converted_files?: Record<string, string>;
     auto_convert_to_webfont?: boolean;
     conversion_options?: string[];
+    conversion_status?: string;
+    conversion_error?: string;
+    last_converted_at?: string;
 }
 
 interface Props {
@@ -137,7 +140,7 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
         try {
             const response = await axios.post(route('admin.fonts.convert', fontId), {
                 formats,
-                background: true
+                background: false // Change to false for immediate processing
             });
 
             if (response.data.status === 'queued') {
@@ -148,6 +151,10 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
                 // Set initial status and start polling
                 setFontConversionStatus(prev => ({ ...prev, [fontId]: 'queued' }));
                 startPollingConversionStatus(fontId);
+            } else if (response.data.status === 'completed') {
+                toast.success('Font conversion completed successfully!');
+                // Reload fonts data immediately
+                router.reload({ only: ['fonts'] });
             } else {
                 toast.error(response.data.message || 'Failed to start font conversion');
             }
@@ -170,7 +177,7 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
 
         const interval = setInterval(async () => {
             try {
-                const response = await fetch(route('admin.fonts.conversionStatus', fontId));
+                const response = await fetch(route('admin.fonts.conversion-status', fontId));
                 const data = await response.json();
 
                 setFontConversionStatus(prev => ({ ...prev, [fontId]: data.status }));
@@ -244,72 +251,57 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
             }
 
             if (fontUrl) {
+                // Determine original file format for proper mime type
+                const origExt = fontUrl.split('.').pop()?.toLowerCase();
+                const origFormat = origExt === 'ttf' ? 'truetype' : origExt === 'otf' ? 'opentype' : null;
+
                 // Check if font has converted web font variants
                 if (font.converted_files && typeof font.converted_files === 'object' && Object.keys(font.converted_files).length > 0) {
                     const variants = font.converted_files as Record<string, any>;
                     const srcDeclarations: string[] = [];
                     
                     // Helper function to get URL from variant data
-                    const getVariantUrl = (variantData: any, format: string): string => {
+                    const getVariantUrl = (variantData: any): string => {
                         if (typeof variantData === 'string') {
                             return `/storage/${variantData}`;
                         } else if (variantData && typeof variantData === 'object') {
                             if (variantData.relative_path) {
                                 return `/storage/${variantData.relative_path}`;
-                            } else if (variantData.path) {
-                                return `/storage/${variantData.path}`;
                             } else if (variantData.url) {
                                 return variantData.url;
                             }
                         }
-                        return fontUrl; // Fallback to original
+                        return fontUrl;
                     };
                     
-                    // Add EOT first (for IE, must be before other formats)
-                    if (variants.eot) {
-                        const eotUrl = getVariantUrl(variants.eot, 'eot');
-                        css += `  src: url('${eotUrl}');\n`;
-                    }
-                    
-                    // Add WOFF2 first (best format)
+                    // Add WOFF2 first (best modern format)
                     if (variants.woff2) {
-                        const woff2Url = getVariantUrl(variants.woff2, 'woff2');
-                        srcDeclarations.push(`url('${woff2Url}') format('woff2')`);
+                        srcDeclarations.push(`url('${getVariantUrl(variants.woff2)}') format('woff2')`);
                     }
                     
                     // Add WOFF
                     if (variants.woff) {
-                        const woffUrl = getVariantUrl(variants.woff, 'woff');
-                        srcDeclarations.push(`url('${woffUrl}') format('woff')`);
+                        srcDeclarations.push(`url('${getVariantUrl(variants.woff)}') format('woff')`);
                     }
                     
-                    // Add SVG
-                    if (variants.svg) {
-                        const svgUrl = getVariantUrl(variants.svg, 'svg');
-                        srcDeclarations.push(`url('${svgUrl}') format('svg')`);
-                    }
-                    
-                    // Add TTF as fallback
-                    if (variants.ttf) {
-                        const ttfUrl = getVariantUrl(variants.ttf, 'ttf');
-                        srcDeclarations.push(`url('${ttfUrl}') format('truetype')`);
-                    }
-                    
-                    // Add OTF as fallback
-                    if (variants.otf) {
-                        const otfUrl = getVariantUrl(variants.otf, 'otf');
-                        srcDeclarations.push(`url('${otfUrl}') format('opentype')`);
+                    // Always add the original TTF/OTF as fallback so font displays even
+                    // when no valid web-font variants exist yet
+                    if (font.type !== 'web_font' && origFormat) {
+                        srcDeclarations.push(`url('${fontUrl}') format('${origFormat}')`);
                     }
                     
                     if (srcDeclarations.length > 0) {
                         css += `  src: ${srcDeclarations.join(',\n       ')};\n`;
-                    } else if (!variants.eot) {
-                        // Fallback to original if no web variants found
+                    } else {
                         css += `  src: url('${fontUrl}');\n`;
                     }
                 } else {
-                    // Use original font file
-                    css += `  src: url('${fontUrl}');\n`;
+                    // No converted files — use original TTF/OTF directly
+                    if (origFormat) {
+                        css += `  src: url('${fontUrl}') format('${origFormat}');\n`;
+                    } else {
+                        css += `  src: url('${fontUrl}');\n`;
+                    }
                 }
             }
 
@@ -345,22 +337,24 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
             const response = await axios.post(route('admin.fonts.bulk-convert'), {
                 font_ids: fontIds,
                 formats,
-                background: true
+                background: false // Default to immediate
             });
 
             if (response.data.queued > 0) {
                 toast.success(`${response.data.queued} fonts queued for conversion`);
-                if (response.data.already_processing > 0) {
-                    toast.info(`${response.data.already_processing} fonts were already being processed`);
-                }
-
+                
                 // Start polling for all queued fonts
                 fontIds.forEach(fontId => {
                     setFontConversionStatus(prev => ({ ...prev, [fontId]: 'queued' }));
                     startPollingConversionStatus(fontId);
                 });
-            } else {
-                toast.info('No fonts were queued for conversion');
+            } else if (response.data.completed > 0) {
+                toast.success(`${response.data.completed} fonts converted successfully!`);
+                router.reload({ only: ['fonts'] });
+            }
+
+            if (response.data.already_processing > 0) {
+                toast.info(`${response.data.already_processing} fonts were already being processed`);
             }
         } catch (error: unknown) {
             console.error('Bulk conversion error:', error);
@@ -577,24 +571,6 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
                         <Button onClick={handleScanLocal} variant="outline" className="cursor-pointer hover:bg-primary/10 transition-colors">
                             {t('scan_local_fonts', 'Scan Local Fonts')}
                         </Button>
-                        <Button
-                            onClick={() => {
-                                const convertibleFonts = fonts.filter(f =>
-                                    (f.type === 'local' || f.type === 'uploaded') &&
-                                    (!f.converted_files || Object.keys(f.converted_files).length === 0)
-                                );
-                                if (convertibleFonts.length > 0) {
-                                    bulkConvertFonts(convertibleFonts.map(f => f.id));
-                                } else {
-                                    toast.info(t('no_fonts_available_for_conversion', 'No fonts available for conversion'));
-                                }
-                            }}
-                            variant="outline"
-                            disabled={loadingOperations['bulk-convert']}
-                            className="cursor-pointer hover:bg-primary/10 transition-colors"
-                        >
-                            {loadingOperations['bulk-convert'] ? t('converting', 'Converting...') : t('bulk_convert', 'Bulk Convert')}
-                        </Button>
 
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -665,27 +641,116 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5, delay: 0.1 }}
-                    className="grid grid-cols-1 md:grid-cols-5 gap-6"
+                    className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5"
                 >
                     {[
-                        { label: t('total_fonts', 'Total Fonts'), value: fonts.length },
-                        { label: t('active_fonts', 'Active Fonts'), value: fonts.filter(f => f.is_active).length },
-                        { label: t('rtl_fonts', 'RTL Fonts'), value: fonts.filter(f => f.is_rtl).length },
-                        { label: t('local_font_files', 'Local Font Files'), value: localFontFiles.length },
-                        { label: t('system_fonts', 'System Fonts'), value: systemFonts.length },
+                        { 
+                            label: t('total_fonts', 'Total Fonts'), 
+                            value: fonts.length, 
+                            icon: Type, 
+                            color: 'blue',
+                            classes: {
+                                border: 'from-blue-500 to-blue-300',
+                                iconBg: 'bg-blue-500/10',
+                                iconText: 'text-blue-600 dark:text-blue-400'
+                            },
+                            desc: t('registered_system', 'Registered in system')
+                        },
+                        { 
+                            label: t('active_fonts', 'Active Fonts'), 
+                            value: fonts.filter(f => f.is_active).length, 
+                            icon: CheckCircle2, 
+                            color: 'emerald',
+                            classes: {
+                                border: 'from-emerald-500 to-emerald-300',
+                                iconBg: 'bg-emerald-500/10',
+                                iconText: 'text-emerald-600 dark:text-emerald-400'
+                            },
+                            desc: `${Math.round((fonts.filter(f => f.is_active).length / (fonts.length || 1)) * 100)}% ${t('of_total', 'of total')}`
+                        },
+                        { 
+                            label: t('converted_fonts', 'Converted Fonts'), 
+                            value: fonts.filter(f => f.converted_files && Object.keys(f.converted_files).length > 0).length, 
+                            icon: Zap, 
+                            color: 'indigo',
+                            classes: {
+                                border: 'from-indigo-500 to-indigo-300',
+                                iconBg: 'bg-indigo-500/10',
+                                iconText: 'text-indigo-600 dark:text-indigo-400'
+                            },
+                            desc: `${Math.round((fonts.filter(f => f.converted_files && Object.keys(f.converted_files).length > 0).length / (fonts.length || 1)) * 100)}% ${t('web_ready', 'web-ready')}`
+                        },
+                        { 
+                            label: t('rtl_fonts', 'RTL Fonts'), 
+                            value: fonts.filter(f => f.is_rtl).length, 
+                            icon: Languages, 
+                            color: 'amber',
+                            classes: {
+                                border: 'from-amber-500 to-amber-300',
+                                iconBg: 'bg-amber-500/10',
+                                iconText: 'text-amber-600 dark:text-amber-400'
+                            },
+                            desc: t('sindhi_supported', 'Sindhi supported')
+                        },
+                        { 
+                            label: t('local_font_files', 'Local Font Files'), 
+                            value: localFontFiles.length, 
+                            icon: FolderOpen, 
+                            color: 'violet',
+                            classes: {
+                                border: 'from-violet-500 to-violet-300',
+                                iconBg: 'bg-violet-500/10',
+                                iconText: 'text-violet-600 dark:text-violet-400'
+                            },
+                            desc: t('stored_locally', 'Stored in storage')
+                        },
+                        { 
+                            label: t('system_fonts', 'System Fonts'), 
+                            value: systemFonts.length, 
+                            icon: Monitor, 
+                            color: 'slate',
+                            classes: {
+                                border: 'from-slate-500 to-slate-300',
+                                iconBg: 'bg-slate-500/10',
+                                iconText: 'text-slate-600 dark:text-slate-400'
+                            },
+                            desc: t('browser_defaults', 'Browser defaults')
+                        },
                     ].map((card, idx) => (
                         <motion.div
                             key={card.label}
-                            whileHover={{ scale: 1.04 }}
-                            className="transition-transform"
+                            initial={{ opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ duration: 0.3, delay: 0.1 * idx }}
+                            whileHover={{ y: -5, transition: { duration: 0.2 } }}
                         >
-                            <Card className="bg-gradient-to-br from-white/80 to-primary/10 dark:from-neutral-900/80 dark:to-primary/10 rounded-2xl shadow-xl border-none cursor-pointer hover:shadow-2xl transition-shadow">
-                                <CardHeader className="pb-3">
-                                    <CardTitle className="text-sm font-medium">{card.label}</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <div className="text-xl font-bold">{card.value}</div>
+                            <Card className="relative overflow-hidden group border-none shadow-lg dark:bg-neutral-900/40 backdrop-blur-sm bg-white/40 h-full">
+                                <div className={`absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity`}>
+                                   <card.icon className="h-16 w-16" />
+                                </div>
+                                <div className={`h-1 w-full bg-gradient-to-r ${card.classes.border} transition-all`} />
+                                <CardContent className="pt-6">
+                                    <div className="flex items-center justify-between mb-2">
+                                        <div className={`p-2 rounded-xl ${card.classes.iconBg} ${card.classes.iconText}`}>
+                                            <card.icon className="h-5 w-5" />
+                                        </div>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">
+                                            {card.label}
+                                        </CardDescription>
+                                        <div className="flex items-baseline gap-2">
+                                            <span className="text-3xl font-black tracking-tighter font-mono">
+                                                {card.value}
+                                            </span>
+                                        </div>
+                                        <p className="text-[10px] font-medium text-muted-foreground opacity-70">
+                                            {card.desc}
+                                        </p>
+                                    </div>
                                 </CardContent>
+                                {/* Glass Shimmer Effect */}
+                                <div className="absolute inset-0 pointer-events-none bg-gradient-to-tr from-white/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                             </Card>
                         </motion.div>
                     ))}
@@ -800,146 +865,82 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
                                                 <TableCell>
                                                     {(font.type === 'local' || font.type === 'uploaded') && (
                                                         <div className="space-y-1">
-                                                            {font.converted_files && Object.keys(font.converted_files).length > 0 ? (
-                                                                <div className="flex flex-wrap gap-1">
-                                                                    {Object.keys(font.converted_files).map((format: string) => (
-                                                                        <Badge key={format} variant="secondary" className="text-xs">
+                                                            <div className="flex flex-wrap items-center gap-1 mb-1">
+                                                                {/* File Format Badges */}
+                                                                {font.converted_files && Object.keys(font.converted_files).length > 0 && (
+                                                                    Object.keys(font.converted_files).map((format: string) => (
+                                                                        <Badge key={format} variant="secondary" className="text-[10px] h-4">
                                                                             {format.toUpperCase()}
                                                                         </Badge>
-                                                                    ))}
-                                                                    {/* Show real-time conversion status */}
-                                                                    {fontConversionStatus[font.id] && (
-                                                                        <Badge
-                                                                            variant="outline"
-                                                                            className={`text-xs ml-1 ${
-                                                                                fontConversionStatus[font.id] === 'processing' ? 'bg-blue-100 text-blue-800' :
-                                                                                fontConversionStatus[font.id] === 'queued' ? 'bg-yellow-100 text-yellow-800' :
-                                                                                'bg-gray-100 text-gray-800'
-                                                                            }`}
-                                                                        >
-                                                                            {fontConversionStatus[font.id] === 'processing' ? '🔄 Converting' :
-                                                                             fontConversionStatus[font.id] === 'queued' ? '⏳ Queued' :
-                                                                             fontConversionStatus[font.id]}
-                                                                        </Badge>
-                                                                    )}
-                                                                    <DropdownMenu>
-                                                                        <DropdownMenuTrigger asChild>
-                                                                            <Button
-                                                                                size="sm"
-                                                                                variant="outline"
-                                                                                disabled={loadingOperations[`convert-${font.id}`] || fontConversionStatus[font.id] === 'processing' || fontConversionStatus[font.id] === 'queued'}
-                                                                                className="text-xs py-1 px-2 h-6 ml-2"
-                                                                            >
-                                                                                {loadingOperations[`convert-${font.id}`] || fontConversionStatus[font.id] === 'processing' ? 'Converting...' :
-                                                                                 fontConversionStatus[font.id] === 'queued' ? 'Queued...' : 'Re-convert'}
-                                                                            </Button>
-                                                                        </DropdownMenuTrigger>
-                                                                        <DropdownMenuContent align="end">
-                                                                            <DropdownMenuLabel>Re-convert to Formats</DropdownMenuLabel>
-                                                                            <DropdownMenuSeparator />
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => convertFont(font.id, [FONT_FORMATS.WOFF, FONT_FORMATS.WOFF2])}
-                                                                            >
-                                                                                WOFF + WOFF2 (Recommended)
-                                                                            </DropdownMenuItem>
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => convertFont(font.id, [FONT_FORMATS.WOFF])}
-                                                                            >
-                                                                                WOFF Only
-                                                                            </DropdownMenuItem>
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => convertFont(font.id, [FONT_FORMATS.WOFF2])}
-                                                                            >
-                                                                                WOFF2 Only
-                                                                            </DropdownMenuItem>
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => convertFont(font.id, [FONT_FORMATS.SVG])}
-                                                                            >
-                                                                                SVG Only
-                                                                            </DropdownMenuItem>
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => convertFont(font.id, [FONT_FORMATS.EOT])}
-                                                                            >
-                                                                                EOT Only
-                                                                            </DropdownMenuItem>
-                                                                            <DropdownMenuSeparator />
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => convertFont(font.id, [FONT_FORMATS.WOFF, FONT_FORMATS.WOFF2, FONT_FORMATS.SVG, FONT_FORMATS.EOT])}
-                                                                            >
-                                                                                All Formats
-                                                                            </DropdownMenuItem>
-                                                                        </DropdownMenuContent>
-                                                                    </DropdownMenu>
-                                                                </div>
-                                                            ) : (
-                                                                <div className="flex items-center gap-2">
-                                                                    {/* Show real-time conversion status for unconverted fonts */}
-                                                                    {fontConversionStatus[font.id] ? (
-                                                                        <Badge
-                                                                            variant="outline"
-                                                                            className={`text-xs ${
-                                                                                fontConversionStatus[font.id] === 'processing' ? 'bg-blue-100 text-blue-800' :
-                                                                                fontConversionStatus[font.id] === 'queued' ? 'bg-yellow-100 text-yellow-800' :
-                                                                                'bg-gray-100 text-gray-800'
-                                                                            }`}
-                                                                        >
-                                                                            {fontConversionStatus[font.id] === 'processing' ? '🔄 Converting' :
-                                                                             fontConversionStatus[font.id] === 'queued' ? '⏳ Queued' :
-                                                                             fontConversionStatus[font.id]}
-                                                                        </Badge>
-                                                                    ) : (
-                                                                        <span className="text-xs text-gray-500">No conversion</span>
-                                                                    )}
-                                                                    <DropdownMenu>
-                                                                        <DropdownMenuTrigger asChild>
-                                                                            <Button
-                                                                                size="sm"
-                                                                                variant="outline"
-                                                                                disabled={loadingOperations[`convert-${font.id}`] || fontConversionStatus[font.id] === 'processing' || fontConversionStatus[font.id] === 'queued'}
-                                                                                className="text-xs py-1 px-2 h-6"
-                                                                            >
-                                                                                {loadingOperations[`convert-${font.id}`] || fontConversionStatus[font.id] === 'processing' ? 'Converting...' :
-                                                                                 fontConversionStatus[font.id] === 'queued' ? 'Queued...' : 'Convert'}
-                                                                            </Button>
-                                                                        </DropdownMenuTrigger>
-                                                                        <DropdownMenuContent align="end">
-                                                                            <DropdownMenuLabel>Select Formats</DropdownMenuLabel>
-                                                                            <DropdownMenuSeparator />
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => convertFont(font.id, [FONT_FORMATS.WOFF, FONT_FORMATS.WOFF2])}
-                                                                            >
-                                                                                WOFF + WOFF2 (Recommended)
-                                                                            </DropdownMenuItem>
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => convertFont(font.id, [FONT_FORMATS.WOFF])}
-                                                                            >
-                                                                                WOFF Only
-                                                                            </DropdownMenuItem>
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => convertFont(font.id, [FONT_FORMATS.WOFF2])}
-                                                                            >
-                                                                                WOFF2 Only
-                                                                            </DropdownMenuItem>
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => convertFont(font.id, [FONT_FORMATS.SVG])}
-                                                                            >
-                                                                                SVG Only
-                                                                            </DropdownMenuItem>
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => convertFont(font.id, [FONT_FORMATS.EOT])}
-                                                                            >
-                                                                                EOT Only
-                                                                            </DropdownMenuItem>
-                                                                            <DropdownMenuSeparator />
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => convertFont(font.id, [FONT_FORMATS.WOFF, FONT_FORMATS.WOFF2, FONT_FORMATS.SVG, FONT_FORMATS.EOT])}
-                                                                            >
-                                                                                All Formats
-                                                                            </DropdownMenuItem>
-                                                                        </DropdownMenuContent>
-                                                                    </DropdownMenu>
-                                                                </div>
+                                                                    ))
+                                                                )}
+                                                                
+                                                                {/* Status Badge - prioritize polling status, then DB status */}
+                                                                {(fontConversionStatus[font.id] || (font.conversion_status && font.conversion_status !== 'idle')) && (
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className={`text-[10px] h-4 ${
+                                                                            (fontConversionStatus[font.id] || font.conversion_status) === 'processing' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                                                                            (fontConversionStatus[font.id] || font.conversion_status) === 'queued' ? 'bg-yellow-50 text-yellow-700 border-yellow-200' :
+                                                                            (fontConversionStatus[font.id] || font.conversion_status) === 'completed' ? 'bg-green-50 text-green-700 border-green-200' :
+                                                                            (fontConversionStatus[font.id] || font.conversion_status) === 'failed' ? 'bg-red-50 text-red-700 border-red-200' :
+                                                                            'bg-gray-50 text-gray-700 border-gray-200'
+                                                                        }`}
+                                                                    >
+                                                                        {(fontConversionStatus[font.id] || font.conversion_status) === 'processing' ? '🔄 Converting' :
+                                                                         (fontConversionStatus[font.id] || font.conversion_status) === 'queued' ? '⏳ Queued' :
+                                                                         (fontConversionStatus[font.id] || font.conversion_status) === 'completed' ? '✅ Converted' :
+                                                                         (fontConversionStatus[font.id] || font.conversion_status) === 'failed' ? '❌ Failed' :
+                                                                         (fontConversionStatus[font.id] || font.conversion_status)}
+                                                                    </Badge>
+                                                                )}
+
+                                                                {(!fontConversionStatus[font.id] || fontConversionStatus[font.id] === 'idle') && (!font.conversion_status || font.conversion_status === 'idle') && (
+                                                                    <span className="text-[10px] text-gray-500 italic">No conversion</span>
+                                                                )}
+                                                            </div>
+
+                                                            {/* Error Message */}
+                                                            {font.conversion_error && (font.conversion_status === 'failed') && (
+                                                                <p className="text-[10px] text-red-500 leading-tight max-w-[150px] truncate" title={font.conversion_error}>
+                                                                    {font.conversion_error}
+                                                                </p>
                                                             )}
+
+                                                            <DropdownMenu>
+                                                                <DropdownMenuTrigger asChild>
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant={font.conversion_status === 'completed' ? "secondary" : "outline"}
+                                                                        disabled={loadingOperations[`convert-${font.id}`] || fontConversionStatus[font.id] === 'processing' || fontConversionStatus[font.id] === 'queued'}
+                                                                        className="text-xs py-0 px-2 h-7 mt-1 w-full flex justify-between group-hover:border-primary/50 transition-colors"
+                                                                    >
+                                                                        <span>
+                                                                            {loadingOperations[`convert-${font.id}`] || fontConversionStatus[font.id] === 'processing' ? 'Converting...' :
+                                                                             fontConversionStatus[font.id] === 'queued' ? 'Queued...' : 
+                                                                             (font.conversion_status && font.conversion_status !== 'idle' ? 'Re-convert' : 'Convert')}
+                                                                        </span>
+                                                                        <Plus className="h-3 w-3 opacity-50 group-hover:opacity-100" />
+                                                                    </Button>
+                                                                </DropdownMenuTrigger>
+                                                                <DropdownMenuContent align="end" className="w-48">
+                                                                    <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground font-bold">Formats</DropdownMenuLabel>
+                                                                    <DropdownMenuSeparator />
+                                                                    <DropdownMenuItem className="text-xs" onClick={() => convertFont(font.id, [FONT_FORMATS.WOFF, FONT_FORMATS.WOFF2])}>
+                                                                        WOFF + WOFF2
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuItem className="text-xs" onClick={() => convertFont(font.id, [FONT_FORMATS.WOFF])}>
+                                                                        WOFF Only
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuItem className="text-xs" onClick={() => convertFont(font.id, [FONT_FORMATS.WOFF2])}>
+                                                                        WOFF2 Only
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuSeparator />
+                                                                    <DropdownMenuItem className="text-xs font-medium" onClick={() => convertFont(font.id, [FONT_FORMATS.WOFF, FONT_FORMATS.WOFF2, FONT_FORMATS.SVG, FONT_FORMATS.EOT])}>
+                                                                        All Formats
+                                                                    </DropdownMenuItem>
+                                                                </DropdownMenuContent>
+                                                            </DropdownMenu>
                                                         </div>
                                                     )}
                                                 </TableCell>

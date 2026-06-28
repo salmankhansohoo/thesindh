@@ -3,13 +3,13 @@ import { Head, useForm } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useTranslation } from '@/contexts/LanguageContext';
+// Auth pages always render in English
 import { Smartphone, Key, Shield, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import AuthLayout from '@/layouts/auth-layout';
 
 const TwoFactorChallenge: React.FC = () => {
-    const { t } = useTranslation();
+    const t = (_key: string, fallback: string = '') => fallback;
     const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
     const codeForm = useForm({

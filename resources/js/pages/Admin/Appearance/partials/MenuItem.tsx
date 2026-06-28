@@ -69,7 +69,7 @@ type MenuItem = {
     custom_html_id?: string | null;
     // Add related item fields
     page_item?: RelatedItem | null;
-    post_item?: RelatedItem | null;
+    content_item?: RelatedItem | null;
     category_item?: RelatedItem | null;
 };
 
@@ -208,8 +208,8 @@ export default function MenuItemComponent({
     let relativeOriginalPath = '';
     if (item.item_type === 'page' && item.page_item) {
         relativeOriginalPath = `/${item.page_item.slug}`;
-    } else if (item.item_type === 'post' && item.post_item) {
-        relativeOriginalPath = `/posts/${item.post_item.slug}`;
+    } else if (item.item_type === 'post' && item.content_item) {
+        relativeOriginalPath = `/posts/${item.content_item.slug}`;
     } else if (item.item_type === 'category' && item.category_item) {
         relativeOriginalPath = `/categories/${item.category_item.slug}`;
     }

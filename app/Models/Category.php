@@ -3,22 +3,22 @@
 namespace App\Models;
 
 use App\Traits\Translatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Builder; // Required for global scope
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Model; // Required for global scope
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany; // Add this line
 use OwenIt\Auditing\Contracts\Auditable;
 
 class Category extends Model implements Auditable
 {
-    use HasFactory, Translatable, \OwenIt\Auditing\Auditable;
+    use HasFactory, \OwenIt\Auditing\Auditable, Translatable;
 
     protected $fillable = [
         'name',
         'slug',
+        'content_type',
         'parent_id',
         'order',
         'created_by',
@@ -64,14 +64,6 @@ class Category extends Model implements Auditable
     }
 
     /**
-     * The posts that belong to the category.
-     */
-    public function posts(): BelongsToMany
-    {
-        return $this->belongsToMany(Post::class, 'post_categories');
-    }
-
-    /**
      * Get all content that belongs to this category (polymorphic).
      */
     public function content()
@@ -86,6 +78,14 @@ class Category extends Model implements Auditable
     }
 
     /**
+     * Alias for content() to support legacy controllers.
+     */
+    public function posts()
+    {
+        return $this->content();
+    }
+
+    /**
      * Get content by specific content type.
      */
     public function contentByType($contentType)
@@ -97,8 +97,8 @@ class Category extends Model implements Auditable
             'category_id',
             'categorizable_id'
         )
-        ->using(ContentCategory::class)
-        ->where('content_type', $contentType);
+            ->using(ContentCategory::class)
+            ->where('content_type', $contentType);
     }
 
     /**

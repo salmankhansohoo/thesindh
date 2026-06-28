@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -10,8 +10,9 @@ import { Image as ImageIcon, Palette, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { type BreadcrumbItem } from '@/types';
-import FilePondUploader from '@/components/FilePondUploader';
 import axios from 'axios';
+
+const FilePondUploader = lazy(() => import('@/components/FilePondUploader'));
 
 interface PersonalisationData {
   app_logo?: string;
@@ -159,6 +160,7 @@ export default function PersonalisationIndex({ personalisation, auth }: Props) {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
+              <Suspense fallback={<div className="text-sm text-muted-foreground py-4">Loading uploader…</div>}>
               {/* Light Logo */}
               <div className="max-w-xs">
                 <FilePondUploader
@@ -230,6 +232,7 @@ export default function PersonalisationIndex({ personalisation, auth }: Props) {
                   <p className="text-sm text-red-600 mt-1">{errors.favicon}</p>
                 )}
               </div>
+              </Suspense>
             </CardContent>
           </Card>
 

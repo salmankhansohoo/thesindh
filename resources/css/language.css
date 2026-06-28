@@ -144,7 +144,7 @@
 
 .lang-sd {
     font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
-    line-height: 2;
+    /* line-height: 2; */
     direction: rtl;
 }
 

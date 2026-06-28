@@ -346,7 +346,7 @@ watch(pagination, newPagination => {
                                 Require new password on next login
                             </p>
                         </div>
-                        <Switch v-model="form.force_password_change" />
+                        <ModernToggle v-model="form.force_password_change" />
                     </div>
                 </div>
             </div>

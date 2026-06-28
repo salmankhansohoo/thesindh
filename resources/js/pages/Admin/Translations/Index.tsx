@@ -18,8 +18,11 @@ import {
   CheckCircle,
   AlertCircle,
   Clock,
-  Type
+  Type,
+  Bot
 } from 'lucide-react';
+import AITranslationPanel from '@/components/translations/AITranslationPanel';
+import AIActivityLog from '@/components/translations/AIActivityLog';
 import { type Language, type TranslationProgress, type BreadcrumbItem, type User } from '@/types';
 import FontSettingsModal from '@/components/FontSettingsModal';
 import { motion } from 'framer-motion';
@@ -178,7 +181,7 @@ export default function TranslationsIndex({ languages, progress, auth, available
           transition={{ duration: 0.5, delay: 0.1 }}
         >
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-            <TabsList className="sticky top-16 z-10 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md rounded-full shadow-lg flex gap-2 px-2 py-2 w-full max-w-2xl mx-auto mb-4">
+            <TabsList className="sticky top-16 z-10 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md rounded-full shadow-lg flex gap-2 px-2 py-2 w-full max-w-3xl mx-auto mb-4 overflow-x-auto">
               <TabsTrigger value="overview" className={
                 `rounded-full px-6 py-2 text-sm font-semibold transition-all duration-200
                 data-[state=active]:bg-primary/90 data-[state=active]:text-white data-[state=active]:shadow-lg
@@ -199,6 +202,13 @@ export default function TranslationsIndex({ languages, progress, auth, available
                 data-[state=active]:bg-primary/90 data-[state=active]:text-white data-[state=active]:shadow-lg
                 data-[state=inactive]:bg-transparent data-[state=inactive]:text-primary hover:bg-primary/10`
               }>Progress Reports</TabsTrigger>
+              <TabsTrigger value="ai-translation" className={
+                `rounded-full px-6 py-2 text-sm font-semibold transition-all duration-200
+                data-[state=active]:bg-primary/90 data-[state=active]:text-white data-[state=active]:shadow-lg
+                data-[state=inactive]:bg-transparent data-[state=inactive]:text-primary hover:bg-primary/10`
+              }>
+                <Bot className="h-4 w-4 mr-1.5" />AI Translation
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-8">
@@ -676,6 +686,17 @@ export default function TranslationsIndex({ languages, progress, auth, available
                     </div>
                   </CardContent>
                 </Card>
+              </motion.div>
+            </TabsContent>
+            <TabsContent value="ai-translation" className="space-y-6">
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3 }}
+                className="space-y-6"
+              >
+                <AITranslationPanel languages={languages} />
+                <AIActivityLog />
               </motion.div>
             </TabsContent>
           </Tabs>

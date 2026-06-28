@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { useForm } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,6 +18,7 @@ interface Font {
     family_name: string;
     type: 'system' | 'local' | 'uploaded' | 'web_font';
     is_active: boolean;
+    css_rule?: string;
 }
 
 interface Props {
@@ -25,6 +26,98 @@ interface Props {
     availableFonts?: Font[];
 }
 
+interface FontOption {
+    value: string;
+    label: string;
+    type: string;
+    css_rule?: string;
+}
+
+// ---------------------------------------------------------------------------
+// FontSelect — defined at module level so React never remounts it on re-render
+// ---------------------------------------------------------------------------
+interface FontSelectProps {
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+    placeholder: string;
+    description?: string;
+    allFontOptions: FontOption[];
+    previewText: string;
+    isRtl?: boolean;
+}
+
+function FontSelect({ label, value, onChange, placeholder, description, allFontOptions, previewText, isRtl }: FontSelectProps) {
+    // useId generates a stable unique ID per instance — strip colons for valid CSS selectors
+    const uid = useId().replace(/:/g, '');
+    const largeId = `fpl-${uid}`;
+    const smallId = `fps-${uid}`;
+
+    return (
+        <div className="space-y-2">
+            <Label className="text-sm font-medium">{label}</Label>
+            {description && (
+                <p className="text-xs text-muted-foreground">{description}</p>
+            )}
+            <Select value={value} onValueChange={onChange}>
+                <SelectTrigger className="w-full">
+                    <SelectValue placeholder={placeholder} />
+                </SelectTrigger>
+                <SelectContent className="max-h-64">
+                    <SelectItem value="default">Default (inherit from system)</SelectItem>
+                    {allFontOptions.map((font) => (
+                        <SelectItem key={font.value} value={font.value}>
+                            <span className="text-sm">{font.label}</span>
+                            <Badge variant="outline" className="text-xs">{font.type}</Badge>
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+            {value && value !== 'default' && (() => {
+                // Find the @font-face CSS rule for the selected font (if it's a custom/uploaded font)
+                const fontFaceCSS = allFontOptions.find(f => f.value === value)?.css_rule ?? '';
+                return (
+                <>
+                    {/* Inline @font-face + ID selector together so the font is registered
+                        at the same time as the rule that uses it — no useEffect timing gap.
+                        ID specificity (0,1,0,0) beats .lang-sd * (0,0,1,1) even with !important */}
+                    <style>{`${fontFaceCSS}\n#${largeId},#${smallId}{font-family:${JSON.stringify(value)}!important}`}</style>
+                    <div className="rounded-md border bg-muted/30 px-4 py-3 space-y-1">
+                        <p className="text-[10px] text-muted-foreground uppercase tracking-wide">Preview</p>
+                        <div
+                            id={largeId}
+                            style={{
+                                direction: isRtl ? 'rtl' : 'ltr',
+                                textAlign: isRtl ? 'right' : 'left',
+                                fontSize: '1.5rem',
+                                lineHeight: '2',
+                            }}
+                        >
+                            {previewText}
+                        </div>
+                        <div
+                            id={smallId}
+                            style={{
+                                direction: isRtl ? 'rtl' : 'ltr',
+                                textAlign: isRtl ? 'right' : 'left',
+                                fontSize: '0.9rem',
+                                lineHeight: '1.6',
+                                opacity: 0.7,
+                            }}
+                        >
+                            {previewText} — {previewText}
+                        </div>
+                    </div>
+                </>
+                );
+            })()}
+        </div>
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Main modal component
+// ---------------------------------------------------------------------------
 export default function FontSettingsModal({ languages, availableFonts = [] }: Props) {
     const [isOpen, setIsOpen] = useState(false);
     const [selectedLanguage, setSelectedLanguage] = useState<Language | null>(
@@ -35,6 +128,7 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
         frontend_font_family: selectedLanguage?.frontend_font_family || 'default',
         frontend_body_font_family: selectedLanguage?.frontend_body_font_family || 'default',
         frontend_heading_font_family: selectedLanguage?.frontend_heading_font_family || 'default',
+        frontend_links_font_family: selectedLanguage?.frontend_links_font_family || 'default',
     });
 
     // Update form data when language selection changes
@@ -44,6 +138,7 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
                 frontend_font_family: selectedLanguage.frontend_font_family || 'default',
                 frontend_body_font_family: selectedLanguage.frontend_body_font_family || 'default',
                 frontend_heading_font_family: selectedLanguage.frontend_heading_font_family || 'default',
+                frontend_links_font_family: selectedLanguage.frontend_links_font_family || 'default',
             });
         }
     }, [selectedLanguage, setData]);
@@ -52,6 +147,7 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
         value: font.family_name,
         label: font.display_name,
         type: font.type,
+        css_rule: font.css_rule,
     }));
 
     // Add system fonts - only for English language
@@ -63,6 +159,39 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
         { value: 'Verdana, sans-serif', label: 'Verdana', type: 'system' },
         { value: '"Courier New", monospace', label: 'Courier New', type: 'system' },
     ];
+
+    // Only show system fonts for English, custom fonts for other languages
+    const isEnglish = selectedLanguage?.code === 'en';
+    const allFontOptions = isEnglish
+        ? [...systemFonts, ...fontOptions.filter(font => font.type !== 'system')]
+        : fontOptions.filter(font => font.type !== 'system');
+
+    // Inject font styles when modal is open
+    useEffect(() => {
+        if (isOpen && allFontOptions.length > 0) {
+            const styleId = 'dynamic-font-previews';
+            let styleTag = document.getElementById(styleId) as HTMLStyleElement;
+            
+            if (!styleTag) {
+                styleTag = document.createElement('style');
+                styleTag.id = styleId;
+                document.head.appendChild(styleTag);
+            }
+            
+            // Collect all CSS rules from custom fonts
+            const cssRules = fontOptions
+                .filter(f => f.css_rule)
+                .map(f => f.css_rule)
+                .join('\n\n');
+                
+            styleTag.innerHTML = cssRules;
+            
+            return () => {
+                // Optional: remove styles when modal closes if desired, 
+                // but keeping them cached is usually fine and smoother.
+            };
+        }
+    }, [isOpen, allFontOptions]);
 
     // Language-specific dummy preview text for font demonstration
     const getPreviewText = (language: Language) => {
@@ -79,12 +208,6 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
         return previewTexts[language.code] || 'Sample Text';
     };
 
-    // Only show system fonts for English, custom fonts for other languages
-    const isEnglish = selectedLanguage?.code === 'en';
-    const allFontOptions = isEnglish
-        ? [...systemFonts, ...fontOptions.filter(font => font.type !== 'system')]
-        : fontOptions.filter(font => font.type !== 'system');
-
     const frontendActiveLanguages = languages.filter(lang => lang.is_frontend_active);
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -100,6 +223,7 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
             frontend_font_family: data.frontend_font_family === 'default' ? '' : data.frontend_font_family,
             frontend_body_font_family: data.frontend_body_font_family === 'default' ? '' : data.frontend_body_font_family,
             frontend_heading_font_family: data.frontend_heading_font_family === 'default' ? '' : data.frontend_heading_font_family,
+            frontend_links_font_family: data.frontend_links_font_family === 'default' ? '' : data.frontend_links_font_family,
         };
 
         // Update the form data to send the converted values
@@ -115,6 +239,7 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
                     frontend_font_family: submitData.frontend_font_family || undefined,
                     frontend_body_font_family: submitData.frontend_body_font_family || undefined,
                     frontend_heading_font_family: submitData.frontend_heading_font_family || undefined,
+                    frontend_links_font_family: submitData.frontend_links_font_family || undefined,
                 });
             },
             onError: () => {
@@ -123,63 +248,8 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
         });
     };
 
-    const FontSelect = ({
-        label,
-        value,
-        onChange,
-        placeholder,
-        description
-    }: {
-        label: string;
-        value: string;
-        onChange: (value: string) => void;
-        placeholder: string;
-        description?: string;
-    }) => {
-        const previewText = selectedLanguage ? getPreviewText(selectedLanguage) : 'Sample Text';
-
-        return (
-            <div className="space-y-2">
-                <Label className="text-sm font-medium">{label}</Label>
-                {description && (
-                    <p className="text-xs text-muted-foreground">{description}</p>
-                )}
-                <Select value={value} onValueChange={onChange}>
-                    <SelectTrigger className="w-full">
-                        <SelectValue placeholder={placeholder} />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-60">
-                        <SelectItem value="default">Default (inherit from system)</SelectItem>
-                        {allFontOptions.map((font) => (
-                            <SelectItem key={font.value} value={font.value}>
-                                <div className="flex flex-col w-full gap-1">
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-sm">{font.label}</span>
-                                        <Badge variant="outline" className="text-xs">
-                                            {font.type}
-                                        </Badge>
-                                    </div>
-                                    <div
-                                        className="text-base text-foreground"
-                                        style={{
-                                            fontFamily: font.value,
-                                            fontWeight: 'normal',
-                                            direction: selectedLanguage?.is_rtl ? 'rtl' : 'ltr',
-                                            textAlign: selectedLanguage?.is_rtl ? 'right' : 'left',
-                                            width: '100%',
-                                            lineHeight: '1.2',
-                                        }}
-                                    >
-                                        {previewText}
-                                    </div>
-                                </div>
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-        );
-    };
+    const previewText = selectedLanguage ? getPreviewText(selectedLanguage) : 'Sample Text';
+    const isRtl = selectedLanguage?.is_rtl ?? false;
 
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -250,27 +320,30 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
                     {selectedLanguage && (
                         <form onSubmit={handleSubmit} className="space-y-6">
                             <Card>
-                                <CardHeader className="pb-4">
-                                    <CardTitle className="flex items-center gap-2 text-base">
-                                        <Palette className="h-4 w-4" />
-                                        Font Configuration for {selectedLanguage.name}
+                                <CardHeader className="pb-3">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <CardTitle className="flex items-center gap-2 !text-xs">
+                                            <Palette className="h-4 w-4 shrink-0" />
+                                            Font Configuration for {selectedLanguage.name}
+                                        </CardTitle>
                                         {selectedLanguage.code !== 'en' && (
-                                            <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">
+                                            <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200 shrink-0">
                                                 Custom Fonts Only
                                             </Badge>
                                         )}
-                                    </CardTitle>
-                                    <CardDescription>
+                                    </div>
+                                    <CardDescription className="!text-[11px] font-normal">
                                         {selectedLanguage.code === 'en'
                                             ? 'Set specific fonts for English. System fonts and custom fonts are available.'
                                             : `Set specific fonts for ${selectedLanguage.name}. Only custom/uploaded fonts are shown for better language support.`
                                         }
-                                        {selectedLanguage.is_rtl && (
-                                            <span className="block mt-1 text-amber-600">
-                                                ⚠️ This is a right-to-left (RTL) language. Ensure selected fonts support RTL text rendering.
-                                            </span>
-                                        )}
                                     </CardDescription>
+                                    {selectedLanguage.is_rtl && (
+                                        <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400 mt-1">
+                                            <span className="shrink-0">⚠️</span>
+                                            <span>This is a right-to-left (RTL) language. Ensure selected fonts support RTL text rendering.</span>
+                                        </div>
+                                    )}
                                 </CardHeader>
                                 <CardContent className="space-y-4">
                                     {/* Font availability notice */}
@@ -301,6 +374,9 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
                                         onChange={(value) => setData('frontend_font_family', value)}
                                         placeholder="Select general font"
                                         description="Used for general text elements"
+                                        allFontOptions={allFontOptions}
+                                        previewText={previewText}
+                                        isRtl={isRtl}
                                     />
 
                                     <Separator />
@@ -311,6 +387,9 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
                                         onChange={(value) => setData('frontend_body_font_family', value)}
                                         placeholder="Select body font"
                                         description="Used for paragraphs and body content"
+                                        allFontOptions={allFontOptions}
+                                        previewText={previewText}
+                                        isRtl={isRtl}
                                     />
 
                                     <Separator />
@@ -321,6 +400,22 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
                                         onChange={(value) => setData('frontend_heading_font_family', value)}
                                         placeholder="Select heading font"
                                         description="Used for titles and headings (h1, h2, etc.)"
+                                        allFontOptions={allFontOptions}
+                                        previewText={previewText}
+                                        isRtl={isRtl}
+                                    />
+
+                                    <Separator />
+
+                                    <FontSelect
+                                        label="Links & Buttons Font"
+                                        value={data.frontend_links_font_family}
+                                        onChange={(value) => setData('frontend_links_font_family', value)}
+                                        placeholder="Use General Font (default)"
+                                        description="Used for links, buttons, and navigation. Defaults to General Font if not set."
+                                        allFontOptions={allFontOptions}
+                                        previewText={previewText}
+                                        isRtl={isRtl}
                                     />
                                 </CardContent>
                             </Card>

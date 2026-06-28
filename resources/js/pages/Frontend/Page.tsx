@@ -7,6 +7,7 @@ import LanguageSwitcher from '@/components/Frontend/LanguageSwitcher';
 import FontProvider from '@/components/Frontend/FontProvider';
 import PageBuilderRenderer from '@/components/PageBuilderRenderer';
 import { getTranslation } from '@/utils/translation';
+import { AnimatedSection, FadeIn } from '@/components/Frontend/AnimatedSection';
 
 interface Page {
   id: number;
@@ -151,9 +152,10 @@ export default function PageView({ page, pageBuilderData, url, isPreview = false
             </div>
           )}
           
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <AnimatedSection className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12" parallax={30}>
             <article className="prose prose-lg dark:prose-invert max-w-none">
-              <header className="mb-8">
+              <FadeIn direction="up" delay={0.05}>
+                <header className="mb-8">
                 <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-4" style={{ fontFamily: headingFont }}>
                   {page.title}
                 </h1>
@@ -167,9 +169,10 @@ export default function PageView({ page, pageBuilderData, url, isPreview = false
                     </span>
                   )}
                 </div>
-              </header>
-              
+                </header>
+              </FadeIn>
               {/* Page Builder Content */}
+              <FadeIn direction="up" delay={0.1}>
               <PageBuilderRenderer 
                 pageBuilderData={pageBuilderData}
                 fallbackContent={
@@ -183,8 +186,10 @@ export default function PageView({ page, pageBuilderData, url, isPreview = false
                   </div>
                 }
               />
-              
-              <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
+              </FadeIn>
+
+              <FadeIn direction="up" delay={0.15}>
+                <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
                 <h3 className="text-lg font-semibold text-blue-900 dark:text-blue-100 mb-2" style={{ fontFamily: headingFont }}>
                   {getTranslation(translations?.frontend, 'page_information', 'Page Information')}
                 </h3>
@@ -206,9 +211,10 @@ export default function PageView({ page, pageBuilderData, url, isPreview = false
                     <span className="ml-2 text-gray-600 dark:text-gray-400">{url}</span>
                   </div>
                 </div>
-              </div>
+                </div>
+              </FadeIn>
             </article>
-          </div>
+          </AnimatedSection>
         </div>
       </>
     </FontProvider>

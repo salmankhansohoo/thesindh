@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Switch } from '@/components/ui/switch';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 
 interface ContainerSection {
   id: string;
@@ -605,7 +605,7 @@ export function FieldContainerConfig({
                                               {/* Row Name Visibility Toggle */}
                                               <div className="flex items-center gap-1">
                                                 <Label className="text-xs">Show Row Name:</Label>
-                                                <Switch
+                                                <ModernToggle
                                                   checked={row.showName !== false}
                                                   onCheckedChange={(checked) => updateRow(container.id, row.id, { showName: checked })}
                                                   className="scale-75"
@@ -684,7 +684,7 @@ export function FieldContainerConfig({
                                                           <div className="flex items-center gap-2">
                                                             {/* Column Name Visibility Toggle */}
                                                             <div className="flex items-center gap-1">
-                                                              <Switch
+                                                              <ModernToggle
                                                                 checked={section.showName === true}
                                                                 onCheckedChange={(checked) => updateSection(container.id, row.id, section.id, { showName: checked })}
                                                                 className="scale-75"

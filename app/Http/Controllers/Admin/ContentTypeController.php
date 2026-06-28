@@ -2,19 +2,16 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Controller;
 use App\Models\ContentType;
 use App\Models\ContentTypeField;
-use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
-use Illuminate\Pagination\LengthAwarePaginator;
 
 class ContentTypeController extends Controller
 {
@@ -33,8 +30,8 @@ class ContentTypeController extends Controller
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('api_id', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
+                    ->orWhere('api_id', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%");
             });
         }
 
@@ -52,6 +49,7 @@ class ContentTypeController extends Controller
             }
             $contentType->order = $contentType->order ?? 0;
             $contentType->icon = $contentType->icon ?? null;
+
             return $contentType;
         };
 
@@ -64,6 +62,7 @@ class ContentTypeController extends Controller
             'trash' => ContentType::whereNotNull('deleted_at')->count(),
         ];
         $fieldTypes = ContentTypeField::getAvailableTypes();
+
         return Inertia::render('Admin/ContentTypes/Index', [
             'contentTypes' => $contentTypes,
             'tabCounts' => $tabCounts,
@@ -95,6 +94,7 @@ class ContentTypeController extends Controller
             'auto_create' => true,
             'shared_tags' => true,
         ];
+
         return Inertia::render('Admin/ContentTypes/Create', [
             'fieldTypes' => $fieldTypes,
             'defaultCategorySettings' => $defaultCategorySettings,
@@ -141,7 +141,7 @@ class ContentTypeController extends Controller
         $data = $validator->validated();
         try {
             $contentType = null;
-            
+
             // Create content type and fields in a transaction
             DB::transaction(function () use ($data, &$contentType) {
                 $fieldsData = [];
@@ -160,9 +160,9 @@ class ContentTypeController extends Controller
                         ];
                     }
                 }
-                $tableName = 'content_' . $data['api_id'];
+                $tableName = 'content_'.$data['api_id'];
                 if ($data['kind'] === 'single') {
-                    $tableName = 'content_single_' . $data['api_id'];
+                    $tableName = 'content_single_'.$data['api_id'];
                 }
                 $contentType = ContentType::create([
                     'name' => $data['name'],
@@ -192,8 +192,8 @@ class ContentTypeController extends Controller
                     'filter_settings' => $data['filter_settings'] ?? [],
                     'collection_settings' => $data['collection_settings'] ?? [],
                 ]);
-                
-                // Always create default fields (title, description, and featured_image)
+
+                // Always create default fields (title, excerpt, description, and featured_image)
                 $defaultFields = [
                     [
                         'name' => 'Title',
@@ -208,12 +208,24 @@ class ContentTypeController extends Controller
                         'is_default' => true,
                     ],
                     [
+                        'name' => 'Excerpt',
+                        'api_id' => 'excerpt',
+                        'type' => 'textarea',
+                        'options' => [],
+                        'validations' => ['nullable', 'string', 'max:1000'],
+                        'order' => 1,
+                        'is_required' => false,
+                        'is_unique' => false,
+                        'is_translatable' => false,
+                        'is_default' => true,
+                    ],
+                    [
                         'name' => 'Description',
                         'api_id' => 'description',
                         'type' => 'richtext',
                         'options' => [],
                         'validations' => ['nullable', 'string'],
-                        'order' => 1,
+                        'order' => 2,
                         'is_required' => false,
                         'is_unique' => false,
                         'is_translatable' => false,
@@ -225,12 +237,12 @@ class ContentTypeController extends Controller
                         'type' => 'image',
                         'options' => ['multiple' => false],
                         'validations' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:2048'],
-                        'order' => 2,
+                        'order' => 3,
                         'is_required' => false,
                         'is_unique' => false,
                         'is_translatable' => false,
                         'is_default' => true,
-                    ]
+                    ],
                 ];
 
                 // Create default fields first
@@ -260,7 +272,7 @@ class ContentTypeController extends Controller
                             'type' => $fieldData['type'],
                             'options' => $fieldData['options'] ?? [],
                             'validations' => $fieldData['validations'] ?? [],
-                            'order' => $index + 3, // Start after default fields (title, description, featured_image)
+                            'order' => $index + 4, // Start after default fields (title, excerpt, description, featured_image)
                             'is_required' => $fieldData['is_required'] ?? false,
                             'is_unique' => $fieldData['is_unique'] ?? false,
                             'is_translatable' => $fieldData['is_translatable'] ?? false,
@@ -269,14 +281,14 @@ class ContentTypeController extends Controller
                     }
                 }
             });
-            
+
             // After transaction is committed, update fields JSON and create table
             if ($contentType) {
                 // Reload the content type to get the fields from database
                 $contentType->load(['contentTypeFields' => function ($query) {
                     $query->orderBy('order');
                 }]);
-                
+
                 // Update the fields JSON column with the correct data from database
                 $orderedFields = $contentType->contentTypeFields->map(function ($field) {
                     return [
@@ -293,18 +305,18 @@ class ContentTypeController extends Controller
                         'is_default' => $field->is_default,
                     ];
                 })->toArray();
-                
+
                 $contentType->update(['fields' => $orderedFields]);
-                
+
                 // Create dynamic table
                 $contentType->createDynamicTable();
             }
-            
+
             return redirect()->route('admin.content-types.index', ['api_id' => $contentType->api_id])
                 ->with('success', 'Content type created successfully!');
         } catch (\Exception $e) {
             return back()->withErrors([
-                'error' => 'Failed to create content type: ' . $e->getMessage()
+                'error' => 'Failed to create content type: '.$e->getMessage(),
             ])->withInput();
         }
     }
@@ -376,6 +388,7 @@ class ContentTypeController extends Controller
             'auto_create' => true,
             'shared_tags' => true,
         ];
+
         return Inertia::render('Admin/ContentTypes/Edit', [
             'contentType' => [
                 'id' => $contentType->id,
@@ -425,7 +438,7 @@ class ContentTypeController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'api_id' => 'required|string|max:255|unique:content_types,api_id,' . $contentType->id,
+            'api_id' => 'required|string|max:255|unique:content_types,api_id,'.$contentType->id,
             'singular_name' => 'required|string|max:255',
             'plural_name' => 'required|string|max:255',
             'kind' => 'required|in:collection,single',
@@ -437,6 +450,8 @@ class ContentTypeController extends Controller
             'supports_tags' => 'boolean',
             'category_settings' => 'nullable|array',
             'tag_settings' => 'nullable|array',
+            'filter_settings' => 'nullable|array',
+            'collection_settings' => 'nullable|array',
             'fields' => 'required|array|min:1',
             'fields.*.name' => 'required|string|max:255',
             'fields.*.api_id' => 'required|string|max:255',
@@ -464,10 +479,52 @@ class ContentTypeController extends Controller
                 'supports_tags' => $request->supports_tags,
                 'category_settings' => $request->category_settings,
                 'tag_settings' => $request->tag_settings,
+                'filter_settings' => $request->filter_settings ?? $contentType->filter_settings ?? [],
+                'collection_settings' => $request->collection_settings ?? $contentType->collection_settings ?? [],
             ]);
-            $this->updateContentTypeFields($contentType, $request->fields);
+
+            // Update only the ContentTypeField records (DML)
+            $contentType->contentTypeFields()->delete();
+            foreach ($request->fields as $index => $fieldData) {
+                ContentTypeField::create([
+                    'content_type_id' => $contentType->id,
+                    'name' => $fieldData['name'],
+                    'api_id' => $fieldData['api_id'],
+                    'type' => $fieldData['type'],
+                    'options' => $fieldData['options'] ?? [],
+                    'validations' => $fieldData['validations'] ?? [],
+                    'order' => $fieldData['order'] ?? $index,
+                    'is_required' => $fieldData['is_required'] ?? false,
+                    'is_unique' => $fieldData['is_unique'] ?? false,
+                    'is_translatable' => $fieldData['is_translatable'] ?? false,
+                ]);
+            }
         });
-        return redirect()->route('admin.content-types.edit', $contentType)
+
+        // After transaction is committed, update the fields JSON column (triggers DDL)
+        $contentType->load(['contentTypeFields' => function ($query) {
+            $query->orderBy('order');
+        }]);
+
+        $orderedFields = $contentType->contentTypeFields->map(function ($field) {
+            return [
+                'id' => (string) $field->id,
+                'name' => $field->name,
+                'api_id' => $field->api_id,
+                'type' => $field->type,
+                'options' => $field->options,
+                'validations' => $field->validations,
+                'order' => $field->order,
+                'is_required' => $field->is_required,
+                'is_unique' => $field->is_unique,
+                'is_translatable' => $field->is_translatable,
+                'is_default' => $field->is_default ?? false,
+            ];
+        })->toArray();
+
+        $contentType->update(['fields' => $orderedFields]);
+
+        return redirect()->route('admin.content-types.index', ['api_id' => $contentType->api_id])
             ->with('success', 'Content type updated successfully');
     }
 
@@ -477,6 +534,7 @@ class ContentTypeController extends Controller
     public function destroy(ContentType $contentType)
     {
         $contentType->forceDelete();
+
         return redirect()->route('admin.content-types.index')->with('success', 'Content type permanently deleted.');
     }
 
@@ -529,6 +587,7 @@ class ContentTypeController extends Controller
                     'supports_tags' => $contentType->supports_tags ?? false,
                 ];
             });
+
         return response()->json([
             'data' => $contentTypes,
         ]);
@@ -549,7 +608,7 @@ class ContentTypeController extends Controller
         switch ($action) {
             case 'delete':
                 $contentTypes = ContentType::whereIn('id', $ids)->get();
-                foreach($contentTypes as $contentType) {
+                foreach ($contentTypes as $contentType) {
                     $contentType->forceDelete();
                 }
                 $message = 'Content types permanently deleted.';
@@ -575,18 +634,18 @@ class ContentTypeController extends Controller
                 foreach ($ids as $id) {
                     $original = ContentType::with('contentTypeFields')->find($id);
                     if ($original) {
-                        $baseName = $original->name . ' Copy';
-                        $baseApiId = $original->api_id . '_copy';
+                        $baseName = $original->name.' Copy';
+                        $baseApiId = $original->api_id.'_copy';
                         $apiId = $baseApiId;
                         $count = 1;
                         while (ContentType::where('api_id', $apiId)->exists()) {
-                            $apiId = $baseApiId . '_' . $count++;
+                            $apiId = $baseApiId.'_'.$count++;
                         }
                         $contentType = ContentType::create([
                             'name' => $baseName,
                             'api_id' => $apiId,
-                            'singular_name' => $original->singular_name . ' Copy',
-                            'plural_name' => $original->plural_name . ' Copy',
+                            'singular_name' => $original->singular_name.' Copy',
+                            'plural_name' => $original->plural_name.' Copy',
                             'kind' => $original->kind,
                             'description' => $original->description,
                             'icon' => $original->icon,
@@ -614,6 +673,7 @@ class ContentTypeController extends Controller
             default:
                 return back()->with('error', 'Invalid action.');
         }
+
         return back()->with('success', $message);
     }
 
@@ -667,19 +727,19 @@ class ContentTypeController extends Controller
     public function duplicate($id, Request $request)
     {
         $original = ContentType::with('contentTypeFields')->findOrFail($id);
-        $baseName = $original->name . ' Copy';
-        $baseApiId = $original->api_id . '_copy';
+        $baseName = $original->name.' Copy';
+        $baseApiId = $original->api_id.'_copy';
         $apiId = $baseApiId;
         $count = 1;
         while (ContentType::where('api_id', $apiId)->exists()) {
-            $apiId = $baseApiId . '_' . $count++;
+            $apiId = $baseApiId.'_'.$count++;
         }
         $newContentType = DB::transaction(function () use ($original, $baseName, $apiId) {
             $contentType = ContentType::create([
                 'name' => $baseName,
                 'api_id' => $apiId,
-                'singular_name' => $original->singular_name . ' Copy',
-                'plural_name' => $original->plural_name . ' Copy',
+                'singular_name' => $original->singular_name.' Copy',
+                'plural_name' => $original->plural_name.' Copy',
                 'kind' => $original->kind,
                 'description' => $original->description,
                 'icon' => $original->icon,
@@ -701,8 +761,10 @@ class ContentTypeController extends Controller
                 $fieldCopy->content_type_id = $contentType->id;
                 $fieldCopy->save();
             }
+
             return $contentType;
         });
+
         return redirect()->route('admin.content-types.index')->with('success', 'Content type duplicated successfully.');
     }
 
@@ -712,7 +774,7 @@ class ContentTypeController extends Controller
     public function editLayout($id)
     {
         $contentType = ContentType::findOrFail($id);
-        
+
         // Load fields from content_type_fields table with proper ordering
         $contentType->load(['contentTypeFields' => function ($query) {
             $query->orderBy('order');
@@ -763,6 +825,7 @@ class ContentTypeController extends Controller
         if ($request->wantsJson()) {
             return response()->json(['success' => true, 'message' => 'Layout updated successfully']);
         }
+
         return redirect()->back()->with('success', 'Layout updated successfully');
     }
 
@@ -819,7 +882,7 @@ class ContentTypeController extends Controller
      */
     public function sidebarList()
     {
-        $types = \App\Models\ContentType::select('id', 'name', 'api_id', 'singular_name', 'plural_name', 'description', 'options', 'fields', 'url_pattern', 'is_frontend_enabled', 'is_published', 'kind', 'icon')
+        $types = ContentType::select('id', 'name', 'api_id', 'singular_name', 'plural_name', 'description', 'options', 'fields', 'url_pattern', 'is_frontend_enabled', 'is_published', 'kind', 'icon')
             ->orderBy('order')
             ->orderBy('name')
             ->get();
@@ -885,8 +948,9 @@ class ContentTypeController extends Controller
             // Return a redirect or Inertia response for Inertia requests
             return redirect()->back()->with('success', 'Fields updated successfully.');
         } catch (\Throwable $e) {
-            \Log::error('Failed to update fields: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
-            return redirect()->back()->with('error', 'Failed to update fields: ' . $e->getMessage());
+            \Log::error('Failed to update fields: '.$e->getMessage(), ['trace' => $e->getTraceAsString()]);
+
+            return redirect()->back()->with('error', 'Failed to update fields: '.$e->getMessage());
         }
     }
 
@@ -899,7 +963,7 @@ class ContentTypeController extends Controller
         $query = ContentType::with(['createdBy', 'updatedBy']);
         $query->whereNull('deleted_at');
         $contentTypes = $query->orderBy('order')->orderBy('name')->get();
-        
+
         $contentTypes->transform(function ($contentType) {
             try {
                 if (\Schema::hasTable($contentType->table_name)) {
@@ -912,16 +976,17 @@ class ContentTypeController extends Controller
             }
             $contentType->order = $contentType->order ?? 0;
             $contentType->icon = $contentType->icon ?? null;
+
             return $contentType;
         });
 
         $contentType = ContentType::where('api_id', $api_id)->firstOrFail();
-        
+
         // Load fields from content_type_fields table with proper ordering
         $contentType->load(['contentTypeFields' => function ($query) {
             $query->orderBy('order');
         }]);
-        
+
         $orderedFields = $contentType->contentTypeFields->map(function ($field) {
             return [
                 'id' => (string) $field->id,
@@ -936,8 +1001,8 @@ class ContentTypeController extends Controller
                 'is_translatable' => $field->is_translatable,
             ];
         })->toArray();
-        
-        return \Inertia\Inertia::render('Admin/ContentTypes/ConfigurationsEdit', [
+
+        return Inertia::render('Admin/ContentTypes/ConfigurationsEdit', [
             'contentTypes' => $contentTypes,
             'contentType' => $contentType,
             'fields' => $orderedFields,
@@ -951,11 +1016,12 @@ class ContentTypeController extends Controller
     public function togglePublished(ContentType $contentType)
     {
         $contentType->update([
-            'is_published' => !$contentType->is_published,
+            'is_published' => ! $contentType->is_published,
             'updated_by' => Auth::id(),
         ]);
 
         $status = $contentType->is_published ? 'published' : 'draft';
+
         return back()->with('success', "Content type {$status} successfully.");
     }
 }

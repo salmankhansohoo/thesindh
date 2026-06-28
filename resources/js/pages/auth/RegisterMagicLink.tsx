@@ -8,12 +8,12 @@ import { toast } from 'sonner';
 import AuthLayout from '@/layouts/auth-layout';
 import InputError from '@/components/input-error';
 import type { SharedData } from '@/types';
-import { getTranslation } from '@/utils/translation';
+// Auth pages always render in English
 
 const RegisterMagicLink: React.FC = () => {
     const { translations } = usePage<SharedData>().props;
     const t = (key: string, fallback: string) =>
-        getTranslation(translations?.frontend, key, fallback);
+        fallback;
 
     const form = useForm({
         name: '',

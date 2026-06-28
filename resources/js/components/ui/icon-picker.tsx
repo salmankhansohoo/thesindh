@@ -2,16 +2,15 @@
 
 import * as React from "react";
 import { Check, ChevronsUpDown, Smile, X } from "lucide-react";
-import { allLucideIcons, allLucideIconMap } from "@/lib/allLucideIcons";
+import { DynamicIcon, iconNames } from "lucide-react/dynamic";
+import { kebabToPascal, resolveLucideIconName } from "@/lib/lucideIconUtils";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandEmpty,
-  CommandGroup,
   CommandInput,
-  CommandItem,
   CommandList,
 } from "@/components/ui/command";
 import {
@@ -21,8 +20,10 @@ import {
 } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
+const INITIAL_ICON_LIMIT = 96;
+
 export interface IconPickerProps {
-  value?: string | null; // Name of the selected Lucide icon
+  value?: string | null;
   onChange: (iconName: string | null) => void;
   placeholder?: string;
   disabled?: boolean;
@@ -43,43 +44,22 @@ export function IconPicker({
   const [open, setOpen] = React.useState(false);
   const [searchTerm, setSearchTerm] = React.useState("");
 
-  // Filter icons based on search term
-  const filteredIcons = React.useMemo(() => {
-    if (!searchTerm) return allLucideIcons;
-    return allLucideIcons.filter(icon =>
-      icon.name.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+  const resolvedValue = React.useMemo(() => resolveLucideIconName(value), [value]);
+
+  const filteredIconNames = React.useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    if (!query) {
+      return iconNames.slice(0, INITIAL_ICON_LIMIT);
+    }
+
+    return iconNames.filter((name) => {
+      const pascal = kebabToPascal(name).toLowerCase();
+      return name.includes(query) || pascal.includes(query);
+    });
   }, [searchTerm]);
 
-  // Find the selected icon component
-  const SelectedIconComponent = React.useMemo(() => {
-    if (!value) return null;
-    
-    // Try to find the icon by exact name match
-    const iconEntry = allLucideIcons.find(icon => icon.name === value);
-    if (iconEntry) return iconEntry.IconComponent;
-    
-    // If not found, try to find by case-insensitive match
-    const iconEntryCaseInsensitive = allLucideIcons.find(icon => 
-      icon.name.toLowerCase() === value.toLowerCase()
-    );
-    if (iconEntryCaseInsensitive) return iconEntryCaseInsensitive.IconComponent;
-    
-    // If still not found, try to find by partial match
-    const iconEntryPartial = allLucideIcons.find(icon => 
-      icon.name.toLowerCase().includes(value.toLowerCase()) ||
-      value.toLowerCase().includes(icon.name.toLowerCase())
-    );
-    if (iconEntryPartial) return iconEntryPartial.IconComponent;
-    
-    console.warn(`Icon "${value}" not found in available icons`);
-    return null;
-  }, [value]);
-
-  const DefaultIconComponent = Smile; // Fallback icon
-
-  const handleSelect = (iconName: string) => {
-    onChange(iconName);
+  const handleSelect = (iconKebab: string) => {
+    onChange(kebabToPascal(iconKebab));
     setOpen(false);
     setSearchTerm("");
   };
@@ -101,16 +81,13 @@ export function IconPicker({
           disabled={disabled}
         >
           <div className="flex items-center gap-2">
-            {SelectedIconComponent ? (
-              <SelectedIconComponent className="h-4 w-4" />
+            {resolvedValue ? (
+              <DynamicIcon name={resolvedValue} fallback={Smile} className="h-4 w-4" />
             ) : (
-              <DefaultIconComponent className="h-4 w-4 opacity-50" />
+              <Smile className="h-4 w-4 opacity-50" />
             )}
             <span className="truncate">
               {value || placeholder}
-              {value && !SelectedIconComponent && (
-                <span className="text-xs text-red-500 ml-1">(not found)</span>
-              )}
             </span>
           </div>
           <div className="flex items-center">
@@ -133,40 +110,43 @@ export function IconPicker({
             className="h-9"
           />
           <CommandList>
-            {/* Search count display */}
             <div className="px-3 py-2 text-xs text-muted-foreground border-b">
               {searchTerm ? (
                 <span>
-                  {filteredIcons.length} of {allLucideIcons.length} icons found
+                  {filteredIconNames.length} of {iconNames.length} icons found
                 </span>
               ) : (
                 <span>
-                  {allLucideIcons.length} icons available
+                  Showing {INITIAL_ICON_LIMIT} of {iconNames.length} icons — search to find more
                 </span>
               )}
             </div>
             <ScrollArea className="h-64 w-full min-w-0">
-              {filteredIcons.length === 0 && (
+              {filteredIconNames.length === 0 && (
                 <CommandEmpty>No icons found.</CommandEmpty>
               )}
-              {/* Grid view for icons */}
               <div className="grid grid-cols-6 gap-2 p-2">
-                {filteredIcons.map(({ name, IconComponent }) => (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => handleSelect(name)}
-                    className={cn(
-                      "flex flex-col items-center justify-center rounded-md border border-transparent p-2 hover:bg-accent focus:outline-none focus:ring-2 focus:ring-primary relative transition-colors",
-                      value === name && "bg-primary text-primary-foreground border-primary"
-                    )}
-                    title={name}
-                  >
-                    <IconComponent className="h-6 w-6 mb-1" />
-                    <span className="text-xs truncate w-14">{name}</span>
-                    {value === name && <Check className="h-4 w-4 text-primary absolute top-1 right-1" />}
-                  </button>
-                ))}
+                {filteredIconNames.map((name) => {
+                  const pascalName = kebabToPascal(name);
+                  const isSelected = value === pascalName || value === name;
+
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => handleSelect(name)}
+                      className={cn(
+                        "flex flex-col items-center justify-center rounded-md border border-transparent p-2 hover:bg-accent focus:outline-none focus:ring-2 focus:ring-primary relative transition-colors",
+                        isSelected && "bg-primary text-primary-foreground border-primary"
+                      )}
+                      title={pascalName}
+                    >
+                      <DynamicIcon name={name} fallback={Smile} className="h-6 w-6 mb-1" />
+                      <span className="text-xs truncate w-14">{pascalName}</span>
+                      {isSelected && <Check className="h-4 w-4 text-primary absolute top-1 right-1" />}
+                    </button>
+                  );
+                })}
               </div>
             </ScrollArea>
           </CommandList>

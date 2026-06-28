@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import {
   Globe,
@@ -802,7 +802,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
 
           {/* Create Language Dialog */}
           <Dialog open={createDialog} onOpenChange={setCreateDialog}>
-            <DialogContent className="max-w-3xl w-full max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl border p-0 animate-fade-in-up">
+            <DialogContent className="max-w-3xl w-full max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl border p-0">
               <DialogHeader className="px-8 pt-8 pb-2">
                 <DialogTitle className="text-2xl font-bold mb-1">{t('add_new_language', 'Add New Language')}</DialogTitle>
                 <DialogDescription className="text-base text-muted-foreground mb-2">{t('add_language_description', 'Add a new language to your site. Configure availability for admin and frontend contexts.')}</DialogDescription>
@@ -920,7 +920,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                   <div className="flex items-center space-x-2">
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Switch
+                        <ModernToggle
                           id="is_rtl"
                           checked={formData.is_rtl}
                           onCheckedChange={(checked) => setFormData({ ...formData, is_rtl: checked })}
@@ -947,7 +947,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                         <div className="flex items-center space-x-2">
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <Switch
+                              <ModernToggle
                                 id="is_admin_active"
                                 checked={formData.is_admin_active}
                                 onCheckedChange={(checked) => setFormData({ ...formData, is_admin_active: checked })}
@@ -962,7 +962,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                         <div className="flex items-center space-x-2">
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <Switch
+                              <ModernToggle
                                 id="is_admin_default"
                                 checked={formData.is_admin_default}
                                 onCheckedChange={(checked) => setFormData({ ...formData, is_admin_default: checked })}
@@ -986,7 +986,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                         <div className="flex items-center space-x-2">
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <Switch
+                              <ModernToggle
                                 id="is_frontend_active"
                                 checked={formData.is_frontend_active}
                                 onCheckedChange={(checked) => setFormData({ ...formData, is_frontend_active: checked })}
@@ -1001,7 +1001,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                         <div className="flex items-center space-x-2">
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <Switch
+                              <ModernToggle
                                 id="is_frontend_default"
                                 checked={formData.is_frontend_default}
                                 onCheckedChange={(checked) => setFormData({ ...formData, is_frontend_default: checked })}
@@ -1024,7 +1024,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                   <div className="flex items-center space-x-2">
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Switch
+                        <ModernToggle
                           id="is_active"
                           checked={formData.is_active}
                           onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
@@ -1052,7 +1052,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
 
           {/* Edit Language Dialog */}
           <Dialog open={editDialog.open} onOpenChange={(open) => setEditDialog({ open, language: null })}>
-            <DialogContent className="relative max-w-3xl w-full max-h-[90vh] overflow-y-auto bg-white/80 dark:bg-neutral-900/90 rounded-2xl shadow-2xl border border-neutral-200 dark:border-neutral-800 backdrop-blur-xl p-0 animate-fade-in-up">
+            <DialogContent className="max-w-3xl w-full max-h-[90vh] overflow-y-auto bg-white/80 dark:bg-neutral-900/90 rounded-2xl shadow-2xl border border-neutral-200 dark:border-neutral-800 backdrop-blur-xl p-0">
               <div className="absolute inset-0 pointer-events-none z-0" style={{background: 'radial-gradient(circle at 80% 20%, rgba(0,0,0,0.04) 0, transparent 70%)'}} />
               <DialogHeader className="px-8 pt-8 pb-2">
                 <DialogTitle className="text-2xl font-bold mb-1">{t('edit_language', 'Edit Language')}</DialogTitle>
@@ -1133,7 +1133,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                   </div>
 
                   <div className="flex items-center space-x-2">
-                    <Switch
+                    <ModernToggle
                       id="edit_is_rtl"
                       checked={formData.is_rtl}
                       onCheckedChange={(checked) => setFormData({ ...formData, is_rtl: checked })}
@@ -1154,7 +1154,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                       </div>
                       <div className="space-y-3">
                         <div className="flex items-center space-x-2">
-                          <Switch
+                          <ModernToggle
                             id="edit_is_admin_active"
                             checked={formData.is_admin_active}
                             onCheckedChange={(checked) => setFormData({ ...formData, is_admin_active: checked })}
@@ -1163,7 +1163,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                           <Label htmlFor="edit_is_admin_active" title="Make this language available in the admin panel and backend operations">{t('active_in_admin', 'Active in Admin')}</Label>
                         </div>
                         <div className="flex items-center space-x-2">
-                          <Switch
+                          <ModernToggle
                             id="edit_is_admin_default"
                             checked={formData.is_admin_default}
                             onCheckedChange={(checked) => setFormData({ ...formData, is_admin_default: checked })}
@@ -1181,7 +1181,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                       </div>
                       <div className="space-y-3">
                         <div className="flex items-center space-x-2">
-                          <Switch
+                          <ModernToggle
                             id="edit_is_frontend_active"
                             checked={formData.is_frontend_active}
                             onCheckedChange={(checked) => setFormData({ ...formData, is_frontend_active: checked })}
@@ -1190,7 +1190,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                           <Label htmlFor="edit_is_frontend_active" title="Make this language available for website visitors and public pages">{t('active_in_frontend', 'Active in Frontend')}</Label>
                         </div>
                         <div className="flex items-center space-x-2">
-                          <Switch
+                          <ModernToggle
                             id="edit_is_frontend_default"
                             checked={formData.is_frontend_default}
                             onCheckedChange={(checked) => setFormData({ ...formData, is_frontend_default: checked })}
@@ -1207,7 +1207,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                 <div className="space-y-4">
                   <h3 className="text-lg font-medium">{t('general_settings', 'General Settings')}</h3>
                   <div className="flex items-center space-x-2">
-                    <Switch
+                    <ModernToggle
                       id="edit_is_active"
                       checked={formData.is_active}
                       onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
@@ -1231,7 +1231,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
 
           {/* Delete Language Dialog */}
           <Dialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ open, language: null })}>
-            <DialogContent className="relative max-w-3xl w-full max-h-[90vh] overflow-y-auto bg-white/80 dark:bg-neutral-900/90 rounded-2xl shadow-2xl border border-neutral-200 dark:border-neutral-800 backdrop-blur-xl p-0 animate-fade-in-up">
+            <DialogContent className="max-w-3xl w-full max-h-[90vh] overflow-y-auto bg-white/80 dark:bg-neutral-900/90 rounded-2xl shadow-2xl border border-neutral-200 dark:border-neutral-800 backdrop-blur-xl p-0">
               <div className="absolute inset-0 pointer-events-none z-0" style={{background: 'radial-gradient(circle at 80% 20%, rgba(0,0,0,0.04) 0, transparent 70%)'}} />
               <DialogHeader className="px-8 pt-8 pb-2">
                 <DialogTitle className="text-2xl font-bold mb-1">{t('delete_language', 'Delete Language')}</DialogTitle>

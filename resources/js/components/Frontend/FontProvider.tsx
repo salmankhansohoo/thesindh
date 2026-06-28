@@ -23,8 +23,9 @@ export default function FontProvider({ children }: FontProviderProps) {
                 frontend_font_family,
                 frontend_body_font_family,
                 frontend_heading_font_family,
+                frontend_links_font_family,
                 code: languageCode
-            } = languageData;
+            } = languageData as any;
 
             // Set language-specific CSS variables based on language code
             // For Sindhi (sd), set --font-sd
@@ -50,17 +51,16 @@ export default function FontProvider({ children }: FontProviderProps) {
                 root.style.setProperty('--frontend-heading-font-family', `"${frontend_heading_font_family}", sans-serif`);
             }
 
+            // Links & buttons font — use links-specific font if set, otherwise fall through to general
+            if (frontend_links_font_family) {
+                root.style.setProperty('--frontend-links-font-family', `"${frontend_links_font_family}", sans-serif`);
+            } else if (frontend_font_family) {
+                root.style.setProperty('--frontend-links-font-family', `"${frontend_font_family}", sans-serif`);
+            }
+
             // Apply font family to body for general text
             if (frontend_body_font_family) {
                 document.body.style.fontFamily = `"${frontend_body_font_family}", sans-serif`;
-            }
-
-            // Apply heading font family to all heading elements
-            if (frontend_heading_font_family) {
-                const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6');
-                headings.forEach(heading => {
-                    (heading as HTMLElement).style.fontFamily = `"${frontend_heading_font_family}", sans-serif`;
-                });
             }
         } else {
             // Reset to defaults if no language data found
@@ -70,6 +70,7 @@ export default function FontProvider({ children }: FontProviderProps) {
             root.style.removeProperty('--frontend-font-family');
             root.style.removeProperty('--frontend-body-font-family');
             root.style.removeProperty('--frontend-heading-font-family');
+            root.style.removeProperty('--frontend-links-font-family');
         }
     }, [currentLanguage, languages]);
 

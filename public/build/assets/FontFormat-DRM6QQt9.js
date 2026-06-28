@@ -1,0 +1,1 @@
+var e=function(e){return e.TTF=`ttf`,e.OTF=`otf`,e.WOFF=`woff`,e.WOFF2=`woff2`,e.SVG=`svg`,e.EOT=`eot`,e}({});export{e as t};

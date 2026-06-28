@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'failed' => 'مهرباني ڪري هيٺين غلطيون درست ڪريو.',
     'accepted' => ':attribute کي قبول ڪرڻو پوندو.',
     'accepted_if' => ':attribute کي قبول ڪرڻو پوندو جڏهن :other :value آهي.',
     'active_url' => ':attribute هڪ صحيح URL ناهي.',
@@ -203,5 +204,26 @@ return [
         'meta_title' => 'ميٽا ٽائيٽل',
         'meta_description' => 'ميٽا تفصيل',
         'meta_keywords' => 'ميٽا لفظ',
+        'author_name' => 'نالو',
+        'author_email' => 'اي ميل پتو',
+        'author_website' => 'ويب سائيٽ',
+        'body' => 'تبصرو',
+        'message' => 'پيغام',
+        'content_type_id' => 'مواد جو قسم',
+        'entry_id' => 'اندراج',
+        'parent_id' => 'والدين تبصرو',
+    ],
+
+    'custom' => [
+        'parent_id' => [
+            'invalid' => 'غلط والدين تبصرو.',
+        ],
+        'body' => [
+            'duplicate' => 'هڪ جئس تبصرو ٻيهر موڪلڻ کان پهرين انتظار ڪريو.',
+        ],
+        'comment' => [
+            'posted' => 'توهان جو تبصرو پوسٽ ٿي ويو.',
+            'submitted' => 'توهان جو تبصرو جمع ٿي ويو ۽ ماڊريشن جو انتظار آهي.',
+        ],
     ],
 ];

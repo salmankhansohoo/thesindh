@@ -103,7 +103,7 @@ export default function Components() {
   label="Enable notifications"
 />
 
-<Switch
+<ModernToggle
   checked={darkMode}
   onChange={setDarkMode}
   label="Dark mode"

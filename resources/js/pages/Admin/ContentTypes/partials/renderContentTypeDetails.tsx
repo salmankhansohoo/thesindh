@@ -1,21 +1,22 @@
 import React from 'react';
-import { Trash2, FileText, Plus, Edit, GripVertical, Text, CheckSquare, FileText as FileTextIcon, Code, Hash, AtSign, Calendar, Lock, Image, List, Link as LinkIcon, Settings } from 'lucide-react';
+import { Trash2, FileText, Plus, Edit, GripVertical, Text, CheckSquare, FileText as FileTextIcon, Code, Hash, AtSign, Calendar, CalendarClock, Clock, Lock, Image, Images, List, Link as LinkIcon, Link2, DollarSign, Settings } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import Modal from '@/components/model';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@/components/ui/alert-dialog';
-import { allLucideIconMap } from '@/lib/allLucideIcons';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import FieldsList from './fieldsList';
 import { nanoid } from 'nanoid';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import ContentTypeBasicForm from '../ContentTypeBasicForm';
 import { DialogTitle } from '@/components/ui/dialog';
 import { router } from '@inertiajs/react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 
 interface Props {
   ct: any;
@@ -45,6 +46,24 @@ const defaultFieldTypes = [
     icon: <Text className="h-6 w-6" />,
   },
   {
+    type: 'textarea',
+    label: 'Textarea',
+    description: 'Long text like excerpt or summary',
+    icon: <FileText className="h-6 w-6" />,
+  },
+  {
+    type: 'excerpt',
+    label: 'Excerpt',
+    description: 'A short summary used in lists and cards',
+    icon: <FileText className="h-6 w-6" />,
+  },
+  {
+    type: 'url',
+    label: 'URL',
+    description: 'A link (https://...)',
+    icon: <Link2 className="h-6 w-6" />,
+  },
+  {
     type: 'boolean',
     label: 'Boolean',
     description: 'Yes or no, 1 or 0, true or false',
@@ -69,6 +88,12 @@ const defaultFieldTypes = [
     icon: <Hash className="h-6 w-6" />,
   },
   {
+    type: 'decimal',
+    label: 'Decimal',
+    description: 'Numbers with decimals (price, rating, etc.)',
+    icon: <DollarSign className="h-6 w-6" />,
+  },
+  {
     type: 'email',
     label: 'Email',
     description: 'Email field with validations format',
@@ -77,14 +102,38 @@ const defaultFieldTypes = [
   {
     type: 'date',
     label: 'Date',
-    description: 'A date picker with hours, minutes and seconds',
+    description: 'A calendar date picker',
     icon: <Calendar className="h-6 w-6" />,
+  },
+  {
+    type: 'datetime',
+    label: 'Date & time',
+    description: 'A date-time picker (with time)',
+    icon: <CalendarClock className="h-6 w-6" />,
+  },
+  {
+    type: 'time',
+    label: 'Time',
+    description: 'A time picker (HH:mm)',
+    icon: <Clock className="h-6 w-6" />,
   },
   {
     type: 'password',
     label: 'Password',
     description: 'Password field with encryption',
     icon: <Lock className="h-6 w-6" />,
+  },
+  {
+    type: 'image',
+    label: 'Image',
+    description: 'Single image upload',
+    icon: <Image className="h-6 w-6" />,
+  },
+  {
+    type: 'gallery',
+    label: 'Gallery',
+    description: 'Multiple images/media',
+    icon: <Images className="h-6 w-6" />,
   },
   {
     type: 'media',
@@ -186,6 +235,9 @@ const RenderContentTypeDetails: React.FC<Props> = ({
     is_translatable: ct.is_translatable,
     icon: ct.icon,
     is_published: ct.is_published,
+    supports_categories: ct.supports_categories,
+    supports_tags: ct.supports_tags,
+    filter_settings: ct.filter_settings || { searchable_fields: ['title', 'excerpt', 'description'] },
   });
   const [editFormErrors, setEditFormErrors] = React.useState<Record<string, string>>({});
   const [editProcessing, setEditProcessing] = React.useState(false);
@@ -203,6 +255,9 @@ const RenderContentTypeDetails: React.FC<Props> = ({
       is_translatable: ct.is_translatable,
       icon: ct.icon,
       is_published: ct.is_published,
+      supports_categories: ct.supports_categories,
+      supports_tags: ct.supports_tags,
+      filter_settings: ct.filter_settings || { searchable_fields: ['title', 'excerpt', 'description'] },
     });
   }, [ct]);
 
@@ -214,16 +269,18 @@ const RenderContentTypeDetails: React.FC<Props> = ({
         setSelectedFieldType(fields[editingFieldIndex].type); // Set type for edit
       } else if (selectedFieldType) {
         // Adding new field: type already selected, show form
-        setFieldForm({
-          name: '',
-          api_id: '',
-          type: selectedFieldType,
-          is_required: false,
-          is_unique: false,
-          is_translatable: false,
-          textVariant: 'short',
-          options: selectedFieldType === 'media' ? { multiple: true } : {},
-        });
+        setFieldForm((prev) =>
+          prev ?? {
+            name: '',
+            api_id: '',
+            type: selectedFieldType,
+            is_required: false,
+            is_unique: false,
+            is_translatable: false,
+            textVariant: 'short',
+            options: selectedFieldType === 'media' ? { multiple: true } : {},
+          },
+        );
       } else {
         // Adding new field: show type picker
         setFieldForm(null);
@@ -272,7 +329,7 @@ const RenderContentTypeDetails: React.FC<Props> = ({
     }
     let type = fieldForm.type;
     let validations: string[] = [];
-    let options: any = fieldForm.options || {};
+    const options: any = fieldForm.options || {};
     if (type === 'text') {
       if (fieldForm.textVariant === 'long') {
         type = 'textarea';
@@ -294,10 +351,30 @@ const RenderContentTypeDetails: React.FC<Props> = ({
         'integer',
         'min:0',
       ];
+    } else if (type === 'decimal') {
+      validations = [
+        (fieldForm.is_required ? 'required' : 'nullable'),
+        'numeric',
+      ];
     } else if (type === 'boolean') {
       validations = [
         (fieldForm.is_required ? 'required' : 'nullable'),
         'boolean',
+      ];
+    } else if (type === 'date') {
+      validations = [
+        (fieldForm.is_required ? 'required' : 'nullable'),
+        'date',
+      ];
+    } else if (type === 'datetime') {
+      validations = [
+        (fieldForm.is_required ? 'required' : 'nullable'),
+        'date',
+      ];
+    } else if (type === 'time') {
+      validations = [
+        (fieldForm.is_required ? 'required' : 'nullable'),
+        'date_format:H:i',
       ];
     } else if (type === 'image' || type === 'media') {
       validations = [
@@ -307,6 +384,12 @@ const RenderContentTypeDetails: React.FC<Props> = ({
         'max:2048',
       ];
       type = 'image';
+    } else if (type === 'gallery') {
+      validations = [
+        (fieldForm.is_required ? 'required' : 'nullable'),
+        'array',
+      ];
+      options.multiple = true;
     } else if (type === 'richtext_blocks' || type === 'richtext' || type === 'richtext_markdown') {
       validations = [
         (fieldForm.is_required ? 'required' : 'nullable'),
@@ -325,6 +408,12 @@ const RenderContentTypeDetails: React.FC<Props> = ({
         'string',
         'email',
         'max:255',
+      ];
+    } else if (type === 'url') {
+      validations = [
+        (fieldForm.is_required ? 'required' : 'nullable'),
+        'url',
+        'max:2048',
       ];
     } else {
       validations = [
@@ -426,8 +515,8 @@ const RenderContentTypeDetails: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex-1 min-h-0 h-full w-full bg-white dark:bg-neutral-900 border border-muted-foreground/10 relative overflow-y-auto">
-      <div className="flex items-center justify-between px-8 pt-8 pb-4">
+    <div className="flex-1 min-h-0 h-full w-full bg-white dark:bg-neutral-900 relative overflow-y-auto">
+      <div className="flex items-center justify-between px-0 pt-0 pb-4">
         <h2 className="text-xl font-bold">{ct.name}</h2>
         <div className="flex gap-2">
           <Button
@@ -457,7 +546,7 @@ const RenderContentTypeDetails: React.FC<Props> = ({
         </div>
       </div>
       {/* Fields Section */}
-      <div className="p-8 pt-0">
+      <div className="p-0 pt-0">
         <div className="flex items-center justify-between mb-2">
           <h3 className="text-lg font-semibold">Fields</h3>
         </div>
@@ -681,15 +770,15 @@ const RenderContentTypeDetails: React.FC<Props> = ({
               )}
               <div className="mb-4 flex gap-4">
                 <label className="flex items-center gap-2 text-xs">
-                  <Switch checked={fieldForm.is_required} onCheckedChange={v => handleFieldFormChange('is_required', v)} />
+                  <ModernToggle checked={fieldForm.is_required} onCheckedChange={v => handleFieldFormChange('is_required', v)} />
                   Required
                 </label>
                 <label className="flex items-center gap-2 text-xs">
-                  <Switch checked={fieldForm.is_unique} onCheckedChange={v => handleFieldFormChange('is_unique', v)} />
+                  <ModernToggle checked={fieldForm.is_unique} onCheckedChange={v => handleFieldFormChange('is_unique', v)} />
                   Unique
                 </label>
                 <label className="flex items-center gap-2 text-xs">
-                  <Switch checked={fieldForm.is_translatable} onCheckedChange={v => handleFieldFormChange('is_translatable', v)} />
+                  <ModernToggle checked={fieldForm.is_translatable} onCheckedChange={v => handleFieldFormChange('is_translatable', v)} />
                   Translatable
                 </label>
               </div>
@@ -701,7 +790,23 @@ const RenderContentTypeDetails: React.FC<Props> = ({
                 <div className="text-lg font-semibold mb-4 text-center">Select a field for your {isSingle ? 'single type' : 'CMS dynamic block'}</div>
                 <FieldsList
                   fields={defaultFieldTypes}
-                  onSelect={setSelectedFieldType}
+                  onSelect={(type) => {
+                    if (type === 'excerpt') {
+                      setSelectedFieldType('textarea');
+                      setFieldForm({
+                        name: 'Excerpt',
+                        api_id: 'excerpt',
+                        type: 'textarea',
+                        is_required: false,
+                        is_unique: false,
+                        is_translatable: false,
+                        textVariant: 'long',
+                        options: {},
+                      });
+                      return;
+                    }
+                    setSelectedFieldType(type);
+                  }}
                   selectedType={selectedFieldType || undefined}
                 />
               </div>
@@ -753,6 +858,46 @@ const RenderContentTypeDetails: React.FC<Props> = ({
               errors={editFormErrors}
               editing={true}
             />
+
+            <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="text-sm font-semibold">Searchable fields</div>
+                <div className="text-xs text-muted-foreground">Used by public search filters</div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {(fields || []).map((f: any) => {
+                  const apiId = f.api_id;
+                  const checked = (editForm as any).filter_settings?.searchable_fields?.includes(apiId);
+                  return (
+                    <div key={apiId} className="flex items-center gap-2">
+                      <Checkbox
+                        id={`searchable-${apiId}`}
+                        checked={!!checked}
+                        onCheckedChange={(v) => {
+                          setEditForm((prev: any) => {
+                            const current = prev.filter_settings?.searchable_fields || [];
+                            const next = v
+                              ? Array.from(new Set([...current, apiId]))
+                              : current.filter((x: string) => x !== apiId);
+                            return {
+                              ...prev,
+                              filter_settings: {
+                                ...(prev.filter_settings || {}),
+                                searchable_fields: next,
+                              },
+                            };
+                          });
+                        }}
+                      />
+                      <Label htmlFor={`searchable-${apiId}`} className="text-sm">
+                        {f.name} <span className="text-xs text-muted-foreground">({apiId})</span>
+                      </Label>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </form>
         }
         footer={

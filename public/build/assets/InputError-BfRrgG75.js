@@ -1,0 +1,1 @@
+import"./rolldown-runtime-CNC7AqOf.js";import{h as e}from"./dnd-Pf5g_E_v.js";import{s as t}from"./framer-motion-Cu37IUTE.js";e();var n=t(),r=({message:e,className:t=``})=>e?(0,n.jsx)(`p`,{className:`text-sm text-red-600 dark:text-red-400 ${t}`,children:e}):null;export{r as t};

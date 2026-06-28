@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -151,7 +151,7 @@ export default function CreateCmsRole({
                       Status
                     </Label>
                     <div className="flex items-center space-x-2">
-                      <Switch
+                      <ModernToggle
                         id="is_active"
                         checked={formData.is_active}
                         onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_active: checked }))}

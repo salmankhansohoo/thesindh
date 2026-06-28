@@ -2,9 +2,10 @@
 
 namespace App\Services;
 
-use App\Models\GlobalSetting;
 use App\Models\ContentType;
+use App\Models\GlobalSetting;
 use Carbon\Carbon;
+use Illuminate\Support\Str;
 
 class UrlStructureService
 {
@@ -15,38 +16,38 @@ class UrlStructureService
         'slug' => [
             'label' => 'Content name',
             'pattern' => '/{slug}',
-            'example' => '/my-awesome-content'
+            'example' => '/my-awesome-content',
         ],
         'id' => [
             'label' => 'Numeric ID',
             'pattern' => '/{id}',
-            'example' => '/123'
+            'example' => '/123',
         ],
         'date_slug' => [
             'label' => 'Date and name',
             'pattern' => '/{year}/{month}/{day}/{slug}',
-            'example' => '/2025/06/21/my-awesome-content'
+            'example' => '/2025/06/21/my-awesome-content',
         ],
         'date_id' => [
             'label' => 'Date and ID',
             'pattern' => '/{year}/{month}/{day}/{id}',
-            'example' => '/2025/06/21/123'
+            'example' => '/2025/06/21/123',
         ],
         'month_slug' => [
             'label' => 'Month and name',
             'pattern' => '/{year}/{month}/{slug}',
-            'example' => '/2025/06/my-awesome-content'
+            'example' => '/2025/06/my-awesome-content',
         ],
         'category_slug' => [
             'label' => 'Category and name',
             'pattern' => '/{category}/{slug}',
-            'example' => '/technology/my-awesome-content'
+            'example' => '/technology/my-awesome-content',
         ],
         'custom' => [
             'label' => 'Custom structure',
             'pattern' => '',
-            'example' => 'Define your own pattern'
-        ]
+            'example' => 'Define your own pattern',
+        ],
     ];
 
     /**
@@ -55,7 +56,28 @@ class UrlStructureService
     public function generateContentManagerUrl($content, ContentType $contentType): string
     {
         $pattern = $contentType->url_pattern ?: "/{$contentType->getFrontendSlug()}/{slug}";
+
         return $this->processPattern($pattern, $content, 'dynamic');
+    }
+
+    /**
+     * Generate URL for posts (blogs)
+     */
+    public function generatePostUrl($post, ?string $pattern = null): string
+    {
+        $pattern = $pattern ?: GlobalSetting::getSetting('post_url_structure', '/blog/{slug}');
+
+        return $this->processPattern($pattern, $post, 'post');
+    }
+
+    /**
+     * Generate URL for pages
+     */
+    public function generatePageUrl($page, ?string $pattern = null): string
+    {
+        $pattern = $pattern ?: GlobalSetting::getSetting('page_url_structure', '/{slug}');
+
+        return $this->processPattern($pattern, $page, 'page');
     }
 
     /**
@@ -113,7 +135,8 @@ class UrlStructureService
     private function generateSlug($model): string
     {
         $title = $model->title ?? $model->name ?? 'untitled';
-        return \Illuminate\Support\Str::slug($title);
+
+        return Str::slug($title);
     }
 
     /**

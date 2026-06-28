@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-CNC7AqOf.js";import{t}from"./createLucideIcon-gVvpq3Jb.js";var n=e({__iconNode:()=>r,default:()=>i}),r=[[`path`,{d:`m12 14 4-4`,key:`9kzdfg`}],[`path`,{d:`M3.34 19a10 10 0 1 1 17.32 0`,key:`19p75a`}]],i=t(`gauge`,r);export{n,i as t};

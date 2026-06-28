@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'failed' => 'Please fix the errors below.',
     'required' => 'The :attribute field is required.',
     'string' => 'The :attribute must be a string.',
     'max' => [
@@ -56,5 +57,26 @@ return [
         'filename' => 'filename',
         'file_type' => 'file type',
         'sort_order' => 'sort order',
+        'author_name' => 'name',
+        'author_email' => 'email address',
+        'author_website' => 'website',
+        'body' => 'comment',
+        'message' => 'message',
+        'content_type_id' => 'content type',
+        'entry_id' => 'entry',
+        'parent_id' => 'parent comment',
+    ],
+
+    'custom' => [
+        'parent_id' => [
+            'invalid' => 'Invalid parent comment.',
+        ],
+        'body' => [
+            'duplicate' => 'Duplicate comment detected. Please wait before posting the same comment.',
+        ],
+        'comment' => [
+            'posted' => 'Your comment has been posted.',
+            'submitted' => 'Your comment has been submitted and is awaiting moderation.',
+        ],
     ],
 ];

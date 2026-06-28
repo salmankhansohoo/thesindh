@@ -103,6 +103,15 @@ class RolePermissionSeeder extends Seeder
             // System
             ['name' => 'Access Admin', 'slug' => 'access-admin', 'group' => 'System', 'description' => 'Access admin panel'],
             ['name' => 'View Dashboard', 'slug' => 'view-dashboard', 'group' => 'System', 'description' => 'View admin dashboard'],
+
+            // Content-Type Builder (admin-only)
+            ['name' => 'Manage Content Types', 'slug' => 'manage-content-types', 'group' => 'System', 'description' => 'Access and manage the Content-Type Builder (Super Admin & Admin only)'],
+
+            // Appearance (admin-only)
+            ['name' => 'Manage Appearance', 'slug' => 'manage-appearance', 'group' => 'Settings', 'description' => 'Access Themes, Menus, Fonts, and Templates (Super Admin & Admin only)'],
+
+            // Content Manager
+            ['name' => 'Access Content Manager', 'slug' => 'access-content-manager', 'group' => 'Content Management', 'description' => 'Access the Content Manager section'],
         ];
 
         foreach ($permissions as $index => $permission) {
@@ -129,7 +138,7 @@ class RolePermissionSeeder extends Seeder
                 'is_active' => true,
                 'sort_order' => 1,
                 'level' => 1, // Highest privilege level
-                'permissions' => 'all' // Special case for all permissions
+                'permissions' => 'all', // Special case for all permissions
             ],
             [
                 'name' => 'Admin',
@@ -142,18 +151,19 @@ class RolePermissionSeeder extends Seeder
                 'level' => 2,
                 'permissions' => [
                     'access-admin', 'view-dashboard',
-                    'view-users', 'create-users', 'edit-users', 'delete-users', // Added delete-users for Admin consistency
-                    'view-roles', 'create-roles', 'edit-roles', 'delete-roles', 'manage-roles', // Added manage-roles for Admin
-                    'view-permissions', 'manage-permissions', // Added manage-permissions for Admin
+                    'manage-content-types', // Admin can manage content-type builder
+                    'manage-appearance',    // Admin can manage appearance
+                    'access-content-manager',
+                    'view-users', 'create-users', 'edit-users', 'delete-users',
+                    'view-roles', 'create-roles', 'edit-roles', 'delete-roles', 'manage-roles',
+                    'view-permissions', 'manage-permissions',
                     'view-posts', 'create-posts', 'edit-posts', 'delete-posts', 'publish-posts',
                     'view-pages', 'create-pages', 'edit-pages', 'delete-pages', 'publish-pages',
                     'view-media', 'upload-media', 'edit-media', 'delete-media',
-                    'view-fonts', 'upload-fonts', 'edit-fonts', 'delete-fonts', 'manage-fonts', // Added font permissions
+                    'view-fonts', 'upload-fonts', 'edit-fonts', 'delete-fonts', 'manage-fonts',
                     'view-settings', 'edit-settings', 'manage-settings', 'view-personalisation', 'view-login-history', 'view-audits', 'manage-backups',
-                    // Added Category and Tag permissions for Admin
                     'view-categories', 'create-categories', 'edit-categories', 'delete-categories',
                     'view-tags', 'create-tags', 'edit-tags', 'delete-tags',
-                    // Added Language and Translation permissions for Admin
                     'view-languages', 'manage-languages', 'delete-languages',
                     'view-translations', 'manage-translations', 'delete-translations',
                 ]
@@ -169,11 +179,11 @@ class RolePermissionSeeder extends Seeder
                 'level' => 3,
                 'permissions' => [
                     'access-admin', 'view-dashboard',
-                    'view-posts', 'create-posts', 'edit-posts', 'delete-posts', 'publish-posts', // Added delete-posts for Editor
-                    'view-pages', 'create-pages', 'edit-pages', 'delete-pages', 'publish-pages', // Added delete-pages for Editor
-                    'view-media', 'upload-media', 'edit-media', 'delete-media', // Added delete-media for Editor
-                    'view-fonts', 'upload-fonts', 'edit-fonts', // Added font permissions for Editor (no delete)
-                    // Added Category and Tag permissions for Editor
+                    'access-content-manager',
+                    'view-posts', 'create-posts', 'edit-posts', 'delete-posts', 'publish-posts',
+                    'view-pages', 'create-pages', 'edit-pages', 'delete-pages', 'publish-pages',
+                    'view-media', 'upload-media', 'edit-media', 'delete-media',
+                    'view-fonts', 'upload-fonts', 'edit-fonts',
                     'view-categories', 'create-categories', 'edit-categories', 'delete-categories',
                     'view-tags', 'create-tags', 'edit-tags', 'delete-tags',
                 ]
@@ -189,9 +199,9 @@ class RolePermissionSeeder extends Seeder
                 'level' => 4,
                 'permissions' => [
                     'access-admin', 'view-dashboard',
-                    'view-posts', 'create-posts', 'edit-posts', 'delete-posts', // Added delete-posts (own content implied by policies)
-                    'view-media', 'upload-media', 'edit-media', // Kept edit-media for alt text etc.
-                    // Added Category and Tag view permissions for Author
+                    'access-content-manager',
+                    'view-posts', 'create-posts', 'edit-posts', 'delete-posts',
+                    'view-media', 'upload-media', 'edit-media',
                     'view-categories',
                     'view-tags',
                 ]
@@ -207,9 +217,9 @@ class RolePermissionSeeder extends Seeder
                 'level' => 5,
                 'permissions' => [
                     'access-admin', 'view-dashboard',
+                    'access-content-manager',
                     'view-posts', 'create-posts',
-                    'view-media', 'upload-media', // Allowed upload for contributors to add images to their posts
-                    // Added Category and Tag view permissions for Contributor
+                    'view-media', 'upload-media',
                     'view-categories',
                     'view-tags',
                 ]

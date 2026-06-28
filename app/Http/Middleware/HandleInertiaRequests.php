@@ -2,6 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\ChatMessage;
+use App\Models\Comment;
+use App\Models\GlobalSetting;
+use App\Services\FontService;
+use App\Services\TranslationService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -40,7 +45,7 @@ class HandleInertiaRequests extends Middleware
         [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
 
         // Get translation service instance
-        $translationService = app(\App\Services\TranslationService::class);
+        $translationService = app(TranslationService::class);
         $currentLanguage = $translationService->getCurrentLanguage();
 
         // Determine if we're in admin context to get appropriate languages
@@ -53,47 +58,47 @@ class HandleInertiaRequests extends Middleware
             : $translationService->getFrontendLanguages();
 
         // Get font service for frontend settings
-        $fontService = app(\App\Services\FontService::class);
-        
+        $fontService = app(FontService::class);
+
         // Get frontend global settings
         $frontendSettings = [
             'fonts' => $fontService->getFontSettings(),
             'appearance' => [
-                'site_name' => \App\Models\GlobalSetting::getSetting('site_name', config('app.name')),
-                'site_description' => \App\Models\GlobalSetting::getSetting('site_description', ''),
-                'site_logo' => \App\Models\GlobalSetting::getSetting('site_logo', ''),
-                'site_favicon' => \App\Models\GlobalSetting::getSetting('site_favicon', ''),
-                'primary_color' => \App\Models\GlobalSetting::getSetting('primary_color', '#3B82F6'),
-                'secondary_color' => \App\Models\GlobalSetting::getSetting('secondary_color', '#6B7280'),
-                'accent_color' => \App\Models\GlobalSetting::getSetting('accent_color', '#10B981'),
-                'dark_mode_enabled' => (bool) \App\Models\GlobalSetting::getSetting('dark_mode_enabled', true),
-                'auto_dark_mode' => (bool) \App\Models\GlobalSetting::getSetting('auto_dark_mode', true),
+                'site_name' => GlobalSetting::getSetting('site_name', config('app.name')),
+                'site_description' => GlobalSetting::getSetting('site_description', ''),
+                'site_logo' => GlobalSetting::getSetting('site_logo', ''),
+                'site_favicon' => GlobalSetting::getSetting('site_favicon', ''),
+                'primary_color' => GlobalSetting::getSetting('primary_color', '#3B82F6'),
+                'secondary_color' => GlobalSetting::getSetting('secondary_color', '#6B7280'),
+                'accent_color' => GlobalSetting::getSetting('accent_color', '#10B981'),
+                'dark_mode_enabled' => (bool) GlobalSetting::getSetting('dark_mode_enabled', true),
+                'auto_dark_mode' => (bool) GlobalSetting::getSetting('auto_dark_mode', true),
             ],
             'seo' => [
-                'default_meta_title' => \App\Models\GlobalSetting::getSetting('default_meta_title', ''),
-                'default_meta_description' => \App\Models\GlobalSetting::getSetting('default_meta_description', ''),
-                'default_meta_keywords' => \App\Models\GlobalSetting::getSetting('default_meta_keywords', ''),
-                'google_analytics_id' => \App\Models\GlobalSetting::getSetting('google_analytics_id', ''),
-                'facebook_pixel_id' => \App\Models\GlobalSetting::getSetting('facebook_pixel_id', ''),
+                'default_meta_title' => GlobalSetting::getSetting('default_meta_title', ''),
+                'default_meta_description' => GlobalSetting::getSetting('default_meta_description', ''),
+                'default_meta_keywords' => GlobalSetting::getSetting('default_meta_keywords', ''),
+                'google_analytics_id' => GlobalSetting::getSetting('google_analytics_id', ''),
+                'facebook_pixel_id' => GlobalSetting::getSetting('facebook_pixel_id', ''),
             ],
             'social' => [
-                'facebook_url' => \App\Models\GlobalSetting::getSetting('facebook_url', ''),
-                'twitter_url' => \App\Models\GlobalSetting::getSetting('twitter_url', ''),
-                'instagram_url' => \App\Models\GlobalSetting::getSetting('instagram_url', ''),
-                'linkedin_url' => \App\Models\GlobalSetting::getSetting('linkedin_url', ''),
-                'youtube_url' => \App\Models\GlobalSetting::getSetting('youtube_url', ''),
+                'facebook_url' => GlobalSetting::getSetting('facebook_url', ''),
+                'twitter_url' => GlobalSetting::getSetting('twitter_url', ''),
+                'instagram_url' => GlobalSetting::getSetting('instagram_url', ''),
+                'linkedin_url' => GlobalSetting::getSetting('linkedin_url', ''),
+                'youtube_url' => GlobalSetting::getSetting('youtube_url', ''),
             ],
             'contact' => [
-                'contact_email' => \App\Models\GlobalSetting::getSetting('contact_email', ''),
-                'contact_phone' => \App\Models\GlobalSetting::getSetting('contact_phone', ''),
-                'contact_address' => \App\Models\GlobalSetting::getSetting('contact_address', ''),
+                'contact_email' => GlobalSetting::getSetting('contact_email', ''),
+                'contact_phone' => GlobalSetting::getSetting('contact_phone', ''),
+                'contact_address' => GlobalSetting::getSetting('contact_address', ''),
             ],
             'urls' => [
-                'blog_url_pattern' => \App\Models\GlobalSetting::getSetting('blog_url_pattern', '/blog'),
-                'page_url_structure' => \App\Models\GlobalSetting::getSetting('page_url_structure', '/{slug}'),
-                'post_url_structure' => \App\Models\GlobalSetting::getSetting('post_url_structure', '/blog/{slug}'),
+                'blog_url_pattern' => GlobalSetting::getSetting('blog_url_pattern', '/blog'),
+                'page_url_structure' => GlobalSetting::getSetting('page_url_structure', '/{slug}'),
+                'post_url_structure' => GlobalSetting::getSetting('post_url_structure', '/blog/{slug}'),
             ],
-            'chat_widget_enabled' => (bool) \App\Models\GlobalSetting::getSetting('chat_widget_enabled', true),
+            'chat_widget_enabled' => (bool) GlobalSetting::getSetting('chat_widget_enabled', true),
         ];
 
         // Add language-specific font settings if we have a current language
@@ -106,30 +111,36 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'languages' => $languages->map(function ($language) {
-                    return [
-                        'id' => $language->id,
-                        'name' => $language->name,
-                        'code' => $language->code,
-                        'direction' => $language->is_rtl ? 'rtl' : 'ltr',
-                        'is_active' => $language->is_active,
-                        'is_admin_active' => $language->is_admin_active,
-                        'is_frontend_active' => $language->is_frontend_active,
-                        'is_default' => $language->is_default,
-                        'is_admin_default' => $language->is_admin_default,
-                        'is_frontend_default' => $language->is_frontend_default,
-                        'is_rtl' => $language->is_rtl,
-                        'flag_icon' => $language->flag_icon,
-                        'frontend_font_family' => $language->frontend_font_family,
-                        'frontend_body_font_family' => $language->frontend_body_font_family,
-                        'frontend_heading_font_family' => $language->frontend_heading_font_family,
-                        'flag' => $language->flag_emoji ?: $language->flag_icon,
-                        'flag_display' => $language->getFlagDisplay(),
-                    ];
-                })
+                return [
+                    'id' => $language->id,
+                    'name' => $language->name,
+                    'native_name' => $language->native_name,
+                    'locale' => $language->locale,
+                    'code' => $language->code,
+                    'direction' => $language->is_rtl ? 'rtl' : 'ltr',
+                    'is_active' => $language->is_active,
+                    'is_admin_active' => $language->is_admin_active,
+                    'is_frontend_active' => $language->is_frontend_active,
+                    'is_default' => $language->is_default,
+                    'is_admin_default' => $language->is_admin_default,
+                    'is_frontend_default' => $language->is_frontend_default,
+                    'is_rtl' => $language->is_rtl,
+                    'flag_emoji' => $language->flag_emoji,
+                    'flag_icon' => $language->flag_icon,
+                    'frontend_font_family' => $language->frontend_font_family,
+                    'frontend_body_font_family' => $language->frontend_body_font_family,
+                    'frontend_heading_font_family' => $language->frontend_heading_font_family,
+                    'frontend_links_font_family' => $language->frontend_links_font_family,
+                    'flag' => $language->flag_emoji ?: $language->flag_icon,
+                    'flag_display' => $language->getFlagDisplay(),
+                ];
+            })
                 ->toArray(),
             'currentLanguage' => $currentLanguage ? [
                 'id' => $currentLanguage->id,
                 'name' => $currentLanguage->name,
+                'native_name' => $currentLanguage->native_name,
+                'locale' => $currentLanguage->locale,
                 'code' => $currentLanguage->code,
                 'direction' => $currentLanguage->is_rtl ? 'rtl' : 'ltr',
                 'is_active' => $currentLanguage->is_active,
@@ -139,10 +150,14 @@ class HandleInertiaRequests extends Middleware
                 'is_admin_default' => $currentLanguage->is_admin_default,
                 'is_frontend_default' => $currentLanguage->is_frontend_default,
                 'is_rtl' => $currentLanguage->is_rtl,
+                'flag_emoji' => $currentLanguage->flag_emoji,
                 'flag_icon' => $currentLanguage->flag_icon,
                 'frontend_font_family' => $currentLanguage->frontend_font_family,
                 'frontend_body_font_family' => $currentLanguage->frontend_body_font_family,
                 'frontend_heading_font_family' => $currentLanguage->frontend_heading_font_family,
+                'frontend_links_font_family' => $currentLanguage->frontend_links_font_family,
+                'flag' => $currentLanguage->flag_emoji ?: $currentLanguage->flag_icon,
+                'flag_display' => $currentLanguage->getFlagDisplay(),
             ] : null,
             'translations' => $currentLanguage
                 ? [
@@ -181,10 +196,16 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->pull('error'),     // Changed from get to pull
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'unreadChatCount' => $request->user() && $isAdmin 
-                ? \App\Models\ChatMessage::where('sender_type', 'user')
+            'unreadChatCount' => $request->user() && $isAdmin
+                ? ChatMessage::where('sender_type', 'user')
                     ->where('is_read', false)
                     ->count()
+                : 0,
+            'pendingCommentsCount' => $request->user() && $isAdmin
+                ? Comment::where('status', 'pending')->count()
+                : 0,
+            'pendingCommentsCount' => $request->user() && $isAdmin
+                ? Comment::pending()->count()
                 : 0,
         ];
     }

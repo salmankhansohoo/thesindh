@@ -1,5 +1,6 @@
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
+import { AnimatedSection, FadeIn } from '@/components/Frontend/AnimatedSection';
 
 interface ContentManagerEntry {
   id: number;
@@ -60,7 +61,8 @@ export default function ContentManagerListing({ entries, contentType, url }: Pro
       
       <div className="min-h-screen bg-white dark:bg-gray-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <header className="mb-12">
+          <AnimatedSection className="mb-12" parallax={35}>
+            <header className="mb-12">
             <div className="mb-4">
               <span className="px-3 py-1 text-sm bg-purple-100 text-purple-800 rounded-full dark:bg-purple-900 dark:text-purple-100">
                 {contentType.name}
@@ -74,7 +76,8 @@ export default function ContentManagerListing({ entries, contentType, url }: Pro
             <p className="text-lg text-gray-600 dark:text-gray-400 max-w-3xl">
               Browse all {contentType.plural_name.toLowerCase()} in our collection.
             </p>
-          </header>
+            </header>
+          </AnimatedSection>
           
           {entries.data.length === 0 ? (
             <div className="text-center py-12">
@@ -97,7 +100,8 @@ export default function ContentManagerListing({ entries, contentType, url }: Pro
                   const entryUrl = `/${contentType.frontend_slug || contentType.api_id}/${entrySlug}`;
                   
                   return (
-                    <article key={entry.id} className="bg-white dark:bg-gray-800 rounded-lg shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow">
+                    <FadeIn key={entry.id} direction="up" delay={0.05}>
+                      <article className="bg-white dark:bg-gray-800 rounded-lg shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow">
                       <div className="p-6">
                         <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3 line-clamp-2">
                           <Link href={entryUrl} className="hover:text-purple-600 dark:hover:text-purple-400 transition-colors">
@@ -141,14 +145,16 @@ export default function ContentManagerListing({ entries, contentType, url }: Pro
                           </Link>
                         </div>
                       </div>
-                    </article>
+                      </article>
+                    </FadeIn>
                   );
                 })}
               </div>
               
               {/* Simple pagination */}
               {entries.last_page > 1 && (
-                <div className="flex justify-center">
+                <FadeIn direction="up" delay={0.05}>
+                  <div className="flex justify-center">
                   <nav className="flex items-center space-x-2">
                     {entries.links.map((link, index) => (
                       <Link
@@ -163,7 +169,8 @@ export default function ContentManagerListing({ entries, contentType, url }: Pro
                       />
                     ))}
                   </nav>
-                </div>
+                  </div>
+                </FadeIn>
               )}
             </>
           )}

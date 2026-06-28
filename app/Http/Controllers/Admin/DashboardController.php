@@ -81,13 +81,18 @@ class DashboardController extends Controller
             }
         }
 
+        $canViewUsers        = $isSuperAdmin || $isAdmin || $user->hasPermission('view-users');
+        $canViewContentTypes = $isSuperAdmin || $isAdmin || $user->hasPermission('manage-content-types');
+        $canViewMedia        = $isSuperAdmin || $isAdmin || $user->hasPermission('view-media');
+        $canViewContent      = $isSuperAdmin || $isAdmin || $user->hasPermission('access-content-manager');
+
         $stats = [
-            'users' => User::count(),
-            'media' => Media::count(),
-            'content_types' => ContentType::count(),
-            'dynamic_contents' => $ContentManagersCount,
-            'pages' => $pagesCount,
-            'posts' => $postsCount,
+            'users'            => $canViewUsers        ? User::count()            : null,
+            'media'            => $canViewMedia        ? Media::count()           : null,
+            'content_types'    => $canViewContentTypes ? ContentType::count()     : null,
+            'dynamic_contents' => $canViewContent      ? $ContentManagersCount    : null,
+            'pages'            => $canViewContent      ? $pagesCount              : null,
+            'posts'            => $canViewContent      ? $postsCount              : null,
         ];
 
         $recentContentTypes = ContentType::latest('created_at')->limit(5)->get();

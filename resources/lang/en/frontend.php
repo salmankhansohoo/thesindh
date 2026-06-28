@@ -48,20 +48,82 @@ return [
     ],
     'home' => [
         'title' => 'Home - Discover Sindh',
+        'seo_title' => 'The Sindh — Latest Sindh News, Politics & Stories',
+        'seo_description' => 'Stay updated with the latest news from Sindh. Covering breaking news, politics, culture, economy, and stories across Sindh.',
         'hero' => [
-            'badge' => 'Discover the Land of Ancient Civilization',
-            'title' => 'Welcome to Sindh',
-            'subtitle' => 'Explore the cradle of one of the world\'s oldest civilizations. Discover rich history, vibrant culture, and breathtaking landscapes of Sindh Province, Pakistan.',
+            'badge' => 'Cradle of Civilization Since 3300 BCE',
+            'title' => 'The Land of Seven Rivers',
+            'subtitle' => 'Sindh is a living museum of human grace—a journey through 5,000 years of civilization, from the majestic Indus to the heart of Sufi mysticism.',
             'explore' => 'Explore History',
             'read_blogs' => 'Read Our Blogs',
         ],
-        'stats' => [
-            'historical_sites' => 'Historical Sites',
-            'festivals' => 'Cultural Festivals',
-            'languages' => 'Languages Spoken',
-            'population' => 'Population',
+        'achievements' => [
+            'badge' => 'Vital Statistics',
+            'title' => 'Sindh at a Glance',
+            'subtitle' => 'Live counts of published stories and guides across history, culture, geography, and the blog.',
+            'history' => [
+                'title' => 'History',
+                'desc' => 'Heritage entries',
+            ],
+            'culture' => [
+                'title' => 'Culture',
+                'desc' => 'Arts & traditions',
+            ],
+            'geography' => [
+                'title' => 'Geography',
+                'desc' => 'Places & nature',
+            ],
+            'articles' => [
+                'title' => 'Blog',
+                'desc' => 'Published articles',
+            ],
+        ],
+        'why' => [
+            'badge' => 'Historical Significance',
+            'title' => 'Why Sindh Matters',
+            'subtitle' => 'A living testament to human journey—from ancient urban planning to modern cultural resilience.',
+            'ancient' => [
+                'title' => 'Ancient Marvel',
+                'desc' => 'Home to Mohenjo-daro, one of the world\'s earliest major cities (2500 BCE) with advanced drainage systems and urban planning.',
+            ],
+            'sufi' => [
+                'title' => 'Sufi Heritage',
+                'desc' => 'The land of Shah Abdul Latif Bhittai, where Sufi poetry and music promote messages of love, tolerance, and spiritual enlightenment.',
+            ],
+            'indus' => [
+                'title' => 'River of Life',
+                'desc' => 'The mighty Indus River sustains civilizations for over 5,000 years and remains the agricultural lifeline of the region.',
+            ],
+            'modern' => [
+                'title' => 'Modern Hub',
+                'desc' => 'Karachi, the economic engine of Pakistan, serves as a bridge between ancient heritage and contemporary progress.',
+            ],
+        ],
+        'heritage' => [
+            'badge' => 'UNESCO World Heritage',
+            'title' => 'Mohenjo-daro',
+            'subtitle_accent' => 'A Cradle of Human Grace',
+            'image_caption' => '"Mound of the Dead" — Reimagined by 5,000 years of resilience.',
+            'p1' => 'Built around 2500 BCE, Mohenjo-daro was one of the largest cities of the ancient Indus Valley Civilization, showcasing remarkable urban planning and engineering.',
+            'p2' => 'The city featured grid-based streets, sophisticated drainage systems, the Great Bath, and standardized brick sizes - innovations that were centuries ahead of their time.',
+            'p3' => 'Today, Mohenjo-daro stands as a testament to human ingenuity and remains one of Pakistan\'s most significant archaeological treasures.',
+            'cta' => 'Explore Ancient History',
+        ],
+        'traditions' => [
+            'badge' => 'Cultural Symbols',
+            'title' => 'Living Traditions',
+            'subtitle' => 'Sindh\'s identity is preserved in its crafts—proudly worn through millennia of history.',
+            'ajrak' => [
+                'title' => 'Ajrak - The Sacred Shawl',
+                'desc' => 'The Ajrak is a masterpiece of geometric precision—created through a 16-stage organic dyeing process that defines Sindhi pride.',
+            ],
+            'topi' => [
+                'title' => 'Sindhi Topi - Crown of Identity',
+                'desc' => 'Handcrafted with embroidery and mirror work, the Sindhi Topi is an artistic crown worn with pride during cultural celebrations.',
+            ],
         ],
         'features' => [
+            'badge' => 'Explore Sindh',
             'title' => 'Discover Sindh',
             'subtitle' => 'Journey through time, culture, and landscapes',
             'history' => [
@@ -89,6 +151,10 @@ return [
                 'title' => 'Karachi',
                 'desc' => 'Pakistan\'s largest city and economic hub',
             ],
+            'indus' => [
+                'title' => 'Indus River',
+                'desc' => 'The lifeline of Sindh, sustaining civilizations for over 5,000 years',
+            ],
             'culture' => [
                 'title' => 'Sindhi Culture',
                 'desc' => 'Rich traditions, Sufi music, and vibrant festivals',
@@ -108,7 +174,7 @@ return [
         'why' => [
             'badge' => 'Historical Significance',
             'title' => 'Why Sindh Matters',
-            'subtitle' => 'Sindh is not just a province - it\'s a living testament to human civilization\'s journey from ancient urban planning to modern cultural diversity.',
+            'subtitle' => 'A living testament to human journey—from ancient urban planning to modern cultural resilience.',
             'ancient' => [
                 'title' => 'Ancient Marvel',
                 'desc' => 'Home to Mohenjo-daro, one of the world\'s earliest major cities (2500 BCE) with advanced drainage systems, planned streets, and public baths that rival modern engineering.',
@@ -126,28 +192,13 @@ return [
                 'desc' => 'Karachi, Pakistan\'s largest city and economic engine, serves as a bridge between ancient heritage and contemporary progress, hosting diverse communities and industries.',
             ],
         ],
-        'achievements' => [
-            'title' => 'Sindh at a Glance',
-            'unesco' => [
-                'title' => 'UNESCO Heritage Sites',
-                'desc' => 'Mohenjo-daro & Makli Necropolis',
-            ],
-            'history' => [
-                'title' => 'Years of Civilization',
-                'desc' => 'Indus Valley to Present',
-            ],
-            'population' => [
-                'title' => 'Population',
-                'desc' => 'Diverse & Vibrant',
-            ],
-            'indus' => [
-                'title' => 'Indus River',
-                'desc' => 'Lifeline of Sindh',
-            ],
-        ],
+    ],
+    'heritage' => [
         'heritage' => [
             'badge' => 'UNESCO World Heritage',
-            'title' => 'The Ancient City of Mohenjo-daro',
+            'title' => 'Mohenjo-daro',
+            'subtitle_accent' => 'A Cradle of Human Grace',
+            'image_caption' => '"Mound of the Dead" — Reimagined by 5,000 years of resilience.',
             'p1' => 'Built around 2500 BCE, Mohenjo-daro was one of the largest cities of the ancient Indus Valley Civilization, showcasing remarkable urban planning and engineering.',
             'p2' => 'The city featured grid-based streets, sophisticated drainage systems, the Great Bath, and standardized brick sizes - innovations that were centuries ahead of their time.',
             'p3' => 'Today, Mohenjo-daro stands as a testament to human ingenuity and remains one of Pakistan\'s most significant archaeological treasures.',
@@ -158,14 +209,190 @@ return [
             'title' => 'Living Traditions',
             'subtitle' => 'Sindh\'s cultural identity is beautifully preserved in its traditional crafts, proudly worn during celebrations and cultural events.',
             'ajrak' => [
-                'title' => 'Ajrak - The Pride of Sindh',
-                'desc' => 'The Ajrak is a traditional block-printed shawl featuring intricate geometric patterns in deep indigo and crimson. Created through a 16-stage dyeing process passed down through generations.',
+                'title' => 'Ajrak - The Sacred Shawl',
+                'desc' => 'The Ajrak is a masterpiece of geometric precision—created through a 16-stage organic dyeing process that defines Sindhi pride.',
             ],
             'topi' => [
-                'title' => 'Sindhi Topi - Cultural Symbol',
-                'desc' => 'The Sindhi Topi is an embroidered cap featuring colorful mirror work and intricate patterns. Worn with pride during Sindhi Culture Day and special occasions, it represents the artistic heritage of Sindh.',
+                'title' => 'Sindhi Topi - Crown of Identity',
+                'desc' => 'Hand-embroidered with mirror work, the Sindhi Topi is an artistic crown worn with pride during cultural celebrations.',
             ],
         ],
+    ],
+    'culture' => [
+        'title' => 'Culture of Sindh',
+        'hero' => [
+            'badge' => 'Heritage & Traditions',
+            'title' => 'Culture of Sindh',
+            'subtitle' => 'A vibrant tapestry of Sufi wisdom, artistic grace, and thousand-year-old traditions.',
+        ],
+        'sections' => [
+            'aspects' => [
+                'title' => 'Cultural Aspects',
+            ],
+            'personalities' => [
+                'title' => 'Famous Personalities',
+            ],
+        ],
+        'aspects' => [
+            'music' => [
+                'title' => 'Music & Poetry',
+                'desc' => 'Sufi music, folk songs, and classical poetry form the soul of Sindhi culture',
+                'details' => [
+                    '1' => 'Sufi Kalam and Qawwali traditions',
+                    '2' => 'Shah Abdul Latif Bhittai\'s poetry',
+                    '3' => 'Traditional folk instruments like Yaktaro, Borindo',
+                    '4' => 'Famous poets: Sachal Sarmast, Shah Karim',
+                ],
+            ],
+            'craft' => [
+                'title' => 'Arts & Crafts',
+                'desc' => 'Intricate handicrafts, textiles, and artistic traditions passed through generations',
+                'details' => [
+                    '1' => 'Ajrak - traditional block-printed fabric',
+                    '2' => 'Sindhi embroidery and mirror work',
+                    '3' => 'Blue pottery and ceramic tiles',
+                    '4' => 'Wood carving and lacquer work',
+                ],
+            ],
+            'festivals' => [
+                'title' => 'Festivals & Celebrations',
+                'desc' => 'Vibrant festivals that bring communities together in celebration',
+                'details' => [
+                    '1' => 'Urs celebrations at Sufi shrines',
+                    '2' => 'Sindhi Culture Day (December)',
+                    '3' => 'Traditional harvest festivals',
+                    '4' => 'Religious festivals: Eid, Diwali, Holi',
+                ],
+            ],
+            'cuisine' => [
+                'title' => 'Cuisine',
+                'desc' => 'Rich culinary traditions blending flavors from various cultures',
+                'details' => [
+                    '1' => 'Sindhi Biryani and Pulao',
+                    '2' => 'Sai Bhaji (spinach and vegetables)',
+                    '3' => 'Sindhi Curry and Kadhi',
+                    '4' => 'Traditional sweets: Mithai, Falooda',
+                ],
+            ],
+            'dress' => [
+                'title' => 'Traditional Dress',
+                'desc' => 'Distinctive clothing that reflects Sindhi identity and heritage',
+                'details' => [
+                    '1' => 'Ajrak and Sindhi Topi (cap)',
+                    '2' => 'Shalwar Kameez with embroidery',
+                    '3' => 'Churidar pajamas and Sindhi shoes',
+                    '4' => 'Traditional jewelry and accessories',
+                ],
+            ],
+            'architecture' => [
+                'title' => 'Architecture',
+                'desc' => 'Distinctive architectural styles reflecting centuries of cultural evolution',
+                'details' => [
+                    '1' => 'Mughal-influenced mosques',
+                    '2' => 'Traditional Sindhi houses with courtyards',
+                    '3' => 'Sufi shrines with distinctive domes',
+                    '4' => 'Modern fusion architecture in cities',
+                ],
+            ],
+        ],
+        'personalities' => [
+            'bhittai' => [
+                'name' => 'Shah Abdul Latif Bhittai',
+                'title' => 'Sufi Poet & Philosopher',
+                'contrib' => 'Author of Shah Jo Risalo, spiritual guide, and cultural icon',
+            ],
+            'sachal' => [
+                'name' => 'Sachal Sarmast',
+                'title' => 'Sufi Poet',
+                'contrib' => 'Poet of seven languages, known for his message of love and tolerance',
+            ],
+        ],
+    ],
+    'geography' => [
+        'title' => 'Geography of Sindh',
+        'hero' => [
+            'badge' => 'Landscapes & Wonders',
+            'title' => 'Geography of Sindh',
+            'subtitle' => 'From the mighty Indus to the golden sands of Thar, explore the diverse terrains of the Indus Valley.',
+        ],
+        'sections' => [
+            'features' => [
+                'title' => 'Geographic Features',
+            ],
+            'cities' => [
+                'title' => 'Major Cities',
+            ],
+        ],
+        'features' => [
+            'indus' => [
+                'title' => 'Indus River',
+                'desc' => 'The lifeline of Sindh, one of the longest rivers in Asia, flowing through the entire province',
+                'details' => [
+                    '1' => 'Length: ~3,180 km (total)',
+                    '2' => 'Supports agriculture and economy',
+                    '3' => 'Rich delta ecosystem',
+                    '4' => 'Historical significance in civilization',
+                ],
+            ],
+            'thar' => [
+                'title' => 'Thar Desert',
+                'desc' => 'The Great Indian Desert extends into eastern Sindh, creating unique landscapes',
+                'details' => [
+                    '1' => 'Area: ~200,000 km² (total)',
+                    '2' => 'Unique desert ecosystem',
+                    '3' => 'Traditional desert communities',
+                    '4' => 'Rich in minerals and resources',
+                ],
+            ],
+            'coast' => [
+                'title' => 'Arabian Sea Coast',
+                'desc' => 'Sindh has a long coastline along the Arabian Sea, home to major ports and beaches',
+                'details' => [
+                    '1' => 'Coastline: ~270 km',
+                    '2' => 'Major ports: Karachi, Port Qasim',
+                    '3' => 'Mangrove forests',
+                    '4' => 'Rich marine biodiversity',
+                ],
+            ],
+            'plains' => [
+                'title' => 'Fertile Plains',
+                'desc' => 'Vast agricultural plains irrigated by the Indus River system',
+                'details' => [
+                    '1' => 'Major agricultural region',
+                    '2' => 'Extensive canal network',
+                    '3' => 'Cotton, wheat, rice cultivation',
+                    '4' => 'Food basket of Pakistan',
+                ],
+            ],
+        ],
+        'cities' => [
+            'karachi' => [
+                'name' => 'Karachi',
+                'title' => 'Provincial Capital',
+                'desc' => 'Pakistan\'s largest city and economic hub, home to over 20 million people',
+                'features' => [
+                    '1' => 'Major seaport and financial center',
+                    '2' => 'Industrial and commercial hub',
+                    '3' => 'Diverse multicultural population',
+                ],
+            ],
+            'hyderabad' => [
+                'name' => 'Hyderabad',
+                'title' => 'Second Largest City',
+                'desc' => 'Historic city known for education, culture, and traditional crafts',
+                'features' => [
+                    '1' => 'Educational institutions',
+                    '2' => 'Handicrafts and bangles',
+                    '3' => 'Gateway to rural Sindh',
+                ],
+            ],
+        ],
+    ],
+    'author' => [
+        'reporter_badge' => 'Reporter',
+        'archive_badge' => 'Archive',
+        'latest_stories' => 'Latest Stories',
+        'no_stories' => 'No stories published yet',
     ],
     'coming_soon' => [
         'title' => 'Coming Soon',
@@ -275,10 +502,13 @@ return [
     ],
     'history' => [
         'title' => 'History of Sindh',
+        'seo_title' => 'History of Sindh — Ancient Civilizations & Heritage | The Sindh',
+        'seo_description' => 'Explore the rich history of Sindh, from the Indus Valley Civilization to modern times. Discover archaeological sites and milestones.',
         'hero' => [
             'badge' => '5000+ Years of History',
             'title' => 'History of Sindh',
-            'subtitle' => 'Journey through millennia of civilization, from the ancient Indus Valley to modern Pakistan. Discover the rich tapestry of cultures, empires, and events that shaped Sindh.',
+            'subtitle' => 'A sacred odyssey through the dawn of urban grace and the resilience of a thousand empires.',
+            'scroll_text' => 'Scroll to Explore',
         ],
         'intro' => [
             'p1' => 'Sindh is one of the cradles of human civilization, home to the ancient Indus Valley Civilization that flourished over 5,000 years ago. The region has witnessed the rise and fall of countless empires, dynasties, and kingdoms.',
@@ -286,8 +516,10 @@ return [
             'p3' => 'The name "Sindh" derives from the Sanskrit word "Sindhu," meaning river, referring to the mighty Indus River that has been the lifeblood of this region throughout history.',
         ],
         'timeline' => [
+            'badge' => 'Odyssey of Time',
             'title' => 'Historical Timeline',
-            'subtitle' => 'A journey through the major periods and events in Sindh\'s history',
+            'subtitle' => 'A chronological journey through the souls of a thousand eras.',
+            'era_label' => 'Era Segment',
             'indus' => [
                 'period' => '3300-1300 BCE',
                 'title' => 'Indus Valley Civilization',
@@ -335,6 +567,7 @@ return [
             ],
         ],
         'sites' => [
+            'badge' => 'Architecture of Ages',
             'title' => 'Historic Sites',
             'subtitle' => 'UNESCO World Heritage Sites and ancient monuments',
             'mohenjo' => [
@@ -386,8 +619,23 @@ return [
         'account' => 'Account',
         'login' => 'Sign In',
     ],
+    'dynamic_content' => [
+        'share' => 'Share',
+        'copy_link' => 'Copy link',
+        'link_copied' => 'Link copied',
+        'share_native' => 'Share',
+        'previous' => 'Previous',
+        'next' => 'Next',
+        'article_nav' => 'More in this section',
+        'recent_title' => 'Recent',
+        'recent_sub' => 'Newly published in this section',
+        'popular_title' => 'Most visited',
+        'popular_sub' => 'What readers open the most',
+        'featured_title' => 'Featured',
+        'featured_sub' => 'Editor picks and highlights',
+    ],
     'site' => [
-        'name' => 'Jeay Sindh',
+        'name' => 'The Sindh',
         'tagline' => 'Discover Sindh',
     ],
     'footer' => [
@@ -397,16 +645,20 @@ return [
         'contact' => 'Contact',
         'location' => 'Karachi, Sindh, Pakistan',
         'follow_us' => 'Follow Us',
-        'copyright' => '© 2024 Jeay Sindh. All rights reserved.',
+        'copyright' => '© 2026 The Sindh. Crafted with',
+        'in_sindh' => 'love in Sindh.',
         'privacy' => 'Privacy Policy',
         'terms' => 'Terms of Service',
     ],
     'culture' => [
         'title' => 'Culture of Sindh',
+        'seo_title' => 'Sindh Culture & Heritage — Art, Music, Traditions | The Sindh',
+        'seo_description' => 'Explore Sindh\'s rich culture — Ajrak, Sindhi music, festivals, traditions, and the history of the Sindhi people.',
         'hero' => [
-            'badge' => 'Rich Cultural Heritage',
+            'badge' => 'Sacred Cradle of Spirit',
             'title' => 'Culture of Sindh',
-            'subtitle' => 'Experience the vibrant traditions, music, art, and customs that define Sindhi culture. From Sufi poetry to colorful festivals, discover what makes Sindh unique.',
+            'subtitle' => 'A thousand years of mystical Sufi whispers, woven into the sacred Ajrak and the timeless echoes of the Alghoza.',
+            'scroll_text' => 'Experience the Soul',
         ],
         'intro' => [
             'p1' => 'Sindhi culture is a beautiful tapestry woven with threads of ancient traditions, spiritual mysticism, artistic excellence, and warm hospitality. It represents centuries of cultural evolution and the confluence of various civilizations.',
@@ -535,15 +787,18 @@ return [
     ],
     'geography' => [
         'title' => 'Geography of Sindh',
+        'seo_title' => 'Geography of Sindh — Landscapes & Natural Wonders | The Sindh',
+        'seo_description' => 'Discover the diverse geography of Sindh, from the Indus River to the Thar Desert. Explore the natural beauty of the province.',
         'hero' => [
-            'badge' => 'Diverse Landscapes',
+            'badge' => 'The Sacred Delta & Desert',
             'title' => 'Geography of Sindh',
-            'subtitle' => 'From the mighty Indus River to the Thar Desert, from the Arabian Sea coast to fertile plains - explore the diverse geography that shapes life in Sindh.',
+            'subtitle' => 'A cinematic mosaic of the mighty Indus, the golden Thar, and the ancient breath of the Arabian Sea.',
+            'scroll_text' => 'Scroll to Map',
         ],
         'stats' => [
-            'area' => 'Total Area',
-            'population' => 'Population',
-            'districts' => 'Districts',
+            'area' => 'Total Sovereign Area',
+            'population' => 'Living Souls',
+            'districts' => 'Ancient Districts',
         ],
         'overview' => [
             'p1' => 'Sindh is located in the southeastern part of Pakistan, bordered by Punjab and Balochistan provinces, with India to the east and the Arabian Sea to the south. It is Pakistan\'s third-largest province by area and second-largest by population.',
@@ -669,24 +924,87 @@ return [
         ],
     ],
     'blogs' => [
-        'title' => 'Blogs - Jeay Sindh',
+        'title' => 'Blog — The Sindh',
         'hero' => [
-            'badge' => 'Stories & Insights',
-            'title' => 'Our Blogs',
-            'subtitle' => 'Explore articles, stories, and insights about Sindh\'s rich heritage, culture, and contemporary issues.',
+            'badge' => 'Journal',
+            'title' => 'Stories from Sindh',
+            'subtitle' => 'Long-form pieces on heritage, culture, places, and life along the Indus—written for readers worldwide.',
+            'scroll_text' => 'Browse articles',
         ],
         'categories' => [
-            'all' => 'All',
+            'all' => 'All Stories',
         ],
+        'filter_by' => 'Filter By',
+        'author_label' => 'Author',
+        'published_label' => 'Published',
+        'reading_time_label' => 'Reading Time',
+        'reading_time_suffix' => 'Min',
+        'back_to_list' => 'Back to Blogs',
+        'share_title' => 'Share this article',
+        'author_bio_label' => 'Article Author',
+        'keep_reading' => 'Keep Reading',
+        'related_posts' => 'Related Articles',
         'no_posts' => [
             'title' => 'No posts found',
             'message' => 'Check back later for new content',
         ],
-        'read_more' => 'Read More',
+        'read_more' => 'Read Story',
         'min_read' => 'min',
+        'previous' => 'Previous',
+        'next' => 'Next',
+    ],
+    'author' => [
+        'reporter_badge' => 'Reporter',
+        'archive_badge' => 'Archive',
+        'latest_stories' => 'Latest Stories',
+        'no_stories' => 'No stories published yet',
     ],
     'pagination' => [
         'previous' => 'Previous',
         'next' => 'Next',
-    ], 
+    ],
+    'validation' => [
+        'failed' => 'Please fix the errors below.',
+        'required' => 'Please enter your :field.',
+        'email' => 'Please enter a valid email address.',
+        'url' => 'Please enter a valid website URL.',
+        'min' => ':field must be at least :min characters.',
+        'max' => ':field cannot exceed :max characters.',
+        'fields' => [
+            'name' => 'name',
+            'email' => 'email address',
+            'message' => 'message',
+            'author_name' => 'name',
+            'author_email' => 'email address',
+            'author_website' => 'website',
+            'body' => 'comment',
+        ],
+    ],
+    'comments' => [
+        'title' => 'Comments',
+        'empty' => 'No comments yet. Be the first to comment!',
+        'leave_comment' => 'Leave a Comment',
+        'your_name' => 'Your name *',
+        'email' => 'Email address *',
+        'website' => 'Website (optional)',
+        'name_compact' => 'Name *',
+        'email_compact' => 'Email *',
+        'placeholder' => 'Write your comment…',
+        'post_comment' => 'Post Comment',
+        'reply' => 'Reply',
+        'cancel' => 'Cancel',
+        'load_more' => 'Load more comments',
+        'commenting_as' => 'Commenting as',
+        'submitted' => 'Comment submitted! It will appear after moderation.',
+        'submit_failed' => 'Failed to submit. Please try again.',
+        'fetch_failed' => 'Failed to load comments.',
+        'pinned' => 'Pinned',
+        'edited' => 'edited',
+        'hide_replies' => 'Hide',
+        'show_replies' => 'Show :count replies',
+        'just_now' => 'just now',
+        'minutes_ago' => ':count m ago',
+        'hours_ago' => ':count h ago',
+        'days_ago' => ':count d ago',
+    ],
 ];

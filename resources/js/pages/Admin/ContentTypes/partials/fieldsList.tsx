@@ -1,7 +1,7 @@
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { Text, ToggleLeft, Blocks, Code, Hash, AtSign, Calendar, Lock, Image, List, Link, Fingerprint, FileText } from 'lucide-react';
+import { Text, ToggleLeft, Blocks, Code, Hash, AtSign, Calendar, CalendarClock, Clock, Lock, Image, Images, List, Link, Link2, DollarSign, Fingerprint, FileText } from 'lucide-react';
 
 export interface FieldType {
   type: string;
@@ -24,6 +24,24 @@ export const defaultFieldTypes: FieldType[] = [
     label: 'Text',
     description: 'Small or long text like title or description',
     icon: <Text className="h-5 w-5" />,
+  },
+  {
+    type: 'textarea',
+    label: 'Textarea',
+    description: 'Long text like excerpt or summary',
+    icon: <FileText className="h-5 w-5" />,
+  },
+  {
+    type: 'excerpt',
+    label: 'Excerpt',
+    description: 'A short summary used in lists and cards',
+    icon: <FileText className="h-5 w-5" />,
+  },
+  {
+    type: 'url',
+    label: 'URL',
+    description: 'A link (https://...)',
+    icon: <Link2 className="h-5 w-5" />,
   },
   {
     type: 'boolean',
@@ -50,6 +68,12 @@ export const defaultFieldTypes: FieldType[] = [
     icon: <Hash className="h-5 w-5" />,
   },
   {
+    type: 'decimal',
+    label: 'Decimal',
+    description: 'Numbers with decimals (price, rating, etc.)',
+    icon: <DollarSign className="h-5 w-5" />,
+  },
+  {
     type: 'email',
     label: 'Email',
     description: 'Email field with validations format',
@@ -58,14 +82,38 @@ export const defaultFieldTypes: FieldType[] = [
   {
     type: 'date',
     label: 'Date',
-    description: 'A date picker with hours, minutes and seconds',
+    description: 'A calendar date picker',
     icon: <Calendar className="h-5 w-5" />,
+  },
+  {
+    type: 'datetime',
+    label: 'Date & time',
+    description: 'A date-time picker (with time)',
+    icon: <CalendarClock className="h-5 w-5" />,
+  },
+  {
+    type: 'time',
+    label: 'Time',
+    description: 'A time picker (HH:mm)',
+    icon: <Clock className="h-5 w-5" />,
   },
   {
     type: 'password',
     label: 'Password',
     description: 'Password field with encryption',
     icon: <Lock className="h-5 w-5" />,
+  },
+  {
+    type: 'image',
+    label: 'Image',
+    description: 'Single image upload',
+    icon: <Image className="h-5 w-5" />,
+  },
+  {
+    type: 'gallery',
+    label: 'Gallery',
+    description: 'Multiple images/media',
+    icon: <Images className="h-5 w-5" />,
   },
   {
     type: 'media',

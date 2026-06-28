@@ -58,7 +58,7 @@ function Input({ className, type: originalType, onChange: onChangeProp, leftIcon
   // Automatic logical placement: treat `leftIcon` as the logical "start" icon
   // and `rightIcon` as the logical "end" icon. In RTL start/end are mirrored
   // to physical right/left automatically.
-  let startIconNode = leftIcon ?? null;
+  const startIconNode = leftIcon ?? null;
   let endIconNode = rightIcon ?? null;
 
   // Password toggle occupies the logical end side; clear decorative icon there

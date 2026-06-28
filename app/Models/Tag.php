@@ -3,21 +3,21 @@
 namespace App\Models;
 
 use App\Traits\Translatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use OwenIt\Auditing\Contracts\Auditable;
 
 class Tag extends Model implements Auditable
 {
-    use HasFactory, Translatable, \OwenIt\Auditing\Auditable;
+    use HasFactory, \OwenIt\Auditing\Auditable, Translatable;
 
     protected $fillable = [
         'name',
         'slug',
+        'content_type',
         'parent_id',
         'order',
         'created_by',
@@ -48,21 +48,6 @@ class Tag extends Model implements Auditable
     }
 
     /**
-     * The posts that belong to the tag.
-     * This is the relationship used by sync().
-     */
-    public function posts(): BelongsToMany
-    {
-        return $this->belongsToMany(
-                        Post::class,
-                        'post_tags', // Pivot table name
-                        'tag_id',
-                        'post_id'
-                    )
-                    ->using(PostTag::class);
-    }
-
-    /**
      * Get all content that belongs to this tag (polymorphic).
      */
     public function content()
@@ -77,6 +62,14 @@ class Tag extends Model implements Auditable
     }
 
     /**
+     * Alias for content() to support legacy controllers.
+     */
+    public function posts()
+    {
+        return $this->content();
+    }
+
+    /**
      * Get content by specific content type.
      */
     public function contentByType($contentType)
@@ -88,8 +81,8 @@ class Tag extends Model implements Auditable
             'tag_id',
             'taggable_id'
         )
-        ->using(ContentTag::class)
-        ->where('content_type', $contentType);
+            ->using(ContentTag::class)
+            ->where('content_type', $contentType);
     }
 
     /**

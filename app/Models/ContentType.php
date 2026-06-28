@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use App\Traits\HasFrontendUrl;
+use App\Traits\Translatable;
 use OwenIt\Auditing\Contracts\Auditable;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Cache;
@@ -17,7 +18,14 @@ use Illuminate\Support\Str;
 
 class ContentType extends Model implements Auditable
 {
-    use HasFactory, HasFrontendUrl, \OwenIt\Auditing\Auditable, SoftDeletes;
+    use HasFactory, HasFrontendUrl, \OwenIt\Auditing\Auditable, SoftDeletes, Translatable;
+
+    protected $translatable = [
+        'name',
+        'singular_name',
+        'plural_name',
+        'description',
+    ];
 
     protected $fillable = [
         'name',

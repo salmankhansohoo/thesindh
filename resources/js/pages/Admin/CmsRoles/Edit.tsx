@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
+import { ModernToggle } from '@/components/ui/modern-toggle';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -200,7 +200,7 @@ export default function CmsRoleEdit({ role, availablePermissions, contentTypeAct
                   <div className="space-y-2">
                     <Label htmlFor="is_active">Status</Label>
                     <div className="flex items-center space-x-2">
-                      <Switch
+                      <ModernToggle
                         id="is_active"
                         checked={data.is_active}
                         onCheckedChange={(checked) => setData('is_active', checked)}

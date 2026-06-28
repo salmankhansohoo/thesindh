@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { router } from '@inertiajs/react';
+import { getTranslation } from '@/utils/translation';
 
 interface Language {
     id: number;
@@ -40,11 +42,6 @@ export function LanguageProvider({
     const [direction, setDirection] = useState<'ltr' | 'rtl'>(initialLanguage?.is_rtl ? 'rtl' : 'ltr');
     const [translations, setTranslations] = useState<Record<string, string>>(initialTranslations);
 
-    console.log('LanguageProvider initialized with:', {
-        currentLanguage,
-        languages
-    }, direction, translations)
-
     useEffect(() => {
         // Set initial language data if provided
         if (initialLanguage) {
@@ -70,6 +67,9 @@ export function LanguageProvider({
             // Update HTML element attributes - always set to ensure correctness
             // Use requestAnimationFrame to ensure DOM is ready
             requestAnimationFrame(() => {
+                // Skip DOM updates on auth pages — they enforce their own lang/dir
+                if (document.body.hasAttribute('data-auth-page')) return;
+
                 if (document.documentElement.getAttribute('dir') !== expectedDir) {
                     document.documentElement.setAttribute('dir', expectedDir);
                 }
@@ -105,6 +105,9 @@ export function LanguageProvider({
         const expectedLang = currentLanguage.code;
 
         const observer = new MutationObserver((mutations) => {
+            // Do not override dir/lang on auth pages — they manage their own document attributes
+            if (document.body.hasAttribute('data-auth-page')) return;
+
             mutations.forEach((mutation) => {
                 if (mutation.type === 'attributes' && mutation.target === document.documentElement) {
                     if (mutation.attributeName === 'dir') {
@@ -134,44 +137,50 @@ export function LanguageProvider({
     }, [currentLanguage]);
 
     const switchLanguage = async (langCode: string): Promise<void> => {
+        if (langCode === currentLanguage?.code) {
+            return;
+        }
         try {
-            // Add loading class
             document.body.classList.add('language-switching');
 
-            const response = await fetch(`${window.location.pathname}?lang=${langCode}`, {
+            const url = new URL(window.location.href);
+            url.searchParams.set('lang', langCode);
+
+            const response = await fetch(url.toString(), {
                 method: 'GET',
+                credentials: 'same-origin',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json',
+                    Accept: 'application/json',
                 },
             });
 
-            if (response.ok) {
-                // Find the new language
-                const newLanguage = languages.find(lang => lang.code === langCode);
-                if (newLanguage) {
-                    setCurrentLanguage(newLanguage);
-                    setDirection(newLanguage.is_rtl ? 'rtl' : 'ltr');
-                }
-
-                // Reload the page to get fresh translations
-                window.location.reload();
+            if (!response.ok) {
+                throw new Error(`Language switch failed: ${response.status}`);
             }
+
+            // Session locale is set in LanguageMiddleware; re-fetch this page via Inertia (no full document reload).
+            // router.reload() omits preserveScroll in v2 types; visiting the same URL preserves scroll position.
+            const path = `${window.location.pathname}${window.location.search}`;
+            router.visit(path, {
+                preserveScroll: true,
+                replace: true,
+                onFinish: () => {
+                    document.body.classList.remove('language-switching');
+                },
+            });
         } catch (error) {
             console.error('Failed to switch language:', error);
-        } finally {
-            // Remove loading class
             document.body.classList.remove('language-switching');
         }
     };
 
     const translate = (key: string, fallback?: string, replacements: Record<string, string> = {}): string => {
-        let translation = translations[key] || fallback || key;
-
-        // If translation is an object, return the fallback or key instead
-        if (typeof translation !== 'string') {
-            translation = fallback || key;
-        }
+        let translation = getTranslation(
+            translations as Record<string, unknown>,
+            key,
+            fallback || key,
+        );
 
         // Replace placeholders
         Object.entries(replacements).forEach(([placeholder, value]) => {

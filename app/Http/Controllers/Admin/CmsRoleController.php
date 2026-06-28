@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -21,17 +22,23 @@ class CmsRoleController extends Controller
      */
     public function index(): Response
     {
-        $roles = CmsRole::with(['createdBy', 'updatedBy'])
+        $roles = CmsRole::with(['createdBy', 'updatedBy', 'permissions'])
             ->withCount(['users', 'permissions'])
-            ->orderBy('created_at', 'desc')
+            ->orderBy('level', 'asc')
+            ->orderBy('sort_order', 'asc')
+            ->orderBy('created_at', 'asc')
             ->get()
             ->map(function ($role) {
                 return [
                     'id' => $role->id,
                     'name' => $role->name,
+                    'slug' => $role->slug,
                     'description' => $role->description,
+                    'color' => $role->color,
+                    'level' => $role->level,
                     'users_count' => $role->users_count,
                     'permissions_count' => $role->permissions_count,
+                    'permission_slugs' => $role->permissions->pluck('slug')->toArray(),
                     'is_system_role' => $role->is_system_role,
                     'is_active' => $role->is_active,
                     'created_at' => $role->created_at,
@@ -82,8 +89,16 @@ class CmsRoleController extends Controller
             'is_active' => 'boolean',
         ]);
 
+        $slug = Str::slug($validated['name']);
+        $baseSlug = $slug;
+        $counter = 1;
+        while (CmsRole::where('slug', $slug)->exists()) {
+            $slug = $baseSlug . '-' . $counter++;
+        }
+
         $role = CmsRole::create([
             'name' => $validated['name'],
+            'slug' => $slug,
             'description' => $validated['description'],
             'content_type_permissions' => $validated['content_type_permissions'] ?? [],
             'is_system_role' => false,

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { ArrowLeft, Save, Eye, Columns, Link as LinkIcon, Plus, FileText } from 'lucide-react';
+import { ArrowLeft, Save, Eye, Columns, Link as LinkIcon, Copy, Plus, FileText } from 'lucide-react';
 import ContentSidebarLayout from '@/layouts/content-sidebar-layout';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -20,17 +20,27 @@ import JSONField from './partials/fields/json';
 import RichTextareaBlocksField from './partials/fields/richtextarea-blocks';
 import RichTextareaMarkdownField from './partials/fields/richtextarea-markdown';
 import ContentTypeSidebar from './partials/sidebar';
+import { CategoryPicker } from '@/components/CategoryPicker';
+import { TagPicker } from '@/components/TagPicker';
 
 interface Props {
   contentType: any;
   fields: any[];
   entry: any;
   contentTypes: any;
+  categories?: any[];
+  tags?: any[];
+  selectedCategoryIds?: number[];
+  selectedTagIds?: number[];
   auth: any;
 }
 
-export default function SingleIndex({ contentType, fields, entry, contentTypes, auth }: Props) {
-  const [formData, setFormData] = useState<Record<string, any>>(entry || {});
+export default function SingleIndex({ contentType, fields, entry, contentTypes, auth, categories, tags, selectedCategoryIds, selectedTagIds }: Props) {
+  const [formData, setFormData] = useState<Record<string, any>>({
+    ...(entry || {}),
+    category_ids: selectedCategoryIds || [],
+    tag_ids: selectedTagIds || [],
+  });
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<'draft' | 'published'>(entry?.status || 'draft');
   const [isSlugEditing, setIsSlugEditing] = useState(false);
@@ -150,28 +160,57 @@ export default function SingleIndex({ contentType, fields, entry, contentTypes, 
                 placeholder={`Enter ${field.name.toLowerCase()}`}
               />
               
-              {/* Inline URL with editable slug */}
+              {/* Inline URL with editable slug — LTR so layout matches under RTL page direction */}
               <div className="space-y-2">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="text-muted-foreground flex items-center gap-1">
-                    <LinkIcon className="h-3 w-3" />
-                    Public URL: {window.location.origin}/{contentType.frontend_slug || contentType.api_id}/
-                  </span>
-                  <div className="relative flex-1">
-                    <Input
-                      type="text"
-                      value={slugValue}
-                      onChange={(e) => handleSlugChange(e.target.value)}
-                      placeholder="your-slug"
-                      className="h-8 text-sm"
-                      readOnly={!isSlugEditing}
-                      onClick={() => !isSlugEditing && setIsSlugEditing(true)}
-                    />
-                    {!isSlugEditing && (
-                      <div className="absolute inset-0 bg-gray-100 dark:bg-gray-800 rounded-md flex items-center px-3 text-sm text-muted-foreground cursor-pointer" onClick={() => setIsSlugEditing(true)}>
-                        {slugValue || 'Click to edit slug'}
-                      </div>
-                    )}
+                <div dir="ltr" className="text-left">
+                  <div className="flex flex-row items-center gap-2 text-xs">
+                    <span className="text-muted-foreground flex shrink-0 items-center gap-1 whitespace-nowrap">
+                      <LinkIcon className="h-3 w-3" />
+                      Public URL: {window.location.origin}/{contentType.frontend_slug || contentType.api_id}/
+                    </span>
+                    <div className="relative min-w-0 flex-1">
+                      <Input
+                        type="text"
+                        value={slugValue}
+                        onChange={(e) => handleSlugChange(e.target.value)}
+                        placeholder="your-slug"
+                        className="h-8 text-left text-sm"
+                        readOnly={!isSlugEditing}
+                        onClick={() => !isSlugEditing && setIsSlugEditing(true)}
+                      />
+                      {!isSlugEditing && (
+                        <div
+                          className="absolute inset-0 flex items-center rounded-md bg-gray-100 px-3 text-left text-sm text-muted-foreground cursor-pointer dark:bg-gray-800"
+                          onClick={() => setIsSlugEditing(true)}
+                        >
+                          {slugValue || 'Click to edit slug'}
+                        </div>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+                      title="Copy public URL"
+                      onClick={async () => {
+                        const segment = String(slugValue ?? '')
+                          .trim()
+                          .replace(/^\/+/, '')
+                          .replace(/\/+$/, '');
+                        const base = `${window.location.origin}/${contentType.frontend_slug || contentType.api_id}`;
+                        const url = segment ? `${base}/${segment}` : base;
+                        try {
+                          await navigator.clipboard.writeText(url);
+                          toast.success('URL copied to clipboard');
+                        } catch {
+                          toast.error('Could not copy URL');
+                        }
+                      }}
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      <span className="sr-only">Copy public URL</span>
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -185,16 +224,26 @@ export default function SingleIndex({ contentType, fields, entry, contentTypes, 
         return <BooleanField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
       case 'number':
         return <NumberField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
+      case 'decimal':
+        return <NumberField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
       case 'email':
         return <EmailField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
+      case 'url':
+        return <TextField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
       case 'date':
-        return <DatepickerField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} showTimeSelect />;
+        return <DatepickerField key={field.api_id} value={String(value ?? '')} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} showTimeSelect={false} />;
+      case 'datetime':
+        return <DatepickerField key={field.api_id} value={String(value ?? '')} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} showTimeSelect />;
+      case 'time':
+        return <TextField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
       case 'password':
         return <PasswordField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
       case 'image':
         return <MediaField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} allowMultiple={field.options?.multiple !== false} />;
       case 'media':
         return <MediaField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} allowMultiple={field.options?.multiple !== false} />;
+      case 'gallery':
+        return <MediaField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} allowMultiple />;
       case 'enumeration':
         return <EnumerationField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} options={field.options?.values || []} multiple={field.options?.multiple} />;
       case 'json':
@@ -253,26 +302,51 @@ export default function SingleIndex({ contentType, fields, entry, contentTypes, 
         </div>
         
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={(e) => handleSubmit(e, 'draft')}
-            disabled={saving}
-          >
-            <FileText className="h-4 w-4 mr-2" />
-            <span className="hidden sm:inline">{saving ? 'Saving...' : 'Save as Draft'}</span>
-            <span className="sm:hidden">{saving ? 'Saving...' : 'Draft'}</span>
-          </Button>
+          {status === 'published' ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={(e) => handleSubmit(e, 'draft')}
+              disabled={saving}
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">{saving ? 'Saving...' : 'Draft'}</span>
+              <span className="sm:hidden">{saving ? '...' : 'Draft'}</span>
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={(e) => handleSubmit(e, 'draft')}
+              disabled={saving}
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">{saving ? 'Saving...' : 'Save as Draft'}</span>
+              <span className="sm:hidden">{saving ? '...' : 'Save Draft'}</span>
+            </Button>
+          )}
 
-          <Button
-            size="sm"
-            onClick={(e) => handleSubmit(e, 'published')}
-            disabled={saving}
-          >
-            <Save className="h-4 w-4 mr-2" />
-            <span className="hidden sm:inline">{saving ? 'Publishing...' : 'Publish'}</span>
-            <span className="sm:hidden">{saving ? 'Publishing...' : 'Publish'}</span>
-          </Button>
+          {status === 'draft' ? (
+            <Button
+              size="sm"
+              onClick={(e) => handleSubmit(e, 'published')}
+              disabled={saving}
+            >
+              <Save className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">{saving ? 'Publishing...' : 'Publish'}</span>
+              <span className="sm:hidden">{saving ? '...' : 'Publish'}</span>
+            </Button>
+          ) : (
+             <Button
+              size="sm"
+              onClick={(e) => handleSubmit(e, 'published')}
+              disabled={saving}
+            >
+              <Save className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">{saving ? 'Updating...' : 'Update'}</span>
+              <span className="sm:hidden">{saving ? '...' : 'Update'}</span>
+            </Button>
+          )}
 
           {isUpdating && (
             <Button variant="outline" asChild size="sm">
@@ -304,15 +378,72 @@ export default function SingleIndex({ contentType, fields, entry, contentTypes, 
         </div>
       </div>
 
-      {/* Content Form */}
-      <div className="border border-muted-foreground/10 bg-white dark:bg-neutral-900 p-3 sm:p-4 lg:p-6 rounded-md">
-        <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
-          {contentType.fields && contentType.fields.length > 0 ? (
-            contentType.fields.map(renderField)
-          ) : (
-            <div className="text-muted-foreground text-sm">No fields defined for this content type.</div>
+      {/* Content Form & Sidebar Grid */}
+      <div className="grid gap-4 lg:gap-6 lg:grid-cols-[1fr_320px] mt-6">
+        {/* Main Content Form */}
+        <div className="space-y-6 order-1 lg:order-1">
+          <div className="border border-muted-foreground/10 bg-white dark:bg-neutral-900 p-3 sm:p-4 lg:p-6 rounded-md shadow-sm">
+            <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
+              {contentType.fields && contentType.fields.length > 0 ? (
+                contentType.fields.map(renderField)
+              ) : (
+                <div className="text-muted-foreground text-sm">No fields defined for this content type.</div>
+              )}
+            </form>
+          </div>
+        </div>
+
+        {/* Right Sidebar - Taxonomies & Metadata */}
+        <div className="space-y-4 order-2 lg:order-2">
+          {/* Categories Card - Modern */}
+          {contentType.supports_categories && categories && (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+              <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 uppercase tracking-wide">Categories</h3>
+              </div>
+              <div className="p-3 sm:p-4">
+                <CategoryPicker
+                  categories={categories}
+                  selectedIds={formData.category_ids || []}
+                  onChange={(ids) => handleFieldValueChange('category_ids', ids)}
+                  placeholder="Select categories"
+                />
+              </div>
+            </div>
           )}
-        </form>
+
+          {/* Tags Card - Modern */}
+          {contentType.supports_tags && tags && (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+              <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 uppercase tracking-wide">Tags</h3>
+              </div>
+              <div className="p-3 sm:p-4">
+                <TagPicker
+                  tags={tags}
+                  selectedIds={formData.tag_ids || []}
+                  onChange={(ids) => handleFieldValueChange('tag_ids', ids)}
+                  placeholder="Select tags"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Metadata Info Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+            <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+              <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 uppercase tracking-wide">Information</h3>
+            </div>
+            <div className="p-3 sm:p-4 space-y-3">
+              <div>
+                <Label className="text-xs font-medium text-slate-600 dark:text-slate-400 uppercase tracking-wide">Last Updated</Label>
+                <p className="text-xs text-slate-900 dark:text-slate-100 mt-1 font-medium italic">
+                  {entry?.updated_at ? new Date(entry.updated_at).toLocaleString() : 'Never'}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </ContentSidebarLayout>
   );

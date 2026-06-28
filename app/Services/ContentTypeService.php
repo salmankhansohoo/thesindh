@@ -4,9 +4,9 @@ namespace App\Services;
 
 use App\Models\ContentType;
 use App\Models\ContentTypeField;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
 class ContentTypeService
@@ -25,7 +25,7 @@ class ContentTypeService
             }
 
             // Generate table name
-            $data['table_name'] = 'content_' . $data['api_id'];
+            $data['table_name'] = 'content_'.$data['api_id'];
 
             // Create content type
             $contentType = ContentType::create([
@@ -47,7 +47,7 @@ class ContentTypeService
             ]);
 
             // Create fields
-            if (!empty($data['fields'])) {
+            if (! empty($data['fields'])) {
                 foreach ($data['fields'] as $index => $fieldData) {
                     $this->createField($contentType, $fieldData, $index);
                 }
@@ -171,6 +171,9 @@ class ContentTypeService
 
             // Standard tracking fields
             $table->enum('status', ['draft', 'trash', 'published', 'archived'])->default('draft');
+            $table->boolean('is_featured')->default(false);
+            $table->unsignedBigInteger('view_count')->default(0);
+            $table->string('comments_override', 16)->nullable();
             $table->json('seo_settings')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();
@@ -185,6 +188,7 @@ class ContentTypeService
 
             // Indexes
             $table->index('status');
+            $table->index('is_featured');
             $table->index('published_at');
         });
     }
@@ -194,14 +198,18 @@ class ContentTypeService
      */
     private function updateDynamicTable(ContentType $contentType): void
     {
-        if (!Schema::hasTable($contentType->table_name)) {
+        if (! Schema::hasTable($contentType->table_name)) {
             $this->createDynamicTable($contentType);
+
             return;
         }
 
+        // ── Ensure all system columns exist (idempotent) ───────────────────
+        $this->ensureSystemColumns($contentType->table_name);
+
         // Get existing columns
         $existingColumns = Schema::getColumnListing($contentType->table_name);
-        $systemColumns = ['id', 'status', 'created_by', 'updated_by', 'published_at', 'published_by', 'created_at', 'updated_at'];
+        $systemColumns = ['id', 'status', 'is_featured', 'view_count', 'comments_override', 'seo_settings', 'created_by', 'updated_by', 'published_at', 'published_by', 'created_at', 'updated_at'];
         $currentFieldColumns = array_diff($existingColumns, $systemColumns);
 
         // Get new field columns
@@ -209,7 +217,7 @@ class ContentTypeService
 
         // Drop columns that are no longer needed
         $columnsToRemove = array_diff($currentFieldColumns, $newFieldColumns);
-        if (!empty($columnsToRemove)) {
+        if (! empty($columnsToRemove)) {
             Schema::table($contentType->table_name, function ($table) use ($columnsToRemove) {
                 $table->dropColumn($columnsToRemove);
             });
@@ -217,7 +225,7 @@ class ContentTypeService
 
         // Add new columns
         $columnsToAdd = array_diff($newFieldColumns, $currentFieldColumns);
-        if (!empty($columnsToAdd)) {
+        if (! empty($columnsToAdd)) {
             Schema::table($contentType->table_name, function ($table) use ($contentType, $columnsToAdd) {
                 foreach ($contentType->contentTypeFields as $field) {
                     if (in_array($field->api_id, $columnsToAdd)) {
@@ -235,6 +243,64 @@ class ContentTypeService
     {
         if (Schema::hasTable($contentType->table_name)) {
             Schema::dropIfExists($contentType->table_name);
+        }
+    }
+
+    /**
+     * Ensure every required system column exists on a content-type table.
+     * This is idempotent — safe to call on every content-type save.
+     */
+    private function ensureSystemColumns(string $tableName): void
+    {
+        $required = [
+            'is_featured'      => fn ($t) => $t->boolean('is_featured')->default(false),
+            'view_count'       => fn ($t) => $t->unsignedBigInteger('view_count')->default(0),
+            'comments_override'=> fn ($t) => $t->string('comments_override', 16)->nullable(),
+            'seo_settings'     => fn ($t) => $t->json('seo_settings')->nullable(),
+            'created_by'       => fn ($t) => $t->unsignedBigInteger('created_by')->nullable(),
+            'updated_by'       => fn ($t) => $t->unsignedBigInteger('updated_by')->nullable(),
+            'published_at'     => fn ($t) => $t->timestamp('published_at')->nullable(),
+            'published_by'     => fn ($t) => $t->unsignedBigInteger('published_by')->nullable(),
+        ];
+
+        $missing = array_filter(
+            $required,
+            fn ($_, $col) => ! Schema::hasColumn($tableName, $col),
+            ARRAY_FILTER_USE_BOTH
+        );
+
+        if (empty($missing)) {
+            return;
+        }
+
+        Schema::table($tableName, function ($table) use ($missing) {
+            foreach ($missing as $callback) {
+                $callback($table);
+            }
+        });
+
+        // Foreign keys for user-reference columns (ignore if already exists)
+        foreach (['created_by', 'updated_by', 'published_by'] as $fkCol) {
+            if (! isset($missing[$fkCol])) {
+                continue;
+            }
+            try {
+                Schema::table($tableName, function ($table) use ($fkCol) {
+                    $table->foreign($fkCol)->references('id')->on('users')->onDelete('set null');
+                });
+            } catch (\Throwable) {
+                // Already exists — safe to ignore
+            }
+        }
+
+        if (isset($missing['published_at'])) {
+            try {
+                Schema::table($tableName, function ($table) {
+                    $table->index('published_at');
+                });
+            } catch (\Throwable) {
+                // Already exists — safe to ignore
+            }
         }
     }
 
@@ -310,9 +376,9 @@ class ContentTypeService
                 $column = $table->unsignedBigInteger($field->api_id);
                 if (isset($field->options['target_table'])) {
                     $table->foreign($field->api_id)
-                          ->references('id')
-                          ->on($field->options['target_table'])
-                          ->onDelete('set null');
+                        ->references('id')
+                        ->on($field->options['target_table'])
+                        ->onDelete('set null');
                 }
                 break;
 
@@ -331,7 +397,7 @@ class ContentTypeService
         }
 
         if ($column) {
-            if (!$field->is_required) {
+            if (! $field->is_required) {
                 $column->nullable();
             }
 
@@ -363,30 +429,34 @@ class ContentTypeService
             case 'textarea':
                 $rules[] = 'string';
                 if (isset($field->options['max_length'])) {
-                    $rules[] = 'max:' . $field->options['max_length'];
+                    $rules[] = 'max:'.$field->options['max_length'];
                 }
                 if (isset($field->options['min_length'])) {
-                    $rules[] = 'min:' . $field->options['min_length'];
+                    $rules[] = 'min:'.$field->options['min_length'];
                 }
+                break;
+
+            case 'richtext':
+                $rules[] = 'string';
                 break;
 
             case 'number':
                 $rules[] = 'integer';
                 if (isset($field->options['min'])) {
-                    $rules[] = 'min:' . $field->options['min'];
+                    $rules[] = 'min:'.$field->options['min'];
                 }
                 if (isset($field->options['max'])) {
-                    $rules[] = 'max:' . $field->options['max'];
+                    $rules[] = 'max:'.$field->options['max'];
                 }
                 break;
 
             case 'decimal':
                 $rules[] = 'numeric';
                 if (isset($field->options['min'])) {
-                    $rules[] = 'min:' . $field->options['min'];
+                    $rules[] = 'min:'.$field->options['min'];
                 }
                 if (isset($field->options['max'])) {
-                    $rules[] = 'max:' . $field->options['max'];
+                    $rules[] = 'max:'.$field->options['max'];
                 }
                 break;
 
@@ -426,10 +496,14 @@ class ContentTypeService
                 }
                 break;
 
+            case 'gallery':
+                $rules[] = 'array';
+                break;
+
             case 'enumeration':
                 if (isset($field->options['values'])) {
                     $values = implode(',', $field->options['values']);
-                    $rules[] = 'in:' . $values;
+                    $rules[] = 'in:'.$values;
                 }
                 break;
 
@@ -442,17 +516,17 @@ class ContentTypeService
         // Handle unique validation
         if ($field->is_unique) {
             $contentType = $field->contentType;
-            $uniqueRule = 'unique:' . $contentType->table_name . ',' . $field->api_id;
+            $uniqueRule = 'unique:'.$contentType->table_name.','.$field->api_id;
 
             if ($isUpdate && $currentId) {
-                $uniqueRule .= ',' . $currentId;
+                $uniqueRule .= ','.$currentId;
             }
 
             $rules[] = $uniqueRule;
         }
 
         // Add custom validations
-        if (!empty($field->validations)) {
+        if (! empty($field->validations)) {
             $rules = array_merge($rules, $field->validations);
         }
 
