@@ -11,6 +11,7 @@ use App\Services\ContentManagerNeighborResolver;
 use App\Services\ContentManagerPublicChatPolicy;
 use App\Services\SeoService;
 use App\Services\UrlStructureService;
+use App\Services\UserContentVisibilityService;
 use App\Models\Category;
 use App\Models\Tag;
 use Carbon\Carbon;
@@ -34,18 +35,22 @@ class FrontendController extends Controller
 
     protected ContentManagerArticleDiscoveryResolver $contentManagerArticleDiscoveryResolver;
 
+    protected UserContentVisibilityService $userContentVisibility;
+
     public function __construct(
         UrlStructureService $urlService,
         SeoService $seoService,
         ContentManagerFrontendPresenter $contentManagerPresenter,
         ContentManagerNeighborResolver $contentManagerNeighborResolver,
         ContentManagerArticleDiscoveryResolver $contentManagerArticleDiscoveryResolver,
+        UserContentVisibilityService $userContentVisibility,
     ) {
         $this->urlService = $urlService;
         $this->seoService = $seoService;
         $this->contentManagerPresenter = $contentManagerPresenter;
         $this->contentManagerNeighborResolver = $contentManagerNeighborResolver;
         $this->contentManagerArticleDiscoveryResolver = $contentManagerArticleDiscoveryResolver;
+        $this->userContentVisibility = $userContentVisibility;
     }
 
     /**
@@ -165,6 +170,8 @@ class FrontendController extends Controller
                     ->orWhere($tableName . '.published_at', '<=', now());
             });
         }
+
+        $this->userContentVisibility->applyPublicAuthorFilter($query, $tableName);
     }
 
     protected function transformListingItems($paginator): array
@@ -891,6 +898,12 @@ class FrontendController extends Controller
             abort(404);
         }
 
+        if (! $isPreviewRequest && ! $isAdmin && $this->userContentVisibility->shouldHideAuthorContent(
+            isset($entry->created_by) ? (int) $entry->created_by : null
+        )) {
+            abort(404);
+        }
+
         // For preview requests, check if user has permission
         if ($isPreviewRequest && ! $isAdmin) {
             abort(403, 'You do not have permission to preview this content. Please log in as an administrator.');
@@ -1042,10 +1055,9 @@ class FrontendController extends Controller
             return collect([]);
         }
 
-        $query = DB::table($contentType->table_name)
-            ->whereNull('deleted_at')
-            ->where('status', 'published')
-            ->orderBy('published_at', 'desc');
+        $query = DB::table($contentType->table_name);
+        $this->applyPublicVisibleCollectionConstraints($query, $contentType->table_name);
+        $query->orderBy('published_at', 'desc');
 
         // Handle search
         if ($request->has('search')) {

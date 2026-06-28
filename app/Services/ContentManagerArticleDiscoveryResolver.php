@@ -10,6 +10,10 @@ use Illuminate\Support\Str;
 
 class ContentManagerArticleDiscoveryResolver
 {
+    public function __construct(
+        protected UserContentVisibilityService $userContentVisibility,
+    ) {}
+
     /**
      * @return array{recent: list<array<string, mixed>>, popular: list<array<string, mixed>>, featured: list<array<string, mixed>>}
      */
@@ -30,6 +34,8 @@ class ContentManagerArticleDiscoveryResolver
         if (Schema::hasColumn($table, 'deleted_at')) {
             $publishedBase->whereNull('deleted_at');
         }
+
+        $this->userContentVisibility->applyPublicAuthorFilter($publishedBase, $table);
 
         $recent = (clone $publishedBase)
             ->orderByRaw('COALESCE(published_at, created_at) DESC')

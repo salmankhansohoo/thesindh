@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Enums\AccountStatus;
+use App\Enums\SuspendedContentVisibility;
 use App\Models\User;
 use App\Models\CmsRole;
 use App\Models\Permission;
 use App\Models\Team;
+use App\Services\UserAccountStatusService;
+use App\Services\UserContentVisibilityService;
 use App\Traits\HasPermissionChecking;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -53,12 +57,23 @@ class UserController extends Controller
             });
         }
 
+        if ($request->has('account_status')) {
+            $query->where('account_status', $request->get('account_status'));
+        }
+
         $users = $query->orderBy('name')
             ->paginate(20);
 
+        $pendingUsersCount = User::where('account_status', AccountStatus::Pending->value)->count();
+
         return Inertia::render('Admin/Users/Index', [
             'users' => $users,
-            'filters' => $request->only(['search', 'role', 'team']),
+            'filters' => $request->only(['search', 'role', 'team', 'account_status']),
+            'pendingUsersCount' => $pendingUsersCount,
+            'accountStatuses' => AccountStatus::toSelectOptions(),
+            'suspendedContentVisibilities' => SuspendedContentVisibility::toSelectOptions(),
+            'defaultSuspendedContentVisibility' => app(UserContentVisibilityService::class)->defaultVisibility()->value,
+            'canManageSuspendedContentVisibility' => $this->canManageSuspendedContentVisibility(),
             'roles' => CmsRole::active()->get(['id', 'name', 'slug']),
             'teams' => Team::active()->get(['id', 'name', 'slug']),
         ]);
@@ -103,6 +118,9 @@ class UserController extends Controller
             'last_name' => $validated['last_name'] ?? null,
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
+            'account_status' => AccountStatus::Approved->value,
+            'approved_at' => now(),
+            'approved_by' => Auth::id(),
             'created_by' => Auth::id(),
         ]);
 
@@ -157,6 +175,10 @@ class UserController extends Controller
             'available_roles' => CmsRole::active()->orderBy('name')->get(['id', 'name', 'slug', 'color']),
             'available_permissions' => Permission::active()->orderBy('group')->orderBy('name')->get(['id', 'name', 'slug', 'group']),
             'available_teams' => Team::active()->orderBy('name')->get(['id', 'name', 'slug']),
+            'accountStatuses' => AccountStatus::toSelectOptions(),
+            'suspendedContentVisibilities' => SuspendedContentVisibility::toSelectOptions(),
+            'defaultSuspendedContentVisibility' => app(UserContentVisibilityService::class)->defaultVisibility()->value,
+            'canManageSuspendedContentVisibility' => $this->canManageSuspendedContentVisibility(),
         ]);
     }
 
@@ -391,5 +413,108 @@ class UserController extends Controller
 
         return redirect()->back()
             ->with('success', 'Permission denied successfully.');
+    }
+
+    public function approve(User $user)
+    {
+        $this->checkPermission(['edit-users']);
+
+        app(UserAccountStatusService::class)->approve($user, Auth::id());
+
+        return redirect()->back()
+            ->with('success', 'User approved successfully.');
+    }
+
+    public function reject(Request $request, User $user)
+    {
+        $this->checkPermission(['edit-users']);
+
+        if ($user->id === 1) {
+            return redirect()->back()
+                ->with('error', 'This user cannot be rejected.');
+        }
+
+        $validated = $request->validate([
+            'content_visibility' => ['nullable', 'in:'.implode(',', SuspendedContentVisibility::values())],
+        ]);
+
+        $visibility = isset($validated['content_visibility'])
+            ? SuspendedContentVisibility::from($validated['content_visibility'])
+            : null;
+
+        if ($visibility && ! $this->canManageSuspendedContentVisibility()) {
+            abort(403, 'Only super administrators can control publication visibility.');
+        }
+
+        app(UserAccountStatusService::class)->reject($user, $visibility, Auth::id());
+
+        return redirect()->back()
+            ->with('success', 'User registration rejected.');
+    }
+
+    public function suspend(Request $request, User $user)
+    {
+        $this->checkPermission(['edit-users']);
+
+        if ($user->id === 1) {
+            return redirect()->back()
+                ->with('error', 'This user cannot be suspended.');
+        }
+
+        $validated = $request->validate([
+            'content_visibility' => ['nullable', 'in:'.implode(',', SuspendedContentVisibility::values())],
+        ]);
+
+        $visibility = isset($validated['content_visibility'])
+            ? SuspendedContentVisibility::from($validated['content_visibility'])
+            : null;
+
+        if ($visibility && ! $this->canManageSuspendedContentVisibility()) {
+            abort(403, 'Only super administrators can control publication visibility.');
+        }
+
+        app(UserAccountStatusService::class)->suspend($user, $visibility, Auth::id());
+
+        return redirect()->back()
+            ->with('success', 'User suspended successfully.');
+    }
+
+    public function unsuspend(User $user)
+    {
+        $this->checkPermission(['edit-users']);
+
+        app(UserAccountStatusService::class)->unsuspend($user, Auth::id());
+
+        return redirect()->back()
+            ->with('success', 'User restored successfully.');
+    }
+
+    public function updateContentVisibility(Request $request, User $user)
+    {
+        $this->checkPermission(['edit-users']);
+
+        if (! $this->canManageSuspendedContentVisibility()) {
+            abort(403, 'Only super administrators can control publication visibility.');
+        }
+
+        $validated = $request->validate([
+            'content_visibility' => ['required', 'in:'.implode(',', SuspendedContentVisibility::values())],
+        ]);
+
+        app(UserAccountStatusService::class)->updateContentVisibility(
+            $user,
+            SuspendedContentVisibility::from($validated['content_visibility']),
+            Auth::id()
+        );
+
+        return redirect()->back()
+            ->with('success', 'Publication visibility updated successfully.');
+    }
+
+    protected function canManageSuspendedContentVisibility(): bool
+    {
+        $actor = Auth::user();
+
+        return $actor && ($actor->id === 1 || $actor->hasRole('super-admin'));
     }
 }

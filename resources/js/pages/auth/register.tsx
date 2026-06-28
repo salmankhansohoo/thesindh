@@ -1,5 +1,5 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
-import { LoaderCircle, User, Mail, Lock, ArrowRight, Heart, Shield } from 'lucide-react';
+import { LoaderCircle, User, Mail, Lock, ArrowRight, Heart } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
 import InputError from '@/components/input-error';
@@ -149,7 +149,7 @@ export default function Register() {
                             onChange={(e) => setData('password_confirmation', e.target.value)}
                             disabled={processing}
                             placeholder={t('auth.register.password_confirm_placeholder', 'Confirm your password')}
-                            leftIcon={<Shield className="h-5 w-5" />}
+                            leftIcon={<Lock className="h-5 w-5" />}
                             className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                         />
                         <InputError message={errors.password_confirmation} />
@@ -157,7 +157,7 @@ export default function Register() {
 
                     {/* Terms Agreement */}
                     <div className="p-4 rounded-xl bg-muted/30 border border-border/50 backdrop-blur-sm">
-                        <div className="flex items-start space-x-3">
+                        <div className="flex items-start gap-3">
                             <div className="flex-shrink-0 mt-0.5">
                                 <div className="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center">
                                     <Heart className="w-3 h-3 text-primary" />
@@ -165,10 +165,15 @@ export default function Register() {
                             </div>
                             <div className="text-sm text-muted-foreground leading-relaxed">
                                 <p>
-                                    {t('auth.register.terms_text', 'By creating an account, you agree to our :terms and :privacy.', {
-                                        terms: t('auth.register.terms', 'Terms of Service'),
-                                        privacy: t('auth.register.privacy', 'Privacy Policy'),
-                                    })}
+                                    {t('auth.register.terms_prefix', 'By creating an account, you agree to our')}{' '}
+                                    <a href="/terms-of-service" className="font-medium text-primary hover:text-primary/80 underline-offset-2 hover:underline">
+                                        {t('auth.register.terms', 'Terms of Service')}
+                                    </a>{' '}
+                                    {t('auth.register.terms_and', 'and')}{' '}
+                                    <a href="/privacy-policy" className="font-medium text-primary hover:text-primary/80 underline-offset-2 hover:underline">
+                                        {t('auth.register.privacy', 'Privacy Policy')}
+                                    </a>
+                                    .
                                 </p>
                             </div>
                         </div>

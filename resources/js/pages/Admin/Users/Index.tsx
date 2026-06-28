@@ -6,11 +6,15 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Edit, Eye, UserPlus, Users as UsersIcon, Trash2 } from 'lucide-react';
+import { Edit, Eye, UserPlus, Users as UsersIcon, Trash2, Check, X, Clock, ShieldOff, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { type BreadcrumbItem, type User as AuthUser } from '@/types';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { motion } from 'framer-motion';
+import { AccountStatusBadge } from '@/components/Admin/AccountStatusBadge';
+import { ACCOUNT_STATUS, SUSPENDED_CONTENT_VISIBILITY } from '@/constants/userAccount';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface Role {
   id: number;
@@ -23,11 +27,20 @@ interface Team {
   name: string;
 }
 
+interface StatusOption {
+  value: string;
+  label: string;
+  description: string;
+  colorClass?: string;
+}
+
 interface User {
   id: number;
   name: string;
   email: string;
   email_verified_at: string | null;
+  account_status?: 'pending' | 'approved' | 'rejected' | 'suspended';
+  suspended_content_visibility?: 'visible' | 'hidden' | null;
   avatar?: string;
   roles: Role[];
   teams: Team[];
@@ -43,11 +56,25 @@ interface Props {
     per_page: number;
     total: number;
   };
+  pendingUsersCount?: number;
+  accountStatuses?: StatusOption[];
+  suspendedContentVisibilities?: StatusOption[];
+  defaultSuspendedContentVisibility?: string;
+  canManageSuspendedContentVisibility?: boolean;
   auth: { user: AuthUser };
 }
 
-export default function UsersIndex({ users, auth }: Props) {
+export default function UsersIndex({
+  users,
+  pendingUsersCount = 0,
+  defaultSuspendedContentVisibility = SUSPENDED_CONTENT_VISIBILITY.VISIBLE,
+  canManageSuspendedContentVisibility = false,
+  suspendedContentVisibilities = [],
+  auth,
+}: Props) {
   const { t } = useTranslation();
+  
+  const canApproveUsers = auth.user.permissions?.includes('edit-users') ?? false;
   
   const breadcrumbs: BreadcrumbItem[] = [
     { title: t('dashboard', 'Dashboard'), href: route('admin.dashboard') },
@@ -57,6 +84,18 @@ export default function UsersIndex({ users, auth }: Props) {
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; user: User | null }>({
     open: false,
     user: null,
+  });
+
+  const [statusDialog, setStatusDialog] = useState<{
+    open: boolean;
+    user: User | null;
+    action: 'suspend' | 'reject';
+    contentVisibility: string;
+  }>({
+    open: false,
+    user: null,
+    action: 'suspend',
+    contentVisibility: defaultSuspendedContentVisibility,
   });
 
   const handleDelete = (user: User) => {
@@ -139,6 +178,128 @@ export default function UsersIndex({ users, auth }: Props) {
     });
   };
 
+  const handleApprove = (user: User) => {
+    router.post(route('admin.users.approve', user.id), {}, {
+      preserveScroll: true,
+      onSuccess: () => toast.success(t('user_approved_successfully', 'User approved successfully')),
+      onError: (errors) => toast.error(errors.message || t('failed_to_approve_user', 'Failed to approve user')),
+    });
+  };
+
+  const handleReject = (user: User) => {
+    if (canManageSuspendedContentVisibility) {
+      setStatusDialog({
+        open: true,
+        user,
+        action: 'reject',
+        contentVisibility: user.suspended_content_visibility || defaultSuspendedContentVisibility,
+      });
+      return;
+    }
+
+    router.post(route('admin.users.reject', user.id), {}, {
+      preserveScroll: true,
+      onSuccess: () => toast.success(t('user_rejected_successfully', 'User registration rejected')),
+      onError: (errors) => toast.error(errors.message || t('failed_to_reject_user', 'Failed to reject user')),
+    });
+  };
+
+  const handleSuspend = (user: User) => {
+    setStatusDialog({
+      open: true,
+      user,
+      action: 'suspend',
+      contentVisibility: user.suspended_content_visibility || defaultSuspendedContentVisibility,
+    });
+  };
+
+  const handleUnsuspend = (user: User) => {
+    router.post(route('admin.users.unsuspend', user.id), {}, {
+      preserveScroll: true,
+      onSuccess: () => toast.success(t('user_restored_successfully', 'User restored successfully')),
+      onError: (errors) => toast.error(errors.message || t('failed_to_restore_user', 'Failed to restore user')),
+    });
+  };
+
+  const confirmStatusAction = () => {
+    if (!statusDialog.user) return;
+
+    const routeName = statusDialog.action === 'suspend'
+      ? 'admin.users.suspend'
+      : 'admin.users.reject';
+
+    const payload = canManageSuspendedContentVisibility
+      ? { content_visibility: statusDialog.contentVisibility }
+      : {};
+
+    router.post(route(routeName, statusDialog.user.id), payload, {
+      preserveScroll: true,
+      onSuccess: () => {
+        toast.success(
+          statusDialog.action === 'suspend'
+            ? t('user_suspended_successfully', 'User suspended successfully')
+            : t('user_rejected_successfully', 'User registration rejected')
+        );
+        setStatusDialog((current) => ({ ...current, open: false, user: null }));
+      },
+      onError: (errors) => toast.error(errors.message || t('action_failed', 'Action failed')),
+    });
+  };
+
+  const renderModerationActions = (user: User) => {
+    if (!canApproveUsers || user.id === 1) {
+      return null;
+    }
+
+    if (user.account_status === ACCOUNT_STATUS.PENDING) {
+      return (
+        <div className="flex items-center space-x-2">
+          <Button size="sm" className="rounded-full" onClick={() => handleApprove(user)}>
+            <Check className="mr-1 h-4 w-4" />
+            {t('approve', 'Approve')}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="rounded-full text-destructive hover:text-destructive"
+            onClick={() => handleReject(user)}
+          >
+            <X className="mr-1 h-4 w-4" />
+            {t('reject', 'Reject')}
+          </Button>
+        </div>
+      );
+    }
+
+    if (user.account_status === ACCOUNT_STATUS.SUSPENDED) {
+      return (
+        <Button size="sm" className="rounded-full" onClick={() => handleUnsuspend(user)}>
+          <RotateCcw className="mr-1 h-4 w-4" />
+          {t('restore', 'Restore')}
+        </Button>
+      );
+    }
+
+    if (user.account_status === ACCOUNT_STATUS.APPROVED) {
+      return (
+        <Button
+          size="sm"
+          variant="outline"
+          className="rounded-full text-orange-700 hover:text-orange-700"
+          onClick={() => handleSuspend(user)}
+        >
+          <ShieldOff className="mr-1 h-4 w-4" />
+          {t('suspend', 'Suspend')}
+        </Button>
+      );
+    }
+
+    return null;
+  };
+
+  const pendingUsers = sortedUsers.filter((user) => user.account_status === ACCOUNT_STATUS.PENDING);
+  const suspendedUsers = sortedUsers.filter((user) => user.account_status === ACCOUNT_STATUS.SUSPENDED);
+
   return (
     <AppLayout breadcrumbs={breadcrumbs} auth={auth}>
       <Head title={t('user_management', 'User Management')} />
@@ -177,6 +338,101 @@ export default function UsersIndex({ users, auth }: Props) {
           </CardHeader>
           <CardContent>
             <div className="space-y-8">
+              {pendingUsers.length > 0 && (
+                <motion.div
+                  className="space-y-3"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <div className="flex items-center space-x-2">
+                    <h3 className="text-lg font-semibold text-amber-600">
+                      {t('pending_approvals', 'Pending approvals')}
+                    </h3>
+                    <Badge variant="secondary" className="text-xs bg-amber-100/80 text-amber-700 rounded-full">
+                      {pendingUsersCount || pendingUsers.length}
+                    </Badge>
+                  </div>
+                  <div className="space-y-3">
+                    {pendingUsers.map((user, index) => (
+                      <motion.div
+                        key={user.id}
+                        className="flex items-center justify-between p-4 bg-amber-50/80 dark:bg-amber-950/20 rounded-xl shadow-md border border-amber-200/60 dark:border-amber-900/40"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.3, delay: index * 0.05 }}
+                      >
+                        <div className="flex items-center space-x-4">
+                          <Avatar className="shadow-md">
+                            <AvatarImage src={user.avatar || ''} alt={user.name || ''} />
+                            <AvatarFallback className="bg-amber-100 text-amber-700 font-semibold">
+                              {(user.name || '').split(' ').map(n => n[0]).join('').toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="space-y-1">
+                            <div className="flex items-center space-x-2">
+                              <h3 className="font-semibold text-sm">{user.name}</h3>
+                              <Badge variant="outline" className="text-xs rounded-full border-amber-300 text-amber-700">
+                                <Clock className="mr-1 h-3 w-3" />
+                                {t('pending', 'Pending')}
+                              </Badge>
+                            </div>
+                            <p className="text-xs text-muted-foreground">{user.email}</p>
+                            {user.roles.length > 0 && (
+                              <div className="flex items-center space-x-1">
+                                {user.roles.map((role, roleIndex) => (
+                                  <Badge
+                                    key={`pending-user-${user.id}-role-${role.id}-${roleIndex}`}
+                                    variant="secondary"
+                                    style={{ backgroundColor: role.color || undefined }}
+                                    className="text-xs rounded-full shadow-sm"
+                                  >
+                                    {role.name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        {canApproveUsers && renderModerationActions(user)}
+                      </motion.div>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+
+              {suspendedUsers.length > 0 && (
+                <motion.div className="space-y-3" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+                  <div className="flex items-center space-x-2">
+                    <h3 className="text-lg font-semibold text-orange-600">{t('suspended_users', 'Suspended users')}</h3>
+                    <Badge variant="secondary" className="text-xs bg-orange-100/80 text-orange-700 rounded-full">
+                      {suspendedUsers.length}
+                    </Badge>
+                  </div>
+                  <div className="space-y-3">
+                    {suspendedUsers.map((user) => (
+                      <div
+                        key={user.id}
+                        className="flex items-center justify-between rounded-xl border border-orange-200/60 bg-orange-50/70 p-4 dark:border-orange-900/40 dark:bg-orange-950/20"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-sm font-semibold">{user.name}</h3>
+                            <AccountStatusBadge
+                              status={user.account_status}
+                              contentVisibility={user.suspended_content_visibility}
+                              showContentVisibility
+                            />
+                          </div>
+                          <p className="text-xs text-muted-foreground">{user.email}</p>
+                        </div>
+                        {renderModerationActions(user)}
+                      </div>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+
               {/* Superadmins Section */}
               {categorizedUsers.superadmins.length > 0 && (
                 <motion.div 
@@ -546,7 +802,58 @@ export default function UsersIndex({ users, auth }: Props) {
         )}
       </motion.div>
 
-      {/* Delete Confirmation Dialog */}
+        {/* Status action dialog */}
+        <Dialog open={statusDialog.open} onOpenChange={(open) => setStatusDialog((current) => ({ ...current, open }))}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {statusDialog.action === 'suspend'
+                  ? t('suspend_user', 'Suspend user')
+                  : t('reject_user', 'Reject user')}
+              </DialogTitle>
+              <DialogDescription>
+                {statusDialog.user
+                  ? `${statusDialog.user.name} (${statusDialog.user.email})`
+                  : ''}
+              </DialogDescription>
+            </DialogHeader>
+
+            {canManageSuspendedContentVisibility && (
+              <div className="space-y-2">
+                <Label>{t('publication_visibility', 'Publication visibility')}</Label>
+                <Select
+                  value={statusDialog.contentVisibility}
+                  onValueChange={(value) => setStatusDialog((current) => ({ ...current, contentVisibility: value }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {suspendedContentVisibilities.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {suspendedContentVisibilities.find((option) => option.value === statusDialog.contentVisibility)?.description}
+                </p>
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setStatusDialog((current) => ({ ...current, open: false }))}>
+                {t('cancel', 'Cancel')}
+              </Button>
+              <Button variant={statusDialog.action === 'suspend' ? 'default' : 'destructive'} onClick={confirmStatusAction}>
+                {statusDialog.action === 'suspend' ? t('suspend', 'Suspend') : t('reject', 'Reject')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Confirmation Dialog */}
       <Dialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ open, user: null })}>
         <DialogContent className="bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm rounded-2xl shadow-2xl">
           <DialogHeader>

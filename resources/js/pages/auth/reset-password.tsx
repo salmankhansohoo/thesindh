@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { LoaderCircle, Mail, Lock, Shield, ArrowRight, CheckCircle } from 'lucide-react';
+import { LoaderCircle, Mail, Lock, ArrowRight, CheckCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
 import InputError from '@/components/input-error';
@@ -94,7 +94,7 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
                             className="h-12 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 rounded-xl transition-all duration-200 hover:border-border"
                             onChange={(e) => setData('password_confirmation', e.target.value)}
                             placeholder="Confirm your new password"
-                            leftIcon={<Shield className="h-5 w-5" />}
+                            leftIcon={<Lock className="h-5 w-5" />}
                         />
                         <InputError message={errors.password_confirmation} />
                     </div>

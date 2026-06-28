@@ -6,6 +6,7 @@ use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\CheckRoleOrPermission;
 use App\Http\Middleware\ComingSoonMiddleware;
+use App\Http\Middleware\EnsureAccountApproved;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LanguageMiddleware;
@@ -47,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'resource.permission' => ResourcePermissionMiddleware::class,
             'resource.permission.advanced' => AdvancedResourcePermissionMiddleware::class,
             'lang' => LanguageMiddleware::class,
+            'account.approved' => EnsureAccountApproved::class,
         ]);
     })
     ->withProviders([

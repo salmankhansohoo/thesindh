@@ -32,6 +32,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Frontend\FrontendController;
 use App\Http\Controllers\Frontend\RobotsController;
 use App\Http\Controllers\Frontend\SitemapController;
+use App\Http\Controllers\Auth\PendingAccountController;
 use App\Http\Controllers\Frontend\ComingSoonPasswordController;
 use App\Http\Controllers\Settings\GeneralSettingsController;
 // Public Routes
@@ -115,7 +116,13 @@ Route::post('/broadcasting/auth', function () {
 // Redirect base admin route to dashboard where auth will take over
 Route::redirect('/admin', '/admin/dashboard');
 
-Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth'])->group(function () {
+    Route::get('/account/pending', [PendingAccountController::class, 'pending'])->name('account.pending');
+    Route::get('/account/rejected', [PendingAccountController::class, 'rejected'])->name('account.rejected');
+    Route::get('/account/suspended', [PendingAccountController::class, 'suspended'])->name('account.suspended');
+});
+
+Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->name('admin.')->group(function () {
 
     Route::middleware(['permission:access-admin'])->group(function () {
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -320,6 +327,11 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
         // User Management routes
         Route::resource('users', UserController::class);
         Route::post('users/{user}/assign-role', [UserController::class, 'assignRole'])->name('users.assignRole');
+        Route::post('users/{user}/approve', [UserController::class, 'approve'])->name('users.approve');
+        Route::post('users/{user}/reject', [UserController::class, 'reject'])->name('users.reject');
+        Route::post('users/{user}/suspend', [UserController::class, 'suspend'])->name('users.suspend');
+        Route::post('users/{user}/unsuspend', [UserController::class, 'unsuspend'])->name('users.unsuspend');
+        Route::patch('users/{user}/content-visibility', [UserController::class, 'updateContentVisibility'])->name('users.contentVisibility');
         Route::delete('users/{user}/remove-role', [UserController::class, 'removeRole'])->name('users.removeRole');
         Route::post('users/{user}/grant-permission', [UserController::class, 'grantPermission'])->name('users.grantPermission');
         Route::delete('users/{user}/revoke-permission', [UserController::class, 'revokePermission'])->name('users.revokePermission');

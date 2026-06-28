@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Traits\HasPermissionChecking;
+use App\Enums\SuspendedContentVisibility;
 use App\Models\Setting;
+use App\Services\UserContentVisibilityService;
+use App\Traits\HasPermissionChecking;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -52,9 +54,12 @@ class AdminSettingController extends Controller
         $this->checkPermission(['manage-settings']);
         
         $settings = Setting::first() ?? new Setting();
-        
+        $contentVisibility = app(UserContentVisibilityService::class);
+
         return Inertia::render('Admin/Settings/Security', [
-            'settings' => $settings
+            'settings' => $settings,
+            'defaultSuspendedContentVisibility' => $contentVisibility->defaultVisibility()->value,
+            'suspendedContentVisibilities' => SuspendedContentVisibility::toSelectOptions(),
         ]);
     }
 
@@ -66,9 +71,16 @@ class AdminSettingController extends Controller
             'password_expiry' => ['boolean'],
             'passwordless_login' => ['boolean'],
             'two_factor_authentication' => ['boolean'],
+            'default_suspended_content_visibility' => ['nullable', 'in:'.implode(',', SuspendedContentVisibility::values())],
         ]);
 
-        Setting::updateOrCreate([], $validatedData);
+        Setting::updateOrCreate([], collect($validatedData)->except('default_suspended_content_visibility')->all());
+
+        if (isset($validatedData['default_suspended_content_visibility'])) {
+            app(UserContentVisibilityService::class)->setDefaultVisibility(
+                SuspendedContentVisibility::from($validatedData['default_suspended_content_visibility'])
+            );
+        }
 
         return redirect()->back()->with('success', 'Security settings updated successfully.');
     }

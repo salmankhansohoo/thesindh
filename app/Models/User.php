@@ -3,6 +3,9 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\AccountStatus;
+use App\Enums\SuspendedContentVisibility;
+use App\Services\UserAccountStatusService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,6 +19,27 @@ class User extends Authenticatable implements Auditable
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable, \OwenIt\Auditing\Auditable;
 
+    /** @deprecated Use AccountStatus::Pending */
+    public const ACCOUNT_STATUS_PENDING = AccountStatus::Pending->value;
+
+    /** @deprecated Use AccountStatus::Approved */
+    public const ACCOUNT_STATUS_APPROVED = AccountStatus::Approved->value;
+
+    /** @deprecated Use AccountStatus::Rejected */
+    public const ACCOUNT_STATUS_REJECTED = AccountStatus::Rejected->value;
+
+    /** @deprecated Use AccountStatus::Suspended */
+    public const ACCOUNT_STATUS_SUSPENDED = AccountStatus::Suspended->value;
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user): void {
+            if ($user->account_status === null || $user->account_status === '') {
+                $user->account_status = AccountStatus::Approved->value;
+            }
+        });
+    }
+
     /**
      * The attributes that are mass assignable.
      *
@@ -27,6 +51,12 @@ class User extends Authenticatable implements Auditable
         'last_name',
         'email',
         'password',
+        'account_status',
+        'approved_at',
+        'approved_by',
+        'suspended_content_visibility',
+        'account_status_changed_at',
+        'account_status_changed_by',
         'created_by',
         'assigned_by',
         'updated_by',
@@ -51,6 +81,8 @@ class User extends Authenticatable implements Auditable
     {
         return [
             'email_verified_at' => 'datetime',
+            'approved_at' => 'datetime',
+            'account_status_changed_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -138,6 +170,79 @@ class User extends Authenticatable implements Auditable
     public function updatedBy()
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    public function approvedBy()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function accountStatusChangedBy()
+    {
+        return $this->belongsTo(User::class, 'account_status_changed_by');
+    }
+
+    public function accountStatus(): AccountStatus
+    {
+        return AccountStatus::tryFromValue($this->account_status);
+    }
+
+    public function suspendedContentVisibility(): SuspendedContentVisibility
+    {
+        return SuspendedContentVisibility::tryFromValue($this->suspended_content_visibility);
+    }
+
+    public function isAccountPending(): bool
+    {
+        return $this->accountStatus() === AccountStatus::Pending;
+    }
+
+    public function isAccountApproved(): bool
+    {
+        return $this->accountStatus() === AccountStatus::Approved;
+    }
+
+    public function isAccountRejected(): bool
+    {
+        return $this->accountStatus() === AccountStatus::Rejected;
+    }
+
+    public function isAccountSuspended(): bool
+    {
+        return $this->accountStatus() === AccountStatus::Suspended;
+    }
+
+    public function canAccessAdmin(): bool
+    {
+        return $this->accountStatus()->canAccessAdmin() && $this->hasPermission('access-admin');
+    }
+
+    public function approveAccount(?int $approvedBy = null): self
+    {
+        app(UserAccountStatusService::class)->approve($this, $approvedBy);
+
+        return $this->refresh();
+    }
+
+    public function rejectAccount(?SuspendedContentVisibility $contentVisibility = null): self
+    {
+        app(UserAccountStatusService::class)->reject($this, $contentVisibility);
+
+        return $this->refresh();
+    }
+
+    public function suspendAccount(?SuspendedContentVisibility $contentVisibility = null): self
+    {
+        app(UserAccountStatusService::class)->suspend($this, $contentVisibility);
+
+        return $this->refresh();
+    }
+
+    public function unsuspendAccount(?int $approvedBy = null): self
+    {
+        app(UserAccountStatusService::class)->unsuspend($this, $approvedBy);
+
+        return $this->refresh();
     }
 
     /**

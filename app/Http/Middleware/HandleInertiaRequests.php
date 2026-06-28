@@ -2,9 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\AccountStatus;
+use App\Enums\SuspendedContentVisibility;
 use App\Models\ChatMessage;
 use App\Models\Comment;
 use App\Models\GlobalSetting;
+use App\Models\User;
+use App\Services\UserContentVisibilityService;
 use App\Services\FontService;
 use App\Services\TranslationService;
 use Illuminate\Foundation\Inspiring;
@@ -175,6 +179,12 @@ class HandleInertiaRequests extends Middleware
                     'id' => $request->user()->id,
                     'name' => $request->user()->name,
                     'email' => $request->user()->email,
+                    'account_status' => Schema::hasColumn('users', 'account_status')
+                        ? $request->user()->account_status
+                        : AccountStatus::Approved->value,
+                    'suspended_content_visibility' => Schema::hasColumn('users', 'suspended_content_visibility')
+                        ? $request->user()->suspended_content_visibility
+                        : null,
                     // Always eager load roles and permissions for robustness
                     'permissions' => $request->user()->getAllPermissions()->pluck('slug')->unique()->values()->toArray(),
                     'roles' => $request->user()->roles()->with('permissions')->get()->map(function ($role) {
@@ -205,6 +215,12 @@ class HandleInertiaRequests extends Middleware
             'pendingCommentsCount' => $request->user() && $isAdmin && Schema::hasTable('comments')
                 ? Comment::pending()->count()
                 : 0,
+            'pendingUsersCount' => $request->user() && $isAdmin && Schema::hasColumn('users', 'account_status')
+                ? User::where('account_status', AccountStatus::Pending->value)->count()
+                : 0,
+            'accountStatuses' => AccountStatus::toSelectOptions(),
+            'suspendedContentVisibilities' => SuspendedContentVisibility::toSelectOptions(),
+            'defaultSuspendedContentVisibility' => app(UserContentVisibilityService::class)->defaultVisibility()->value,
         ];
     }
 }
