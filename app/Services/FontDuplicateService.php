@@ -24,9 +24,9 @@ use Throwable;
  */
 class FontDuplicateService
 {
-    private const LANGUAGE_FONT_COLUMNS = ['body_font_id' => 'body', 'heading_font_id' => 'headings', 'ui_font_id' => 'UI'];
+    private const LANGUAGE_FONT_COLUMNS = ['body_font_id' => 'body', 'heading_font_id' => 'headings', 'ui_font_id' => 'ui'];
 
-    /** @var array<int, list<string>> font id => languages using it */
+    /** @var array<int, list<array{language: string, role: string}>> font id => language roles using it */
     private array $usage = [];
 
     public function report(): array
@@ -167,7 +167,7 @@ class FontDuplicateService
 
         $copies = [];
         foreach ($originalFonts->slice(1) as $font) {
-            $copies[] = $this->fontItem($font, $originalFile, false, $originalFont, 'Registered again for the same file');
+            $copies[] = $this->fontItem($font, $originalFile, false, $originalFont, ['code' => 'registered_again']);
         }
         foreach ($ranked->slice(1) as $file) {
             if (empty($file['fonts'])) {
@@ -177,7 +177,7 @@ class FontDuplicateService
             }
             foreach ($file['fonts'] as $index => $font) {
                 // The file goes with its last record.
-                $copies[] = $this->fontItem($font, $file, $index === count($file['fonts']) - 1, $originalFont, 'Points to a copied file');
+                $copies[] = $this->fontItem($font, $file, $index === count($file['fonts']) - 1, $originalFont, ['code' => 'copied_file']);
             }
         }
 
@@ -224,7 +224,7 @@ class FontDuplicateService
                 'size' => $cluster['size'],
                 'original' => $cluster['original'],
                 'files' => $cluster['files'],
-                'used_by' => collect($cluster['font_ids'])->flatMap(fn ($id) => $this->usage[$id] ?? [])->unique()->values()->all(),
+                'used_by' => collect($cluster['font_ids'])->flatMap(fn ($id) => $this->usage[$id] ?? [])->unique(fn ($use) => $use['language'].'|'.$use['role'])->values()->all(),
                 'font_ids' => $cluster['font_ids'],
                 'delete_paths' => $cluster['files'],
                 'deletes_file' => true,
@@ -233,7 +233,8 @@ class FontDuplicateService
         ];
     }
 
-    private function fontItem(Font $font, array $file, bool $deletesFile, ?Font $replacement, ?string $note): array
+    /** @param  array{code: string, name?: string}|null  $note  translated on the page */
+    private function fontItem(Font $font, array $file, bool $deletesFile, ?Font $replacement, ?array $note): array
     {
         return [
             'id' => 'font:'.$font->id,
@@ -241,6 +242,7 @@ class FontDuplicateService
             'font_id' => $font->id,
             'name' => $font->display_name ?: $font->name,
             'family_name' => $font->family_name,
+            'preview_text' => $font->is_rtl ? ($font->sample_text_rtl ?: $font->preview_text) : $font->preview_text,
             'type' => $font->type,
             'path' => $file['relative'],
             'url' => $file['url'],
@@ -265,6 +267,7 @@ class FontDuplicateService
             'font_id' => null,
             'name' => $file['name'],
             'family_name' => null,
+            'preview_text' => null,
             'type' => null,
             'path' => $file['relative'],
             'url' => $file['url'],
@@ -273,7 +276,7 @@ class FontDuplicateService
             'is_active' => false,
             'converted' => false,
             'used_by' => [],
-            'note' => $original ? 'Unregistered copy of '.$original['name'] : null,
+            'note' => $original ? ['code' => 'unregistered_copy', 'name' => $original['name']] : null,
             'deletes_file' => true,
             'font_ids' => [],
             'delete_paths' => [$file['relative']],
@@ -281,20 +284,23 @@ class FontDuplicateService
         ];
     }
 
-    private function originalReason(array $file, Collection $ranked, ?Font $font): string
+    /**
+     * Why the original was chosen, as a code (plus values) that the page translates.
+     */
+    private function originalReason(array $file, Collection $ranked, ?Font $font): array
     {
         if ($ranked->count() > 1 && $this->nameMatch($file) > $this->nameMatch($ranked[1])) {
-            return 'Its file name matches the name stored inside the font ('.$file['internal_name'].').';
+            return ['code' => 'name_match', 'name' => $file['internal_name']];
         }
         if ($font) {
             $firstId = $ranked->flatMap(fn ($candidate) => array_map(fn ($record) => $record->id, $candidate['fonts']))->min();
 
             return $firstId === $font->id
-                ? 'Registered first (font #'.$font->id.').'
-                : 'Earliest active record (font #'.$firstId.' is inactive).';
+                ? ['code' => 'registered_first', 'id' => $font->id]
+                : ['code' => 'earliest_active', 'id' => $firstId];
         }
 
-        return 'Oldest copy of the file on disk.';
+        return ['code' => 'oldest_file'];
     }
 
     /**
@@ -399,7 +405,7 @@ class FontDuplicateService
         foreach (Language::withoutGlobalScopes()->get(['id', 'name', ...array_keys(self::LANGUAGE_FONT_COLUMNS)]) as $language) {
             foreach (self::LANGUAGE_FONT_COLUMNS as $column => $role) {
                 if ($language->{$column}) {
-                    $usage[$language->{$column}][] = "{$language->name} ({$role})";
+                    $usage[$language->{$column}][] = ['language' => $language->name, 'role' => $role];
                 }
             }
         }

@@ -280,14 +280,8 @@ class FontController extends Controller
             'ids.*' => 'string|max:1000',
         ]);
 
-        $result = $duplicates->delete($validated['ids']);
-
-        $message = "Deleted {$result['fonts']} font record(s) and {$result['files']} file(s).";
-        if ($result['reassigned'] > 0) {
-            $message .= " {$result['reassigned']} language font setting(s) moved to the kept font.";
-        }
-
-        return redirect()->route('admin.fonts.duplicates')->with('success', $message);
+        // Counts only; the page words the message in the admin's language.
+        return response()->json($duplicates->delete($validated['ids']));
     }
 
     public function generateCss()

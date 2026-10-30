@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, CopyX, Crown, FileWarning, FolderOpen, HardDrive, Layers, Trash2, Type } from 'lucide-react';
 import AppLayout from '@/layouts/app-layout';
@@ -18,6 +18,26 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useTranslation } from '@/contexts/LanguageContext';
+import { toast } from 'sonner';
+import axios from 'axios';
+
+type Translate = (key: string, fallback?: string, replacements?: Record<string, string>) => string;
+
+interface Usage {
+    language: string;
+    role: 'body' | 'headings' | 'ui';
+}
+
+interface Note {
+    code: 'registered_again' | 'copied_file' | 'unregistered_copy';
+    name?: string;
+}
+
+interface Reason {
+    code: 'name_match' | 'registered_first' | 'earliest_active' | 'oldest_file';
+    name?: string;
+    id?: number;
+}
 
 interface ReportItem {
     id: string;
@@ -25,6 +45,7 @@ interface ReportItem {
     font_id: number | null;
     name: string;
     family_name: string | null;
+    preview_text: string | null;
     type: string | null;
     path: string;
     url: string | null;
@@ -32,8 +53,8 @@ interface ReportItem {
     created_at: string | null;
     is_active: boolean;
     converted: boolean;
-    used_by: string[];
-    note: string | null;
+    used_by: Usage[];
+    note: Note | null;
     deletes_file: boolean;
 }
 
@@ -43,7 +64,7 @@ interface IdenticalGroup {
     version: string | null;
     size: number;
     original: ReportItem;
-    reason: string;
+    reason: Reason;
     copies: ReportItem[];
 }
 
@@ -55,7 +76,7 @@ interface VersionItem {
     size: number;
     original: ReportItem;
     files: string[];
-    used_by: string[];
+    used_by: Usage[];
     font_ids: number[];
 }
 
@@ -92,8 +113,41 @@ const formatBytes = (bytes: number) => {
 
 const formatDate = (value: string | null) => (value ? new Date(value).toLocaleDateString() : '—');
 
+const usageText = (usage: Usage[], t: Translate) =>
+    usage
+        .map(({ language, role }) => {
+            const roleLabel = { body: t('font_role_body', 'body'), headings: t('font_role_headings', 'headings'), ui: t('font_role_ui', 'UI') }[role];
+            return `${language} (${roleLabel})`;
+        })
+        .join(', ');
+
+const reasonText = (reason: Reason, t: Translate) => {
+    switch (reason.code) {
+        case 'name_match':
+            return t('duplicate_reason_name_match', 'Its file name matches the name stored inside the font (:name).', { name: reason.name ?? '' });
+        case 'registered_first':
+            return t('duplicate_reason_registered_first', 'Registered first (font #:id).', { id: String(reason.id) });
+        case 'earliest_active':
+            return t('duplicate_reason_earliest_active', 'Earliest active record (font #:id is inactive).', { id: String(reason.id) });
+        default:
+            return t('duplicate_reason_oldest_file', 'Oldest copy of the file on disk.');
+    }
+};
+
+const noteText = (note: Note, t: Translate) => {
+    switch (note.code) {
+        case 'registered_again':
+            return t('duplicate_note_registered_again', 'Registered again for the same file');
+        case 'copied_file':
+            return t('duplicate_note_copied_file', 'Points to a copied file');
+        default:
+            return t('duplicate_note_unregistered_copy', 'Unregistered copy of :name', { name: note.name ?? '' });
+    }
+};
+
 /** Renders sample text in the actual font file so originals and copies can be compared by eye. */
-function FontSample({ url, id }: { url: string | null; id: string }) {
+function FontSample({ url, id, text }: { url: string | null; id: string; text: string | null }) {
+    const { t } = useTranslation();
     const family = useMemo(() => `dup-preview-${id.replace(/[^a-z0-9]/gi, '-')}`, [id]);
     const [ready, setReady] = useState(false);
 
@@ -111,8 +165,8 @@ function FontSample({ url, id }: { url: string | null; id: string }) {
     if (!url) return null;
 
     return (
-        <p dir="rtl" className="text-lg leading-relaxed text-gray-800 dark:text-gray-200 truncate" style={{ fontFamily: ready ? `'${family}'` : undefined }}>
-            سنڌي ٻولي جو نمونو - Aa Bb 123
+        <p dir="auto" className="text-lg leading-relaxed text-foreground truncate" style={{ fontFamily: ready ? `'${family}'` : undefined }}>
+            {text || t('font_duplicate_sample_text', 'سنڌي ٻولي جو نمونو - Aa Bb 123')}
         </p>
     );
 }
@@ -123,7 +177,7 @@ function ItemDetails({ item }: { item: ReportItem }) {
     return (
         <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium text-gray-900 dark:text-gray-100">{item.name}</span>
+                <span className="font-medium text-foreground">{item.name}</span>
                 {item.kind === 'font' ? (
                     <Badge variant="outline" className="text-xs">{t('font_record', 'Font record')} #{item.font_id}</Badge>
                 ) : (
@@ -132,16 +186,16 @@ function ItemDetails({ item }: { item: ReportItem }) {
                 {item.kind === 'font' && !item.is_active && <Badge variant="secondary" className="text-xs">{t('inactive', 'Inactive')}</Badge>}
                 {item.converted && <Badge variant="secondary" className="text-xs">{t('converted', 'Converted')}</Badge>}
             </div>
-            <p className="text-xs text-gray-500 break-all">
+            <p className="text-xs text-muted-foreground break-all">
                 {item.path} · {formatBytes(item.size)} · {t('added', 'Added')} {formatDate(item.created_at)}
             </p>
             {item.used_by.length > 0 && (
                 <p className="text-xs text-blue-700 dark:text-blue-400">
-                    {t('used_by', 'Used by')}: {item.used_by.join(', ')}
+                    {t('used_by', 'Used by')}: {usageText(item.used_by, t)}
                 </p>
             )}
-            {item.note && <p className="text-xs text-gray-500">{item.note}</p>}
-            <FontSample url={item.url} id={item.id} />
+            {item.note && <p className="text-xs text-muted-foreground">{noteText(item.note, t)}</p>}
+            <FontSample url={item.url} id={item.id} text={item.preview_text} />
         </div>
     );
 }
@@ -151,6 +205,9 @@ export default function FontDuplicates({ report, auth }: Props) {
     const [selected, setSelected] = useState<Set<string>>(() => new Set(report.identical.flatMap((group) => group.copies.map((copy) => copy.id))));
     const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
     const [processing, setProcessing] = useState(false);
+    // Keeps the count steady while the dialog animates closed.
+    const confirmCount = useRef(0);
+    if (confirmIds) confirmCount.current = confirmIds.length;
 
     // A fresh report after deleting: select all remaining identical copies again.
     useEffect(() => {
@@ -171,15 +228,24 @@ export default function FontDuplicates({ report, auth }: Props) {
             return next;
         });
 
-    const deleteIds = (ids: string[]) => {
+    const deleteIds = async (ids: string[]) => {
         setProcessing(true);
-        router.post(route('admin.fonts.duplicates.delete'), { ids }, {
-            preserveScroll: true,
-            onFinish: () => {
-                setProcessing(false);
-                setConfirmIds(null);
-            },
-        });
+        try {
+            const { data } = await axios.post(route('admin.fonts.duplicates.delete'), { ids });
+            toast.success(
+                t('duplicates_deleted', 'Deleted :fonts font record(s) and :files file(s).', { fonts: String(data.fonts), files: String(data.files) }) +
+                    (data.reassigned > 0
+                        ? ' ' + t('duplicates_reassigned', ':count language font setting(s) moved to the kept font.', { count: String(data.reassigned) })
+                        : ''),
+            );
+            router.reload({ only: ['report'] });
+        } catch (error) {
+            const message = axios.isAxiosError(error) ? error.response?.data?.message : null;
+            toast.error(message || t('duplicates_delete_failed', 'Could not delete the selected duplicates.'));
+        } finally {
+            setProcessing(false);
+            setConfirmIds(null);
+        }
     };
 
     const { summary } = report;
@@ -201,21 +267,21 @@ export default function FontDuplicates({ report, auth }: Props) {
             <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-3 py-4 px-2">
                     <div>
-                        <h1 className="text-lg md:text-2xl font-bold text-gray-900 dark:text-gray-100">{t('duplicate_fonts', 'Duplicate Fonts')}</h1>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                        <h1 className="text-lg md:text-2xl font-bold text-foreground">{t('duplicate_fonts', 'Duplicate Fonts')}</h1>
+                        <p className="text-sm text-muted-foreground">
                             {t('duplicate_fonts_description', 'Fonts registered more than once or copied under another name, and older versions of the same font.')}
                         </p>
                     </div>
                     <div className="flex gap-2">
                         <Button variant="outline" asChild>
                             <Link href={route('admin.fonts.index')}>
-                                <ArrowLeft className="h-4 w-4 mr-2" />
+                                <ArrowLeft className="h-4 w-4 me-2" />
                                 {t('back_to_fonts', 'Back to Fonts')}
                             </Link>
                         </Button>
                         {report.identical.length > 0 && (
                             <Button variant="destructive" disabled={selectedIds.length === 0 || processing} onClick={() => setConfirmIds(selectedIds)}>
-                                <Trash2 className="h-4 w-4 mr-2" />
+                                <Trash2 className="h-4 w-4 me-2" />
                                 {t('delete_selected', 'Delete selected')} ({selectedIds.length})
                             </Button>
                         )}
@@ -226,9 +292,9 @@ export default function FontDuplicates({ report, auth }: Props) {
                     {stats.map(({ label, value, icon: Icon }) => (
                         <Card key={label}>
                             <CardContent className="p-4">
-                                <Icon className="h-4 w-4 text-gray-500 mb-2" />
+                                <Icon className="h-4 w-4 text-muted-foreground mb-2" />
                                 <div className="text-2xl font-bold">{value}</div>
-                                <div className="text-xs text-gray-500">{label}</div>
+                                <div className="text-xs text-muted-foreground">{label}</div>
                             </CardContent>
                         </Card>
                     ))}
@@ -236,7 +302,7 @@ export default function FontDuplicates({ report, auth }: Props) {
 
                 {nothingFound && (
                     <Card>
-                        <CardContent className="py-12 text-center text-gray-600">
+                        <CardContent className="py-12 text-center text-muted-foreground">
                             {t('no_duplicate_fonts', 'No duplicate fonts found. Every font file is unique.')}
                         </CardContent>
                     </Card>
@@ -246,7 +312,7 @@ export default function FontDuplicates({ report, auth }: Props) {
                     <section className="space-y-4">
                         <div className="px-2">
                             <h2 className="text-lg font-semibold">{t('identical_copies', 'Identical copies')}</h2>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">
+                            <p className="text-sm text-muted-foreground">
                                 {t('identical_copies_help', 'These files are byte-for-byte the same. The original is kept; copies are safe to delete. Languages using a deleted copy are switched to the original.')}
                             </p>
                         </div>
@@ -263,7 +329,7 @@ export default function FontDuplicates({ report, auth }: Props) {
                                             </CardDescription>
                                         </div>
                                         <Button size="sm" variant="outline" disabled={processing} onClick={() => setConfirmIds(group.copies.map((copy) => copy.id))}>
-                                            <Trash2 className="h-4 w-4 mr-1" />
+                                            <Trash2 className="h-4 w-4 me-1" />
                                             {t('delete_copies', 'Delete copies')}
                                         </Button>
                                     </div>
@@ -272,21 +338,21 @@ export default function FontDuplicates({ report, auth }: Props) {
                                     <div className="rounded-lg border border-green-200 bg-green-50/60 dark:bg-green-950/20 dark:border-green-900 p-3">
                                         <div className="flex items-center gap-2 mb-2">
                                             <Badge className="bg-green-600 hover:bg-green-600">
-                                                <Crown className="h-3 w-3 mr-1" />
+                                                <Crown className="h-3 w-3 me-1" />
                                                 {t('original', 'Original')}
                                             </Badge>
-                                            <span className="text-xs text-green-800 dark:text-green-400">{group.reason}</span>
+                                            <span className="text-xs text-green-800 dark:text-green-400">{reasonText(group.reason, t)}</span>
                                         </div>
                                         <ItemDetails item={group.original} />
                                     </div>
 
                                     {group.copies.map((copy) => (
-                                        <label key={copy.id} className="flex gap-3 rounded-lg border p-3 cursor-pointer hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                                        <label key={copy.id} className="flex gap-3 rounded-lg border p-3 cursor-pointer hover:bg-muted/50">
                                             <Checkbox checked={selected.has(copy.id)} onCheckedChange={() => toggle(copy.id)} className="mt-1" />
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center gap-2 mb-2">
                                                     <Badge variant="destructive">{t('copy', 'Copy')}</Badge>
-                                                    <span className="text-xs text-gray-500">
+                                                    <span className="text-xs text-muted-foreground">
                                                         {copy.kind === 'font'
                                                             ? copy.deletes_file
                                                                 ? t('deletes_record_and_file', 'Deletes the font record and its copied file')
@@ -311,7 +377,7 @@ export default function FontDuplicates({ report, auth }: Props) {
                                 <FileWarning className="h-5 w-5 text-amber-600" />
                                 {t('other_versions', 'Other versions of the same font')}
                             </h2>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">
+                            <p className="text-sm text-muted-foreground">
                                 {t('other_versions_help', 'These files carry the same font name inside but are different versions. Review them; the newest is recommended.')}
                             </p>
                         </div>
@@ -334,16 +400,16 @@ export default function FontDuplicates({ report, auth }: Props) {
                                                     ) : (
                                                         <Badge variant="secondary">{t('older_version', 'Older version')}</Badge>
                                                     )}
-                                                    <span className="text-xs text-gray-500">{item.version}</span>
+                                                    <span className="text-xs text-muted-foreground">{item.version}</span>
                                                     {item.files.length > 1 && (
-                                                        <span className="text-xs text-gray-500">· {item.files.length} {t('identical_files', 'identical files')}</span>
+                                                        <span className="text-xs text-muted-foreground">· {item.files.length} {t('identical_files', 'identical files')}</span>
                                                     )}
                                                 </div>
                                                 <ItemDetails item={item.original} />
                                             </div>
                                             {!item.recommended && (
                                                 <Button size="sm" variant="outline" disabled={processing} onClick={() => setConfirmIds([item.id])}>
-                                                    <Trash2 className="h-4 w-4 mr-1" />
+                                                    <Trash2 className="h-4 w-4 me-1" />
                                                     {t('delete_this_version', 'Delete this version')}
                                                 </Button>
                                             )}
@@ -365,7 +431,7 @@ export default function FontDuplicates({ report, auth }: Props) {
                                 'delete_duplicates_description',
                                 'The selected items will be permanently deleted, including their files where noted. Languages that use them will switch to the font that is kept. This cannot be undone.',
                             )}
-                            <span className="block mt-2 font-medium">{confirmIds?.length ?? 0} {t('items_selected', 'item(s) selected')}</span>
+                            <span className="block mt-2 font-medium">{confirmCount.current} {t('items_selected', 'item(s) selected')}</span>
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
