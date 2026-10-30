@@ -1,1 +1,0 @@
-import{r as e}from"./rolldown-runtime-CNC7AqOf.js";import{t}from"./createLucideIcon-C-_AE94n.js";var n=e({__iconNode:()=>r,default:()=>i}),r=[[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}],[`circle`,{cx:`12`,cy:`10`,r:`3`,key:`ilqhr7`}],[`path`,{d:`M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662`,key:`154egf`}]],i=t(`circle-user`,r);export{n,i as t};

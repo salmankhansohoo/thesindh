@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Enums\AccountStatus;
+use App\Mail\MagicLoginLink;
 use App\Models\CmsRole;
 use App\Models\User;
 use App\Services\AuthRedirectService;
@@ -79,16 +80,12 @@ class MagicLinkController extends Controller
 
         $user = User::where('email', $validated['email'])->first();
 
-        if (!$user) {
-            session()->flash('error', 'We could not find a user with that email address.');
-            return back()->withErrors([
-                'email' => 'We could not find a user with that email address.'
-            ]);
+        // Same response whether or not the account exists, so the form can't be used to discover emails.
+        if ($user) {
+            $this->sendLoginLink($user, false);
         }
 
-        $this->sendLoginLink($user, false);
-
-        session()->flash('success', 'We have emailed you a magic link to login!');
+        session()->flash('success', 'If an account exists for that email, we have sent it a magic login link.');
         return back();
     }
 
@@ -97,7 +94,7 @@ class MagicLinkController extends Controller
     {
         $this->checkPasswordlessEnabled();
 
-        $token = Str::random(40);
+        $token = Str::random(64);
         Cache::put("magic_link:{$token}", $user->id, now()->addMinutes(10));
 
         $url = URL::temporarySignedRoute(
@@ -119,7 +116,8 @@ class MagicLinkController extends Controller
                 ->with('error', 'This magic link has expired. Please request a new one.');
         }
 
-        $userId = Cache::get("magic_link:{$request->token}");
+        // pull() consumes the token so each link signs in exactly once.
+        $userId = Cache::pull("magic_link:{$request->token}");
 
         if (!$userId) {
             return redirect()->route('login')

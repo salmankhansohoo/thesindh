@@ -330,6 +330,11 @@ class ContentType extends Model implements Auditable
                     $unique = $is_unique ? 'UNIQUE' : '';
                     $default = isset($options['default']) ? (is_string($options['default']) ? "DEFAULT '" . addslashes($options['default']) . "'" : "DEFAULT " . $options['default']) : '';
                     $after = $lastColumn ? "AFTER `$lastColumn`" : '';
+                    foreach ([$this->table_name, $api_id, $lastColumn] as $identifier) {
+                        if (! preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', (string) $identifier)) {
+                            throw new \InvalidArgumentException("Unsafe column or table name: {$identifier}");
+                        }
+                    }
                     $sql = "ALTER TABLE `{$this->table_name}` MODIFY COLUMN `{$api_id}` {$sqlType} {$nullable} {$unique} {$default} {$after}";
                     DB::statement($sql);
                 }

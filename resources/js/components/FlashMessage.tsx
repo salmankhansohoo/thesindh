@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { usePage } from '@inertiajs/react'
+import { sanitizeHtml } from '@/lib/sanitize-html';
 
 interface AlertConfig {
     iconColor: string
@@ -190,7 +191,7 @@ export default function FlashMessage() {
 
             <div className="ml-3 text-sm font-normal">
                 <h2 className="block font-medium uppercase">{alert.title}</h2>
-                <p className="text-gray-700 mt-1" dangerouslySetInnerHTML={{ __html: alert.message }} />
+                <p className="text-gray-700 mt-1" dangerouslySetInnerHTML={{ __html: sanitizeHtml(alert.message) }} />
             </div>
 
             <button

@@ -49,7 +49,7 @@
             }
         </style>
 
-        <title inertia>{{ config('app.name', 'Laravel') }}</title>
+        <title data-inertia>{{ config('app.name', 'Laravel') }}</title>
 
         {{-- Use asset() with file modification time to bust browser cache when favicons change --}}
         {{-- Use a routed favicon path to avoid server returning 404 for the direct `favicon.ico` request on some setups --}}

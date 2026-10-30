@@ -1,1 +1,0 @@
-import{r as e}from"./rolldown-runtime-CNC7AqOf.js";import{t}from"./createLucideIcon-C-_AE94n.js";var n=e({__iconNode:()=>r,default:()=>i}),r=[[`path`,{d:`M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z`,key:`p7xjir`}]],i=t(`cloud`,r);export{n,i as t};

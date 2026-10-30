@@ -23,6 +23,22 @@ class AdminBackupController extends Controller
         return Storage::disk('local');
     }
 
+    /**
+     * Only .zip archives inside the backup folder can be downloaded or deleted.
+     */
+    private function backupPath(string $path): string
+    {
+        $path = urldecode($path);
+        $backupName = config('backup.backup.name') ?? env('APP_NAME', 'laravel-backup');
+
+        abort_if(
+            str_contains($path, '..') || ! str_starts_with($path, $backupName.'/') || ! str_ends_with($path, '.zip'),
+            404
+        );
+
+        return $path;
+    }
+
     public function index()
     {
         $this->checkPermission(['manage-backups']);
@@ -90,12 +106,14 @@ class AdminBackupController extends Controller
             'storageSpace' => $this->formatBytes($totalSize),
             'backups' => $backups,
         ]];
-    }    public function download(string $path)
+    }
+
+    public function download(string $path)
     {
         $this->checkPermission(['manage-backups']);
 
         $disk = $this->getDisk();
-        $path = urldecode($path);
+        $path = $this->backupPath($path);
 
         if (!$disk->exists($path)) {
             session()->flash('error', 'Unable to locate backup file');
@@ -113,7 +131,7 @@ class AdminBackupController extends Controller
 
         try {
             $disk = $this->getDisk();
-            $path = urldecode($path);
+            $path = $this->backupPath($path);
             
             if (!$disk->exists($path)) {
                 return response()->json(['message' => 'Backup file not found'], 404);
@@ -135,7 +153,7 @@ class AdminBackupController extends Controller
 
         try {
             $disk = $this->getDisk();
-            $path = urldecode($path);
+            $path = $this->backupPath($path);
             
             if (!$disk->exists($path)) {
                 return response()->json(['message' => 'Backup file not found'], 404);

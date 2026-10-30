@@ -1,0 +1,1 @@
+function e(e,t,n=``){if(!e)return n;let r=t.split(`.`),i=e;for(let e of r)if(i&&typeof i==`object`&&e in i)i=i[e];else return n;return typeof i==`string`?i:n}function t(e,t=`en`){let n=e.toString();if(t!==`sd`)return n;let r={0:`٠`,1:`١`,2:`٢`,3:`٣`,4:`٤`,5:`٥`,6:`٦`,7:`٧`,8:`٨`,9:`٩`};return n.replace(/[0-9]/g,e=>r[e]||e)}export{e as n,t};

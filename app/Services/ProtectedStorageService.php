@@ -116,7 +116,20 @@ class ProtectedStorageService
             abort(404);
         }
 
-        return Storage::disk('public')->response($path);
+        $headers = ['X-Content-Type-Options' => 'nosniff'];
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        // Uploads are served from the app's own origin, so anything a browser could run
+        // as a document (SVG, HTML, XML) must never execute script in the admin's session.
+        if (in_array($extension, ['svg', 'svgz', 'xml', 'xhtml', 'xht'], true)) {
+            $headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";
+        }
+
+        $disposition = in_array($extension, ['html', 'htm', 'xhtml', 'xht', 'js', 'mjs', 'php', 'phtml'], true)
+            ? 'attachment'
+            : 'inline';
+
+        return Storage::disk('public')->response($path, null, $headers, $disposition);
     }
 
     public function signedUrlDays(): int

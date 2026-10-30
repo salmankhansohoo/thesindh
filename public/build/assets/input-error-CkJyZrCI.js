@@ -1,0 +1,1 @@
+import{t as e}from"./utils-BDiMf-89.js";import{s as t}from"./framer-motion-DVgqeD4A.js";var n=t();function r({message:t,className:r=``,...i}){return t?(0,n.jsx)(`p`,{...i,className:e(`text-sm text-red-600 dark:text-red-400`,r),children:t}):null}export{r as t};

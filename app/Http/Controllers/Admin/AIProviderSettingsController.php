@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Rules\PublicHttpsUrl;
 use App\Http\Controllers\Controller;
 use App\Models\AIProviderConfig;
 use Illuminate\Http\Request;
@@ -168,7 +169,7 @@ class AIProviderSettingsController extends Controller
             'name'       => 'nullable|string|max:120',
             'api_key'    => 'nullable|string',
             'model'      => 'nullable|string|max:120',
-            'base_url'   => 'nullable|url|max:255',
+            'base_url'   => ['nullable', 'url', 'max:255', new PublicHttpsUrl],
             'is_enabled' => 'required|boolean',
             'extra'      => 'nullable|array',
         ]);
@@ -203,7 +204,7 @@ class AIProviderSettingsController extends Controller
 
         $data = $request->validate([
             'name'     => 'required|string|max:120',
-            'base_url' => 'required|url|max:255',
+            'base_url' => ['required', 'url', 'max:255', new PublicHttpsUrl],
             'api_key'  => 'nullable|string',
             'model'    => 'nullable|string|max:120',
         ]);
@@ -292,7 +293,7 @@ class AIProviderSettingsController extends Controller
             ->get($baseUrl, ['key' => $apiKey, 'pageSize' => 100]);
 
         if (!$response->successful()) {
-            throw new \RuntimeException('Gemini API error: ' . $response->json('error.message', $response->body()));
+            throw new \RuntimeException('Gemini API error: ' . $response->json('error.message', 'HTTP '.$response->status()));
         }
 
         return collect($response->json('models', []))
@@ -309,7 +310,7 @@ class AIProviderSettingsController extends Controller
         $response = \Illuminate\Support\Facades\Http::withToken($apiKey)->timeout(10)->get($url);
 
         if (!$response->successful()) {
-            throw new \RuntimeException('OpenAI API error: ' . $response->json('error.message', $response->body()));
+            throw new \RuntimeException('OpenAI API error: ' . $response->json('error.message', 'HTTP '.$response->status()));
         }
 
         return collect($response->json('data', []))
@@ -329,7 +330,7 @@ class AIProviderSettingsController extends Controller
         ])->timeout(10)->get($url);
 
         if (!$response->successful()) {
-            throw new \RuntimeException('Anthropic API error: ' . $response->json('error.message', $response->body()));
+            throw new \RuntimeException('Anthropic API error: ' . $response->json('error.message', 'HTTP '.$response->status()));
         }
 
         return collect($response->json('data', []))

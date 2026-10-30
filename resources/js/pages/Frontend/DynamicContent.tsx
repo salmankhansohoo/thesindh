@@ -12,6 +12,7 @@ import { AnimatedSection, FadeIn } from '@/components/Frontend/AnimatedSection';
 import { ChevronLeft, ChevronRight, Facebook, Link2, Linkedin, Share2, Sparkles, Star, TrendingUp, Twitter } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { sanitizeHtml } from '@/lib/sanitize-html';
 
 interface ContentManagerEntry {
   id: number;
@@ -372,9 +373,9 @@ export default function ContentManagerView({
       blocks.push(
         <div key={key} className="prose prose-stone max-w-none dark:prose-invert prose-p:text-stone-800 prose-headings:text-[#880808]">
           {looksLikeHtml(value) ? (
-            <div dangerouslySetInnerHTML={{ __html: value }} />
+            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(value) }} />
           ) : (
-            <div dangerouslySetInnerHTML={{ __html: markdownIt.render(value) }} />
+            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(markdownIt.render(value)) }} />
           )}
         </div>,
       );

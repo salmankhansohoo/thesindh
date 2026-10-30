@@ -439,7 +439,7 @@ class ContentTypeController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'api_id' => 'required|string|max:255|unique:content_types,api_id,'.$contentType->id,
+            'api_id' => 'required|string|max:255|regex:/^[a-z][a-z0-9_]*$/|unique:content_types,api_id,'.$contentType->id,
             'singular_name' => 'required|string|max:255',
             'plural_name' => 'required|string|max:255',
             'kind' => 'required|in:collection,single',
@@ -455,7 +455,7 @@ class ContentTypeController extends Controller
             'collection_settings' => 'nullable|array',
             'fields' => 'required|array|min:1',
             'fields.*.name' => 'required|string|max:255',
-            'fields.*.api_id' => 'required|string|max:255',
+            'fields.*.api_id' => 'required|string|max:64|regex:/^[a-z][a-z0-9_]*$/',
             'fields.*.type' => 'required|string',
             'fields.*.is_required' => 'boolean',
             'fields.*.is_unique' => 'boolean',
@@ -1007,7 +1007,7 @@ class ContentTypeController extends Controller
         $request->validate([
             'fields' => 'required|array|min:1',
             'fields.*.name' => 'required|string|max:255',
-            'fields.*.api_id' => 'required|string|max:255',
+            'fields.*.api_id' => 'required|string|max:64|regex:/^[a-z][a-z0-9_]*$/',
             'fields.*.type' => 'required|string',
             'fields.*.is_required' => 'boolean',
             'fields.*.is_unique' => 'boolean',

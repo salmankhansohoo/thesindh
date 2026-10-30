@@ -15,7 +15,8 @@ Route::middleware('guest')->group(function () {
     Route::get('register', [RegisteredUserController::class, 'create'])
         ->name('register');
 
-    Route::post('register', [RegisteredUserController::class, 'store']);
+    Route::post('register', [RegisteredUserController::class, 'store'])
+        ->middleware('throttle:5,1');
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
@@ -26,30 +27,29 @@ Route::middleware('guest')->group(function () {
         ->name('password.request');
 
     Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
+        ->middleware('throttle:5,1')
         ->name('password.email');
 
     Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
         ->name('password.reset');
 
     Route::post('reset-password', [NewPasswordController::class, 'store'])
+        ->middleware('throttle:5,1')
         ->name('password.store');
-
-    // Magic Link Authentication Route (outside guest middleware)
-    Route::get('magic-link/{token}', [MagicLinkController::class, 'authenticate'])
-        ->middleware(['signed', 'throttle:6,1'])
-        ->name('magic.login.authenticate');
 
     // Magic Link Authentication Routes
     Route::get('register/magic-link', [MagicLinkController::class, 'create'])
         ->name('magic.register.create');
 
     Route::post('register/magic-link', [MagicLinkController::class, 'store'])
+        ->middleware('throttle:5,1')
         ->name('magic.register');
 
     Route::get('login/magic-link', [MagicLinkController::class, 'createLogin'])
         ->name('magic.login.create');
 
     Route::post('login/magic-link', [MagicLinkController::class, 'login'])
+        ->middleware('throttle:5,1')
         ->name('magic.login.request');
 
     Route::get('magic-link/{token}', [MagicLinkController::class, 'authenticate'])
@@ -72,7 +72,8 @@ Route::middleware('auth')->group(function () {
     Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])
         ->name('password.confirm');
 
-    Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
+    Route::post('confirm-password', [ConfirmablePasswordController::class, 'store'])
+        ->middleware('throttle:6,1');
 
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');

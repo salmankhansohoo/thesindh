@@ -30,7 +30,11 @@ class CheckPermission
             }
         }
 
-        if (! $user->hasPermission($permission, $team)) {
+        // "a|b" grants access when the user holds any one of the listed permissions.
+        $permissions = array_filter(explode('|', $permission));
+        $granted = collect($permissions)->contains(fn (string $slug) => $user->hasPermission($slug, $team));
+
+        if (! $granted) {
             if ($permission === 'access-admin' && $user->isAccountPending()) {
                 return redirect()->route('account.pending');
             }

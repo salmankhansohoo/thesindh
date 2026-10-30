@@ -19,13 +19,10 @@ export default defineConfig({
         react(),
         tailwindcss(),
     ],
-    esbuild: {
-        jsx: 'automatic',
-    },
     resolve: {
         alias: {
-            '@': resolve(__dirname, 'resources/js'),
-            'ziggy-js': resolve(__dirname, 'vendor/tightenco/ziggy'),
+            '@': resolve(import.meta.dirname, 'resources/js'),
+            'ziggy-js': resolve(import.meta.dirname, 'vendor/tightenco/ziggy'),
         },
     },
     build: {
@@ -44,9 +41,6 @@ export default defineConfig({
                     }
                     if (id.includes('recharts')) {
                         return 'recharts';
-                    }
-                    if (id.includes('pdfjs-dist')) {
-                        return 'pdfjs';
                     }
                     if (id.includes('framer-motion')) {
                         return 'framer-motion';
