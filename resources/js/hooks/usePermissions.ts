@@ -14,11 +14,11 @@ interface User {
   }>;
 }
 
-interface PageProps {
+type PageProps = {
   auth: {
     user: User;
   };
-}
+};
 
 export function usePermissions() {
   const { auth } = usePage<PageProps>().props;

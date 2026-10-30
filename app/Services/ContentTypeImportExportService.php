@@ -84,6 +84,12 @@ class ContentTypeImportExportService
             ]);
         }
 
+        if (! preg_match('/^[a-z][a-z0-9_]*$/', (string) $apiId)) {
+            throw ValidationException::withMessages([
+                'api_id' => 'The API ID may only contain lowercase letters, numbers and underscores, and must start with a letter.',
+            ]);
+        }
+
         if (ContentType::where('api_id', $apiId)->exists()) {
             throw ValidationException::withMessages([
                 'api_id' => 'A content type with this API ID already exists.',
@@ -207,7 +213,8 @@ class ContentTypeImportExportService
         }
 
         foreach ($data['fields'] as $index => $field) {
-            if (! is_array($field) || empty($field['name']) || empty($field['api_id']) || empty($field['type'])) {
+            if (! is_array($field) || empty($field['name']) || empty($field['api_id']) || empty($field['type'])
+                || ! preg_match('/^[a-z][a-z0-9_]*$/', (string) $field['api_id'])) {
                 throw ValidationException::withMessages([
                     'file' => 'Invalid field definition at index '.$index.'.',
                 ]);

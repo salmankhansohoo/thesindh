@@ -181,8 +181,23 @@ class MediaSetting extends Model
      */
     public static function getAllowedFileTypes(): array
     {
-        return static::get('allowed_file_types', ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'pdf']);
+        $types = static::get('allowed_file_types', ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'pdf']);
+
+        // Executable / document types are never uploadable, whatever the saved settings say.
+        return array_values(array_diff(
+            array_map('strtolower', (array) $types),
+            self::BLOCKED_FILE_TYPES,
+        ));
     }
+
+    /**
+     * Extensions that could run on the server or as a page in the visitor's browser.
+     */
+    public const BLOCKED_FILE_TYPES = [
+        'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'phar', 'pht', 'phps',
+        'html', 'htm', 'xhtml', 'xht', 'shtml', 'js', 'mjs', 'cjs', 'htaccess', 'htpasswd',
+        'cgi', 'pl', 'py', 'sh', 'bash', 'exe', 'bat', 'cmd', 'com', 'jsp', 'asp', 'aspx',
+    ];
 
     /**
      * Get image quality setting.

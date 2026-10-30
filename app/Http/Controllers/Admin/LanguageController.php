@@ -102,7 +102,7 @@ class LanguageController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'native_name' => 'required|string|max:255',
-            'code' => 'required|string|max:5|unique:languages,code',
+            'code' => ['required', 'string', 'max:5', 'regex:/^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,3})?$/', 'unique:languages,code'],
             'locale' => 'required|string|max:10|unique:languages,locale',
             'flag_emoji' => 'nullable|string|max:10',
             'flag_icon' => 'nullable|string|max:255',
@@ -210,6 +210,7 @@ class LanguageController extends Controller
                 'required',
                 'string',
                 'max:5',
+                'regex:/^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,3})?$/',
                 Rule::unique('languages', 'code')->ignore($language->id),
             ],
             'locale' => [

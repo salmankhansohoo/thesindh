@@ -26,7 +26,7 @@ class LanguageFileController extends Controller
 
         foreach ($languages as $language) {
             $langPath = resource_path("lang/{$language->code}");
-            $jsonPath = resource_path("lang/{$language->code}.json");
+            $jsonPath = $this->jsonFilePath($language->code);
 
             $files = [];
 
@@ -103,20 +103,10 @@ class LanguageFileController extends Controller
         $language = Language::findOrFail($request->language_id);
 
         if ($request->type === 'json') {
-            $filePath = resource_path("lang/{$language->code}.json");
+            $filePath = $this->jsonFilePath($language->code);
             $content = json_encode($request->content, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         } else {
-            $fileName = $request->name;
-            if (!str_ends_with($fileName, '.php')) {
-                $fileName .= '.php';
-            }
-
-            $langDir = resource_path("lang/{$language->code}");
-            if (!File::exists($langDir)) {
-                File::makeDirectory($langDir, 0755, true);
-            }
-
-            $filePath = "{$langDir}/{$fileName}";
+            $filePath = $this->phpFilePath($language->code, $request->name, true);
             $content = "<?php\n\nreturn " . var_export($request->content, true) . ";\n";
         }
 
@@ -132,13 +122,13 @@ class LanguageFileController extends Controller
     public function edit(Request $request): Response
     {
         $language = Language::where('code', $request->language)->firstOrFail();
-        $type = $request->type;
-        $filename = $request->filename;
+        $type = $request->route('type');
+        $filename = $request->route('filename');
 
         if ($type === 'json') {
-            $filePath = resource_path("lang/{$language->code}.json");
+            $filePath = $this->jsonFilePath($language->code);
         } else {
-            $filePath = resource_path("lang/{$language->code}/{$filename}");
+            $filePath = $this->phpFilePath($language->code, $filename);
         }
 
         if (!File::exists($filePath)) {
@@ -179,10 +169,10 @@ class LanguageFileController extends Controller
         $language = Language::where('code', $request->language)->firstOrFail();
 
         if ($request->type === 'json') {
-            $filePath = resource_path("lang/{$language->code}.json");
+            $filePath = $this->jsonFilePath($language->code);
             $content = json_encode($request->content, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         } else {
-            $filePath = resource_path("lang/{$language->code}/{$request->filename}");
+            $filePath = $this->phpFilePath($language->code, $request->filename);
             $content = "<?php\n\nreturn " . var_export($request->content, true) . ";\n";
         }
 
@@ -198,13 +188,13 @@ class LanguageFileController extends Controller
     public function destroy(Request $request)
     {
         $language = Language::where('code', $request->language)->firstOrFail();
-        $type = $request->type;
-        $filename = $request->filename;
+        $type = $request->route('type');
+        $filename = $request->route('filename');
 
         if ($type === 'json') {
-            $filePath = resource_path("lang/{$language->code}.json");
+            $filePath = $this->jsonFilePath($language->code);
         } else {
-            $filePath = resource_path("lang/{$language->code}/{$filename}");
+            $filePath = $this->phpFilePath($language->code, $filename);
         }
 
         if (File::exists($filePath)) {
@@ -236,9 +226,9 @@ class LanguageFileController extends Controller
 
         // Get source content
         if ($request->type === 'json') {
-            $sourceFilePath = resource_path("lang/{$sourceLanguage->code}.json");
+            $sourceFilePath = $this->jsonFilePath($sourceLanguage->code);
         } else {
-            $sourceFilePath = resource_path("lang/{$sourceLanguage->code}/{$request->filename}");
+            $sourceFilePath = $this->phpFilePath($sourceLanguage->code, $request->filename);
         }
 
         if (!File::exists($sourceFilePath)) {
@@ -258,17 +248,12 @@ class LanguageFileController extends Controller
             if (!$targetLanguage) continue;
 
             if ($request->type === 'json') {
-                $targetFilePath = resource_path("lang/{$targetLanguage->code}.json");
+                $targetFilePath = $this->jsonFilePath($targetLanguage->code);
                 $targetContent = File::exists($targetFilePath)
                     ? (json_decode(File::get($targetFilePath), true) ?? [])
                     : [];
             } else {
-                $langDir = resource_path("lang/{$targetLanguage->code}");
-                if (!File::exists($langDir)) {
-                    File::makeDirectory($langDir, 0755, true);
-                }
-
-                $targetFilePath = resource_path("lang/{$targetLanguage->code}/{$request->filename}");
+                $targetFilePath = $this->phpFilePath($targetLanguage->code, $request->filename, true);
                 $targetContent = File::exists($targetFilePath)
                     ? File::getRequire($targetFilePath)
                     : [];
@@ -289,6 +274,46 @@ class LanguageFileController extends Controller
 
         return redirect()->route('admin.language-files.index')
             ->with('success', "Synced translation keys across {$syncedCount} language files.");
+    }
+
+    /**
+     * Resolve a language's JSON file, rejecting codes that could escape lang/.
+     */
+    private function jsonFilePath(string $code): string
+    {
+        $this->assertSafeLanguageCode($code);
+
+        return resource_path("lang/{$code}.json");
+    }
+
+    /**
+     * Resolve a PHP language file inside resources/lang/{code}/.
+     *
+     * Only plain names like "messages" or "messages.php" are accepted, so a
+     * request can never point File::getRequire() or File::put() outside lang/.
+     */
+    private function phpFilePath(string $code, ?string $filename, bool $createDirectory = false): string
+    {
+        $this->assertSafeLanguageCode($code);
+
+        $filename = (string) $filename;
+        if (! str_ends_with($filename, '.php')) {
+            $filename .= '.php';
+        }
+
+        abort_unless(preg_match('/^[A-Za-z0-9_-]+\.php$/', $filename) === 1, 422, 'Invalid language file name.');
+
+        $directory = resource_path("lang/{$code}");
+        if ($createDirectory && ! File::exists($directory)) {
+            File::makeDirectory($directory, 0755, true);
+        }
+
+        return "{$directory}/{$filename}";
+    }
+
+    private function assertSafeLanguageCode(string $code): void
+    {
+        abort_unless(preg_match('/^[A-Za-z0-9_-]+$/', $code) === 1, 422, 'Invalid language code.');
     }
 
     /**

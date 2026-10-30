@@ -61,7 +61,6 @@ export function AppSidebar() {
             try {
                 await ContentTypeService.loadContentTypes();
                 const contentTypes = ContentTypeService.getContentTypes();
-                console.log('Content types loaded:', contentTypes.length, 'types'); // Simple debug
                 setContentManagerTypes(contentTypes);
             } catch (error) {
                 console.error('Failed to load content types:', error);
@@ -127,7 +126,7 @@ export function AppSidebar() {
             title: 'Content Manager',
             href: route('admin.content-manager.index'),
             icon: Database,
-            isVisible: hasPermission('access-admin'),
+            isVisible: hasPermission('access-content-manager'),
         },
 
         // Media Library - requires view-media
@@ -143,7 +142,7 @@ export function AppSidebar() {
             title: 'Chat',
             href: route('admin.chat.index'),
             icon: MessageCircle,
-            isVisible: hasPermission('access-admin'),
+            isVisible: hasPermission('manage-settings'),
             badge: (usePage().props as any).unreadChatCount || 0,
         },
 
@@ -152,7 +151,7 @@ export function AppSidebar() {
             title: 'Comments',
             href: route('admin.comments.index'),
             icon: MessagesSquare,
-            isVisible: hasPermission('access-admin'),
+            isVisible: canAccess(['publish-posts', 'publish-pages']),
             badge: (usePage().props as any).pendingCommentsCount || 0,
         },
 
@@ -235,7 +234,7 @@ export function AppSidebar() {
                     title: t('navigation.language_files', 'Language Files'),
                     href: route('admin.language-files.index'),
                     icon: Globe,
-                    isVisible: canAccess(['manage-languages', 'view-languages']),
+                    isVisible: hasPermission('manage-languages'),
                 },
                 {
                     title: t('navigation.translations', 'Translations'),
@@ -349,7 +348,7 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href="/dashboard" prefetch>
+                            <Link href={route('admin.dashboard')} prefetch>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>

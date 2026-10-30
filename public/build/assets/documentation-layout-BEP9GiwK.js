@@ -1,1 +1,0 @@
-import{t as e}from"./index.esm-xKOBNh4N.js";import{s as t}from"./framer-motion-Cu37IUTE.js";var n=t();function r({children:t,title:r}){return(0,n.jsxs)(n.Fragment,{children:[(0,n.jsx)(e,{title:r}),(0,n.jsx)(`div`,{className:`min-h-screen bg-gray-50 dark:bg-gray-900`,children:(0,n.jsx)(`div`,{className:`max-w-7xl mx-auto py-10 sm:px-6 lg:px-8`,children:t})})]})}export{r as t};

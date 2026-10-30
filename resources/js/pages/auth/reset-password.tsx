@@ -132,7 +132,7 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
                     {/* Reset Button */}
                     <Button
                         type="submit"
-                        className="w-full h-12 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-primary-foreground font-semibold rounded-xl shadow-lg hover:shadow-xl hover:shadow-primary/25 transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98] group"
+                        className="w-full h-12 rounded-xl font-semibold shadow-sm transition-colors duration-200 group"
                         disabled={processing}
                     >
                         {processing ? (

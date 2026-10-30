@@ -243,8 +243,9 @@ class AITranslationController extends Controller
     public function updateSettings(Request $request): \Illuminate\Http\JsonResponse
     {
         $data = $request->validate([
-            'provider' => 'required|string',
-            'api_key'  => 'nullable|string',
+            'provider' => 'required|string|in:gemini,openai,anthropic,deepl,azure',
+            // Keys are written to .env, so only allow characters real API keys use (no whitespace/newlines/quotes).
+            'api_key'  => ['nullable', 'string', 'max:512', 'regex:/^[A-Za-z0-9._:\/+=-]+$/'],
         ]);
 
         // Store in .env at runtime or use a global setting row
@@ -272,10 +273,16 @@ class AITranslationController extends Controller
         $envPath = base_path('.env');
         $content = file_get_contents($envPath);
 
-        if (str_contains($content, "{$key}=")) {
-            $content = preg_replace("/^{$key}=.*/m", "{$key}={$value}", $content);
+        if (preg_match('/[\r\n"\\\\]/', $value) || ! preg_match('/^[A-Z0-9_]+$/', $key)) {
+            throw new \InvalidArgumentException('Refusing to write an unsafe value to .env.');
+        }
+
+        $line = "{$key}=\"{$value}\"";
+
+        if (preg_match('/^'.preg_quote($key, '/').'=/m', $content)) {
+            $content = preg_replace_callback('/^'.preg_quote($key, '/').'=.*/m', fn () => $line, $content);
         } else {
-            $content .= PHP_EOL . "{$key}={$value}";
+            $content .= PHP_EOL . $line;
         }
 
         file_put_contents($envPath, $content);

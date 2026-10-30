@@ -62,6 +62,129 @@
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
+
+    /* Brand ramps */
+    --color-crimson-50: #fdf3f2;
+    --color-crimson-100: #fbe4e2;
+    --color-crimson-200: #f6c7c3;
+    --color-crimson-300: #ee9c95;
+    --color-crimson-400: #e06a60;
+    --color-crimson-500: #c93a2f;
+    --color-crimson-600: #a8160d;
+    --color-crimson-700: #880808;
+    --color-crimson-800: #6e0909;
+    --color-crimson-900: #5a0b0b;
+    --color-crimson-950: #320303;
+
+    --color-ochre-50: #fdf9ec;
+    --color-ochre-100: #f9efcc;
+    --color-ochre-200: #f2dd95;
+    --color-ochre-300: #eac65c;
+    --color-ochre-400: #e2b341;
+    --color-ochre-500: #daa520;
+    --color-ochre-600: #b98314;
+    --color-ochre-700: #925f13;
+    --color-ochre-800: #794b17;
+    --color-ochre-900: #673e18;
+    --color-ochre-950: #3b2009;
+
+    --color-indus-50: #f0f2ff;
+    --color-indus-100: #e1e5ff;
+    --color-indus-200: #c6ccff;
+    --color-indus-300: #9da5fb;
+    --color-indus-400: #7b80f2;
+    --color-indus-500: #4646dc;
+    --color-indus-600: #2a2ac0;
+    --color-indus-700: #1a1a9e;
+    --color-indus-800: #0f0f80;
+    --color-indus-900: #0a0a66;
+    --color-indus-950: #05053d;
+
+    /*
+     * Re-map Tailwind's cool hues onto the brand so the hundreds of legacy
+     * `blue-*` / `purple-*` utilities across the CMS render on-palette:
+     * blue / indigo / sky → Indus indigo, purple / violet / fuchsia → Ajrak crimson.
+     * Green, red, amber and yellow keep their meaning as status colours.
+     */
+    --color-blue-50: var(--color-indus-50);
+    --color-blue-100: var(--color-indus-100);
+    --color-blue-200: var(--color-indus-200);
+    --color-blue-300: var(--color-indus-300);
+    --color-blue-400: var(--color-indus-400);
+    --color-blue-500: var(--color-indus-500);
+    --color-blue-600: var(--color-indus-600);
+    --color-blue-700: var(--color-indus-700);
+    --color-blue-800: var(--color-indus-800);
+    --color-blue-900: var(--color-indus-900);
+    --color-blue-950: var(--color-indus-950);
+    --color-indigo-50: var(--color-indus-50);
+    --color-indigo-100: var(--color-indus-100);
+    --color-indigo-200: var(--color-indus-200);
+    --color-indigo-300: var(--color-indus-300);
+    --color-indigo-400: var(--color-indus-400);
+    --color-indigo-500: var(--color-indus-500);
+    --color-indigo-600: var(--color-indus-600);
+    --color-indigo-700: var(--color-indus-700);
+    --color-indigo-800: var(--color-indus-800);
+    --color-indigo-900: var(--color-indus-900);
+    --color-indigo-950: var(--color-indus-950);
+    --color-sky-50: var(--color-indus-50);
+    --color-sky-100: var(--color-indus-100);
+    --color-sky-200: var(--color-indus-200);
+    --color-sky-300: var(--color-indus-300);
+    --color-sky-400: var(--color-indus-400);
+    --color-sky-500: var(--color-indus-500);
+    --color-sky-600: var(--color-indus-600);
+    --color-sky-700: var(--color-indus-700);
+    --color-sky-800: var(--color-indus-800);
+    --color-sky-900: var(--color-indus-900);
+    --color-sky-950: var(--color-indus-950);
+    --color-purple-50: var(--color-crimson-50);
+    --color-purple-100: var(--color-crimson-100);
+    --color-purple-200: var(--color-crimson-200);
+    --color-purple-300: var(--color-crimson-300);
+    --color-purple-400: var(--color-crimson-400);
+    --color-purple-500: var(--color-crimson-500);
+    --color-purple-600: var(--color-crimson-600);
+    --color-purple-700: var(--color-crimson-700);
+    --color-purple-800: var(--color-crimson-800);
+    --color-purple-900: var(--color-crimson-900);
+    --color-purple-950: var(--color-crimson-950);
+    --color-violet-50: var(--color-crimson-50);
+    --color-violet-100: var(--color-crimson-100);
+    --color-violet-200: var(--color-crimson-200);
+    --color-violet-300: var(--color-crimson-300);
+    --color-violet-400: var(--color-crimson-400);
+    --color-violet-500: var(--color-crimson-500);
+    --color-violet-600: var(--color-crimson-600);
+    --color-violet-700: var(--color-crimson-700);
+    --color-violet-800: var(--color-crimson-800);
+    --color-violet-900: var(--color-crimson-900);
+    --color-violet-950: var(--color-crimson-950);
+    --color-fuchsia-50: var(--color-crimson-50);
+    --color-fuchsia-100: var(--color-crimson-100);
+    --color-fuchsia-200: var(--color-crimson-200);
+    --color-fuchsia-300: var(--color-crimson-300);
+    --color-fuchsia-400: var(--color-crimson-400);
+    --color-fuchsia-500: var(--color-crimson-500);
+    --color-fuchsia-600: var(--color-crimson-600);
+    --color-fuchsia-700: var(--color-crimson-700);
+    --color-fuchsia-800: var(--color-crimson-800);
+    --color-fuchsia-900: var(--color-crimson-900);
+    --color-fuchsia-950: var(--color-crimson-950);
+
+    /* Warm the neutral greys so legacy gray-* surfaces sit on the parchment palette */
+    --color-gray-50: #faf8f3;
+    --color-gray-100: #f3efe6;
+    --color-gray-200: #e8e1d3;
+    --color-gray-300: #d6cdbb;
+    --color-gray-400: #a8a092;
+    --color-gray-500: #7a7266;
+    --color-gray-600: #5e574d;
+    --color-gray-700: #48423a;
+    --color-gray-800: #2f2a24;
+    --color-gray-900: #1f1b17;
+    --color-gray-950: #120f0c;
 }
 
 /*
@@ -92,41 +215,55 @@
     }
 }
 
+/*
+ * The Sindh brand system — Ajrak crimson, golden ochre, Indus indigo on warm parchment.
+ * Every pair below is checked for WCAG AA (4.5:1+) text contrast in both themes.
+ */
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.985 0 0);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.646 0.222 41.116);
-    --chart-2: oklch(0.6 0.118 184.704);
-    --chart-3: oklch(0.398 0.07 227.392);
-    --chart-4: oklch(0.828 0.189 84.429);
-    --chart-5: oklch(0.769 0.188 70.08);
+    --background: #fbf9f4;          /* parchment-tinted canvas */
+    --foreground: #1c1917;
+    --card: #ffffff;
+    --card-foreground: #1c1917;
+    --popover: #ffffff;
+    --popover-foreground: #1c1917;
+    --primary: #880808;             /* Ajrak crimson */
+    --primary-foreground: #ffffff;
+    --secondary: #f4efe2;           /* warm parchment */
+    --secondary-foreground: #3b2f1e;
+    --muted: #f3eee3;
+    --muted-foreground: #6b6358;
+    --accent: #f7edd3;              /* golden ochre wash */
+    --accent-foreground: #5c3b00;
+    --destructive: #b42318;
+    --destructive-foreground: #ffffff;
+    --border: #e8e1d3;
+    --input: #e3dbcb;
+    --ring: #880808;
+    --chart-1: #880808;
+    --chart-2: #daa520;
+    --chart-3: #1a1a9e;
+    --chart-4: #0f766e;
+    --chart-5: #c2410c;
     --radius: 0.625rem;
 
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar: #0e0e45;             /* deep Indus indigo */
+    --sidebar-foreground: #e9e7f7;
+    --sidebar-primary: #daa520;     /* golden ochre active state */
+    --sidebar-primary-foreground: #1f1500;
+    --sidebar-accent: #1c1c5e;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #26266e;
+    --sidebar-ring: #daa520;
+
+    /* Legacy variables still referenced by older components and form styles */
+    --primary-color: var(--primary);
+    --primary-hover: #6e0909;
+    --primary-color-rgb: 136, 8, 8;
+    --selection-color: var(--primary);
+    --selection-color-light: #fbe4e2;
+    --selection-color-dark: #3a0c0c;
+    --error-color: var(--destructive);
+    --error-color-rgb: 180, 35, 24;
 }
 
 /* Public Theme Scoping */
@@ -259,66 +396,62 @@
     }
 }
 
+/*
+ * Dark theme: warm ink canvas. Crimson cannot carry both white button text and
+ * readable link text on a dark ground at AA, so golden ochre leads in dark mode
+ * and crimson stays as the accent.
+ */
 .dark {
-    --background: oklch(0.09 0 0);
-    /* Darker main background #171717 */
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.12 0 0);
-    /* Slightly lighter card background #1f1f1f */
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.12 0 0);
-    /* Match card background */
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.67 0.19 282.44);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.18 0 0);
-    /* Improved secondary background #2d2d2d */
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.16 0 0);
-    /* Better muted background #292929 */
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.18 0 0);
-    /* Match secondary */
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.396 0.141 25.723);
-    --destructive-foreground: oklch(0.637 0.237 25.331);
-    --border: oklch(0.22 0 0);
-    /* Lighter border for better separation #383838 */
-    --input: oklch(0.14 0 0);
-    /* Darker input background #242424 */
-    --ring: oklch(0.439 0 0);
-    --chart-1: oklch(0.488 0.243 264.376);
-    --chart-2: oklch(0.696 0.17 162.48);
-    --chart-3: oklch(0.769 0.188 70.08);
-    --chart-4: oklch(0.627 0.265 303.9);
-    --chart-5: oklch(0.645 0.246 16.439);
-    --sidebar: oklch(0.11 0 0);
-    /* Darker sidebar background #1c1c1c */
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.985 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.16 0 0);
-    /* Match muted background */
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.22 0 0);
-    /* Match main border */
-    --sidebar-ring: oklch(0.439 0 0);
+    --background: #0e0d16;
+    --foreground: #f3efe6;
+    --card: #171622;
+    --card-foreground: #f3efe6;
+    --popover: #1b1a27;
+    --popover-foreground: #f3efe6;
+    --primary: #e2b341;
+    --primary-foreground: #1f1500;
+    --secondary: #221f2e;
+    --secondary-foreground: #f3efe6;
+    --muted: #1e1c29;
+    --muted-foreground: #a39e93;
+    --accent: #2a2235;
+    --accent-foreground: #f3efe6;
+    --destructive: #f2685c;
+    --destructive-foreground: #1f0503;
+    --border: #2c2a38;
+    --input: #2c2a38;
+    --ring: #e2b341;
+    --chart-1: #e06a60;
+    --chart-2: #e2b341;
+    --chart-3: #7b80f2;
+    --chart-4: #2dd4bf;
+    --chart-5: #fb923c;
+    --sidebar: #08081f;
+    --sidebar-foreground: #e9e7f7;
+    --sidebar-primary: #e2b341;
+    --sidebar-primary-foreground: #1f1500;
+    --sidebar-accent: #17173f;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #1d1d4a;
+    --sidebar-ring: #e2b341;
 
-    /* Gray color scale for dark mode */
-    --color-gray-50: oklch(0.06 0 0);
-    --color-gray-100: oklch(0.08 0 0);
-    --color-gray-200: oklch(0.22 0 0);
-    --color-gray-300: oklch(0.26 0 0);
-    --color-gray-400: oklch(0.32 0 0);
-    --color-gray-500: oklch(0.42 0 0);
-    --color-gray-600: oklch(0.52 0 0);
-    --color-gray-700: oklch(0.62 0 0);
-    --color-gray-800: oklch(0.12 0 0);
-    /* Dark background for cards/panels */
-    --color-gray-900: oklch(0.09 0 0);
-    /* Very dark background */
-    --color-gray-950: oklch(0.06 0 0);
-    /* Deepest dark background */
+    --primary-hover: #eac65c;
+    --primary-color-rgb: 226, 179, 65;
+    --selection-color-light: #3b2f12;
+    --error-color-rgb: 242, 104, 92;
+
+    /* Warm grey scale for dark mode (low numbers = darkest surfaces, as before) */
+    --color-gray-50: #0b0a12;
+    --color-gray-100: #121019;
+    --color-gray-200: #2c2a38;
+    --color-gray-300: #383545;
+    --color-gray-400: #8a8594;
+    --color-gray-500: #9d98a5;
+    --color-gray-600: #a39e93;
+    --color-gray-700: #c9c3b8;
+    --color-gray-800: #171622;
+    --color-gray-900: #0e0d16;
+    --color-gray-950: #08070d;
 }
 
 @layer base {
@@ -353,6 +486,26 @@
     input:disabled,
     select:disabled {
         cursor: not-allowed;
+    }
+    /* Visible keyboard focus everywhere (several legacy styles strip outlines) */
+    :where(a, button, [role='button'], [tabindex], summary, input, select, textarea):focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+
+    ::selection {
+        background-color: color-mix(in oklab, var(--primary) 22%, transparent);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
     }
 }
 
@@ -543,7 +696,7 @@ input:focus {
     outline: none;
     ring-offset: 2px;
     --tw-ring-opacity: 1;
-    --tw-ring-color: rgba(168, 85, 247, var(--tw-ring-opacity));
+    --tw-ring-color: rgba(var(--primary-color-rgb), var(--tw-ring-opacity));
     --tw-ring-offset-width: 2px;
 }
 
@@ -587,12 +740,12 @@ input:focus {
 
 .checkbox-input {
     border-radius: 0.25rem;
-    border-color: #d1d5db;
-    color: #a855f7;
+    border-color: var(--input);
+    color: var(--primary);
 }
 
 .checkbox-input:focus {
-    --tw-ring-color: #a855f7;
+    --tw-ring-color: var(--ring);
     --tw-ring-opacity: 1;
     --tw-ring-offset-width: 0px;
     --tw-ring-offset-color: #fff;
@@ -671,8 +824,8 @@ input:-webkit-autofill {
 
 .dark input:-webkit-autofill {
     -webkit-text-fill-color: white !important;
-    background-color: rgb(31, 41, 55) !important;
-    box-shadow: inset 0 0 0 9999px rgb(31, 41, 55) !important;
+    background-color: var(--card) !important;
+    box-shadow: inset 0 0 0 9999px var(--card) !important;
 }
 
 /* Code Block Styles */

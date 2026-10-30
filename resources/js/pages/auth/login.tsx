@@ -138,7 +138,7 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                     {/* Login Button */}
                     <Button
                         type="submit"
-                        className="w-full h-12 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-primary-foreground font-semibold rounded-xl shadow-lg hover:shadow-xl hover:shadow-primary/25 transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98] group"
+                        className="w-full h-12 rounded-xl font-semibold shadow-sm transition-colors duration-200 group"
                         tabIndex={4}
                         disabled={processing}
                     >
@@ -180,11 +180,11 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                         <div className="text-center space-y-2">
                             <TextLink
                                 href={route('magic.login.create')}
-                                className="group inline-flex items-center justify-center w-full h-12 bg-gradient-to-r from-secondary to-secondary/80 hover:from-secondary/90 hover:to-secondary/70 text-secondary-foreground font-medium rounded-xl shadow-md hover:shadow-lg transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98]"
+                                className="group inline-flex items-center justify-center w-full h-12 rounded-xl border border-border bg-secondary font-medium text-secondary-foreground no-underline transition-colors duration-200 hover:bg-accent hover:text-accent-foreground"
                             >
                                 <Mail className="h-4 w-4 mx-2" />
                                 <span>{t('auth.passwordless.login_button', 'Login with Magic Link')}</span>
-                                <Sparkles className="h-4 w-4 mx-2 group-hover:rotate-12 transition-transform duration-200" />
+                                
                             </TextLink>
                         </div>
                     </div>
@@ -208,10 +208,10 @@ export default function Login({ status, canResetPassword, passwordlessEnabled }:
                 <TextLink
                     href={route('register')}
                     tabIndex={5}
-                    className="group inline-flex items-center justify-center w-full h-12 bg-secondary/50 hover:bg-secondary/80 text-secondary-foreground font-medium rounded-xl border border-border/50 hover:border-border transition-all duration-200 hover:shadow-md backdrop-blur-sm"
+                    className="group inline-flex items-center justify-center w-full h-12 rounded-xl border border-border bg-background font-medium text-foreground no-underline transition-colors duration-200 hover:bg-secondary"
                 >
                     <span>{t('auth.login.cta_create_account', 'Create new account')}</span>
-                    <Sparkles className="h-4 w-4 mx-2 group-hover:rotate-12 transition-transform duration-200" />
+                    
                 </TextLink>
 
                 {/* Magic Link Register Option */}

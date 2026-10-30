@@ -25,6 +25,7 @@ import {
     MessageSquare,
 } from 'lucide-react';
 import { format } from 'date-fns';
+import { sanitizeHtml } from '@/lib/sanitize-html';
 
 interface BlogPost {
     id: number;
@@ -207,7 +208,7 @@ export default function BlogShow({ post, relatedPosts = [], contentTypeId, allow
                                        prose-blockquote:border-s-4 prose-blockquote:border-[#DAA520] prose-blockquote:bg-[#DAA520]/5 prose-blockquote:py-4 prose-blockquote:px-8 prose-blockquote:text-[#000080] prose-blockquote:italic prose-blockquote:text-xl
                                        prose-code:bg-[#000080]/5 prose-code:text-[#880808] prose-code:px-2 prose-code:py-1 prose-code:rounded
                                        prose-ul:marker:text-[#DAA520] prose-ol:marker:text-[#000080] prose-ol:marker:font-bold"
-                            dangerouslySetInnerHTML={{ __html: post.content }}
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }}
                         />
 
                         {/* Tags */}

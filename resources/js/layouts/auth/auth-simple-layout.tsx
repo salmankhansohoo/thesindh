@@ -1,7 +1,6 @@
-import AppLogoIcon from '@/components/app-logo-icon';
 import { Link } from '@inertiajs/react';
+import { BookOpenText, Languages, ShieldCheck } from 'lucide-react';
 import { type PropsWithChildren, useEffect } from 'react';
-import { Star } from 'lucide-react';
 
 interface AuthLayoutProps {
     name?: string;
@@ -9,41 +8,54 @@ interface AuthLayoutProps {
     description?: string;
 }
 
+const highlights = [
+    { icon: BookOpenText, text: 'Curate history, culture and geography of Sindh' },
+    { icon: Languages, text: 'Publish in Sindhi, Urdu and English' },
+    { icon: ShieldCheck, text: 'Role-based access for every editor' },
+];
+
+function BrandMark({ compact = false }: { compact?: boolean }) {
+    return (
+        <span className="flex items-center gap-3">
+            <span
+                className={`flex shrink-0 items-center justify-center rounded-xl bg-sidebar ring-1 ring-white/10 ${compact ? 'h-11 w-16' : 'h-14 w-24'}`}
+            >
+                <img src="/images/sindh-logo.webp" alt="" width={240} height={124} className="h-auto w-[85%]" />
+            </span>
+            <span className="flex flex-col leading-tight">
+                <span className={`font-serif font-semibold ${compact ? 'text-lg text-foreground' : 'text-2xl text-white'}`}>The Sindh</span>
+                <span className={`text-[11px] font-semibold tracking-[0.18em] uppercase ${compact ? 'text-primary' : 'text-ochre-400'}`}>
+                    Content Studio
+                </span>
+            </span>
+        </span>
+    );
+}
+
 export default function AuthSimpleLayout({ children, title, description }: PropsWithChildren<AuthLayoutProps>) {
-    const secureAuthText = 'Secure authentication system';
-    const contentMgmtText = 'Advanced content management';
-    const modernDesignText = 'Modern and responsive design';
-    const quoteText = 'Experience the future of content management with our modern, secure, and intuitive platform.';
-
-    const leftColumnTextClass = 'text-center lg:text-left';
-
     // Force English / LTR on the entire document while any auth page is mounted.
     // data-auth-page tells LanguageContext to skip its MutationObserver restoration.
     useEffect(() => {
-        const prevDir  = document.documentElement.getAttribute('dir')  ?? 'ltr';
+        const prevDir = document.documentElement.getAttribute('dir') ?? 'ltr';
         const prevLang = document.documentElement.getAttribute('lang') ?? 'en';
-        const prevBodyFont  = document.body.style.fontFamily;
+        const prevBodyFont = document.body.style.fontFamily;
         const prevBodyClass = document.body.className;
 
-        // Mark page as auth so LanguageContext backs off
         document.body.setAttribute('data-auth-page', 'true');
-
-        // Force the html element
-        document.documentElement.setAttribute('dir',  'ltr');
+        document.documentElement.setAttribute('dir', 'ltr');
         document.documentElement.setAttribute('lang', 'en');
 
-        // Force body classes and font
         const baseClasses = document.body.className
             .split(/\s+/)
-            .filter(cls => !cls.startsWith('lang-') && cls !== 'ltr' && cls !== 'rtl')
+            .filter((cls) => !cls.startsWith('lang-') && cls !== 'ltr' && cls !== 'rtl')
             .join(' ')
             .trim();
         document.body.className = `${baseClasses} lang-en ltr`.trim();
-        document.body.style.fontFamily = "var(--font-en, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif)";
+        document.body.style.fontFamily = 'var(--font-sans)';
 
         return () => {
             document.body.removeAttribute('data-auth-page');
-            document.documentElement.setAttribute('dir',  prevDir);
+            document.documentElement.setAttribute('dir', prevDir);
             document.documentElement.setAttribute('lang', prevLang);
             document.body.style.fontFamily = prevBodyFont;
             document.body.className = prevBodyClass;
@@ -51,100 +63,73 @@ export default function AuthSimpleLayout({ children, title, description }: Props
     }, []);
 
     return (
-            <div
-                className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-secondary/20 flex items-center justify-center p-4 relative overflow-hidden"
-                dir="ltr"
-                style={{ fontFamily: "var(--font-en, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif)" }}
-            >
-            {/* Animated background elements */}
-            <div className="absolute inset-0 overflow-hidden">
-                <div className="absolute top-0 left-1/4 w-96 h-96 bg-gradient-to-br from-primary/10 to-primary/5 rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
-                <div className="absolute top-1/3 right-1/4 w-96 h-96 bg-gradient-to-br from-secondary/10 to-accent/5 rounded-full mix-blend-multiply filter blur-xl animate-pulse" style={{animationDelay: '2s'}}></div>
-                <div className="absolute bottom-1/4 left-1/3 w-96 h-96 bg-gradient-to-br from-muted/10 to-primary/5 rounded-full mix-blend-multiply filter blur-xl animate-pulse" style={{animationDelay: '4s'}}></div>
-            </div>
+        <div className="grid min-h-dvh bg-background lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]" dir="ltr">
+            {/* Brand panel */}
+            <aside className="relative hidden overflow-hidden bg-sidebar text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+                <div
+                    aria-hidden
+                    className="absolute inset-0 bg-[url('/images/sindh/culture/ajrak-pattern.webp')] bg-[length:280px] opacity-[0.14]"
+                />
+                <div aria-hidden className="absolute inset-0 bg-gradient-to-br from-indus-950/95 via-indus-900/80 to-crimson-900/85" />
+                <div aria-hidden className="absolute inset-x-0 bottom-0 h-1.5 bg-gradient-to-r from-crimson-700 via-ochre-500 to-crimson-700" />
 
-            {/* Main content - Two column layout */}
-            <div className="relative z-10 w-full max-w-7xl mx-auto">
-                <div className="grid lg:grid-cols-2 gap-8 lg:gap-16 items-center">
-                    {/* Left Column - Branding & Visual */}
-                    <div className={`relative order-2 lg:order-1 ${leftColumnTextClass} space-y-8`}>
-                        {/* Logo section */}
-                        <div className="space-y-6">
-                            <Link href={route('home')} className="group inline-block">
-                                <div className="relative">
-                                    {/* Logo background with unique pattern */}
-                                    <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-secondary/20 to-primary/20 rounded-2xl blur-sm group-hover:blur-md transition-all duration-300"></div>
-                                    <div className="relative bg-gradient-to-br from-primary to-primary/80 rounded-2xl p-4 shadow-lg group-hover:shadow-xl transition-all duration-300 group-hover:scale-105">
-                                        <AppLogoIcon className="w-16 h-16 text-primary-foreground" />
-                                    </div>
+                <Link href={route('home')} className="relative w-fit rounded-xl focus-visible:outline-ochre-400">
+                    <BrandMark />
+                    <span className="sr-only">Go to The Sindh home page</span>
+                </Link>
 
-                                    {/* Decorative elements */}
-                                    <div className="absolute -top-1 -right-1 w-4 h-4 bg-secondary rounded-full opacity-60 group-hover:opacity-100 transition-opacity duration-300"></div>
-                                    <div className="absolute -bottom-1 -left-1 w-3 h-3 bg-primary/60 rounded-full opacity-60 group-hover:opacity-100 transition-opacity duration-300"></div>
-                                </div>
-                            </Link>
-                        </div>
-
-                        {/* Welcome message */}
-                        <div className="space-y-6">
-                            <div className="space-y-4">
-                                <h1 className="text-4xl lg:text-5xl font-bold bg-gradient-to-r from-foreground via-primary to-foreground bg-clip-text text-transparent leading-tight">
-                                    {title}
-                                </h1>
-                                <p className="text-lg text-muted-foreground leading-relaxed max-w-md mx-auto lg:mx-0">
-                                    {description}
-                                </p>
-                            </div>
-
-                            {/* Feature highlights as a semantic list with styled bullets */}
-                            <ul
-                                className="mt-2 space-y-2 text-sm text-muted-foreground list-disc list-inside marker:text-primary marker:text-lg text-left lg:text-left pl-2"
-                            >
-                                <li>{secureAuthText}</li>
-                                <li>{contentMgmtText}</li>
-                                <li>{modernDesignText}</li>
-                            </ul>
-                        </div>
-
-                        {/* Decorative quote or additional branding */}
-                        <div className="relative">
-                            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-border to-transparent h-px top-1/2 -translate-y-1/2 opacity-30"></div>
-                            <blockquote className="relative bg-card px-6 py-4 rounded-2xl border border-border/20 backdrop-blur-sm">
-                                <p className="text-sm italic text-muted-foreground">
-                                    {quoteText}
-                                </p>
-                            </blockquote>
-                        </div>
+                <div className="relative max-w-lg space-y-8">
+                    <div className="space-y-4">
+                        <p className="text-sm font-semibold tracking-[0.2em] text-ochre-400 uppercase">Preserving the heritage of Sindh</p>
+                        <h2 className="font-serif text-4xl leading-tight font-semibold text-balance xl:text-5xl">
+                            Tell the story of the Indus, one page at a time.
+                        </h2>
+                        <p className="text-base leading-relaxed text-indus-100/85">
+                            The editorial workspace behind The Sindh: from Mohenjo-daro to the Sufi poets of Bhit Shah.
+                        </p>
                     </div>
 
-                    {/* Right Column - Form */}
-                    <div className="relative order-1 lg:order-2">
-                        {/* Card with unique design and animated border */}
-                        <div className="group relative overflow-hidden rounded-3xl max-w-lg mx-auto">
-                            {/* Dynamic background that adapts to theme */}
-                            <div className="absolute inset-0 bg-card rounded-3xl z-0"></div>
-
-                            {/* Outer glow */}
-                            <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/20 via-secondary/20 to-primary/20 rounded-3xl blur opacity-30 group-hover:opacity-50 transition duration-1000"></div>
-
-                            {/* Animated border glow layer */}
-                            <div className="auth-border-glow"></div>
-
-                            {/* Animated border box */}
-                            <div className="auth-border-box"></div>
-
-                            {/* Main card content */}
-                            {/* Form card inherits LTR from auth layout — keeps field icons aligned */}
-                            <div className="relative z-30 px-8 py-10 rounded-3xl shadow-2xl shadow-primary/5 transition-all duration-500" dir="ltr">
-                                {/* Content area */}
-                                <div className="space-y-6">
-                                    {children}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <ul className="space-y-3">
+                        {highlights.map(({ icon: Icon, text }) => (
+                            <li key={text} className="flex items-center gap-3 text-sm text-indus-50/90">
+                                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                                    <Icon className="size-4 text-ochre-400" aria-hidden />
+                                </span>
+                                {text}
+                            </li>
+                        ))}
+                    </ul>
                 </div>
-            </div>
+
+                <p className="relative text-xs text-indus-100/70">&copy; {new Date().getFullYear()} The Sindh. All rights reserved.</p>
+            </aside>
+
+            {/* Form */}
+            <main className="flex items-center justify-center px-4 py-10 sm:px-8">
+                <div className="w-full max-w-md">
+                    <Link href={route('home')} className="mb-10 inline-block rounded-xl lg:hidden">
+                        <BrandMark compact />
+                        <span className="sr-only">Go to The Sindh home page</span>
+                    </Link>
+
+                    {(title || description) && (
+                        <header className="mb-8 space-y-2">
+                            {title && <h1 className="font-serif text-3xl font-semibold tracking-tight text-foreground">{title}</h1>}
+                            {description && <p className="text-base text-muted-foreground">{description}</p>}
+                        </header>
+                    )}
+
+                    <div className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-[0_1px_2px_rgb(28_25_23/0.04),0_12px_32px_-12px_rgb(28_25_23/0.12)] sm:p-8">
+                        {children}
+                    </div>
+
+                    <p className="mt-6 text-center text-sm text-muted-foreground">
+                        <Link href={route('home')} className="font-medium text-primary underline-offset-4 hover:underline">
+                            &larr; Back to The Sindh
+                        </Link>
+                    </p>
+                </div>
+            </main>
         </div>
     );
 }
