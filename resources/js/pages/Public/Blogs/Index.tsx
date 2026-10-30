@@ -3,7 +3,6 @@ import PublicLayout from '@/layouts/PublicLayout';
 import { type PageSeoProps, type SharedData } from '@/types';
 import { Badge } from '@/components/ui/badge';
 import { Typography } from '@/components/Frontend/Typography';
-import FontProvider from '@/components/Frontend/FontProvider';
 import { getTranslation } from '@/utils/translation';
 import { BookOpen } from 'lucide-react';
 import { format } from 'date-fns';
@@ -78,7 +77,6 @@ export default function BlogsIndex({ posts, categories = [], selectedCategory, f
     console.log('BlogsIndex render with posts:', posts, 'categories:', categories.length, 'selectedCategory:', selectedCategory, 'filters:', filters);
 
     return (
-        <FontProvider>
             <PublicLayout seo={seo}>
             {/* Hero Section — scale matches History / Culture landings */}
             <section
@@ -187,6 +185,5 @@ export default function BlogsIndex({ posts, categories = [], selectedCategory, f
                 </div>
             </section>
         </PublicLayout>
-        </FontProvider>
     );
 }

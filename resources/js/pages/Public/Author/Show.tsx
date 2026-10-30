@@ -4,7 +4,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Typography } from '@/components/Frontend/Typography';
-import FontProvider from '@/components/Frontend/FontProvider';
 import { getTranslation } from '@/utils/translation';
 import { type SharedData } from '@/types';
 import { Calendar, User, BookOpen, Clock, ChevronRight, Twitter, Facebook, Mail } from 'lucide-react';
@@ -49,7 +48,6 @@ export default function AuthorShow({ author, posts, seo }: AuthorShowProps) {
     };
 
     return (
-        <FontProvider>
             <PublicLayout seo={seo}>
                 {/* Author Hero Section */}
                 <section className="relative pt-32 pb-20 overflow-hidden bg-[#000020]">
@@ -195,6 +193,5 @@ export default function AuthorShow({ author, posts, seo }: AuthorShowProps) {
                     </div>
                 </section>
             </PublicLayout>
-        </FontProvider>
     );
 }

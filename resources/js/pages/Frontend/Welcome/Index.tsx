@@ -2,7 +2,6 @@ import React, { useRef } from 'react';
 import { type SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
 import LanguageSwitcher from '@/components/Frontend/LanguageSwitcher';
-import FontProvider from '@/components/Frontend/FontProvider';
 import { getTranslation } from '@/utils/translation';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { 
@@ -147,7 +146,6 @@ export default function Welcome({}: Props) {
     ];
 
     return (
-        <FontProvider>
             <>
                 <Head title={metaTitle}>
                     <meta name="description" content={metaDescription} />
@@ -479,6 +477,5 @@ export default function Welcome({}: Props) {
                     </footer>
                 </div>
             </>
-        </FontProvider>
     );
 }

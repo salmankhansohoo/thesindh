@@ -1,7 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import PublicLayout from '@/layouts/PublicLayout';
 import { type PageSeoProps } from '@/types';
-import FontProvider from '@/components/Frontend/FontProvider';
 import { getTranslation } from '@/utils/translation';
 import { type SharedData } from '@/types';
 
@@ -43,13 +42,12 @@ export default function Home({ featuredBlogs = [], stats, recentContent, seo }: 
     };
 
     return (
-        <FontProvider>
             <PublicLayout seo={seo}>
                 {/* Hero Section */}
                 <Hero translations={translations} />
 
                 {/* Why Sindh Matters Section */}
-                <WhySindh translations={translations} />
+                <WhySindh translations={translations} currentLanguage={currentLanguage} />
 
                 {/* Numerical Facts Stats Section */}
                 <Stats stats={defaultStats} translations={translations} currentLanguage={currentLanguage} />
@@ -69,6 +67,5 @@ export default function Home({ featuredBlogs = [], stats, recentContent, seo }: 
                 {/* Final Call to Action Section */}
                 <CTA translations={translations} />
             </PublicLayout>
-        </FontProvider>
     );
 }

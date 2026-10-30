@@ -2,13 +2,13 @@ import { usePage, Head } from '@inertiajs/react';
 import { ReactNode, useMemo } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { LanguageUpdater } from '@/contexts/InertiaLanguageProvider';
-import FontProvider from '@/components/Frontend/FontProvider';
 import Header from '@/components/Public/Header';
 import Footer from '@/components/Public/Footer';
 import ChatWidget from '@/components/Chat/ChatWidget';
 import FloatingEditButton from '@/components/Staff/FloatingEditButton';
 import type { PageSeoProps, SharedData } from '@/types';
 import { Toaster } from 'sonner';
+import { MotionConfig } from 'framer-motion';
 
 interface PublicLayoutProps {
     children: ReactNode;
@@ -59,7 +59,7 @@ export default function PublicLayout({ children, seo: localSeo, chatWidgetSuppre
 
     return (
         <div
-            className={`min-h-screen flex flex-col ${direction} ${activeLanguage ? `lang-${activeLanguage.code}` : ''} public-theme bg-[#EFEEDC] text-foreground`}
+            className={`min-h-screen flex flex-col ${direction} ${activeLanguage ? `lang-${activeLanguage.code}` : ''} public-theme bg-background text-foreground antialiased`}
             dir={direction}
         >
             <Head>
@@ -138,10 +138,10 @@ export default function PublicLayout({ children, seo: localSeo, chatWidgetSuppre
             </Head>
 
             <LanguageUpdater />
-            <FontProvider>
+            <MotionConfig reducedMotion="user">
             <Header translations={translations} />
 
-            <main className="flex-1 bg-transparent">
+            <main id="main-content" tabIndex={-1} className="flex-1 bg-transparent focus:outline-none">
                 {children}
             </main>
 
@@ -154,7 +154,7 @@ export default function PublicLayout({ children, seo: localSeo, chatWidgetSuppre
             )}
 
             <Toaster richColors position={direction === 'rtl' ? 'top-left' : 'top-right'} />
-            </FontProvider>
+            </MotionConfig>
         </div>
     );
 }

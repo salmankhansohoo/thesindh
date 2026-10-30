@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import { Check, ChevronsUpDown, Smile, X } from "lucide-react";
-import { DynamicIcon, iconNames } from "lucide-react/dynamic";
-import { kebabToPascal, resolveLucideIconName } from "@/lib/lucideIconUtils";
+import iconNames from "virtual:lucide-icon-names";
+import DynamicLucideIcon from "@/components/DynamicLucideIcon";
+import { kebabToPascal } from "@/lib/lucideIconUtils";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,9 @@ import {
 } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-const INITIAL_ICON_LIMIT = 96;
+const INITIAL_ICON_LIMIT = 120;
+// Cap rendered results so broad searches stay smooth; typing more narrows them.
+const MAX_RESULTS = 240;
 
 export interface IconPickerProps {
   value?: string | null;
@@ -43,20 +46,19 @@ export function IconPicker({
 }: IconPickerProps) {
   const [open, setOpen] = React.useState(false);
   const [searchTerm, setSearchTerm] = React.useState("");
+  const deferredSearchTerm = React.useDeferredValue(searchTerm);
 
-  const resolvedValue = React.useMemo(() => resolveLucideIconName(value), [value]);
-
-  const filteredIconNames = React.useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
+  const matchingIconNames = React.useMemo(() => {
+    const query = deferredSearchTerm.trim().toLowerCase().replace(/\s+/g, "-");
     if (!query) {
-      return iconNames.slice(0, INITIAL_ICON_LIMIT);
+      return iconNames;
     }
 
-    return iconNames.filter((name) => {
-      const pascal = kebabToPascal(name).toLowerCase();
-      return name.includes(query) || pascal.includes(query);
-    });
-  }, [searchTerm]);
+    const compactQuery = query.replace(/-/g, "");
+    return iconNames.filter((name) => name.includes(query) || name.replace(/-/g, "").includes(compactQuery));
+  }, [deferredSearchTerm]);
+
+  const visibleIconNames = matchingIconNames.slice(0, deferredSearchTerm.trim() ? MAX_RESULTS : INITIAL_ICON_LIMIT);
 
   const handleSelect = (iconKebab: string) => {
     onChange(kebabToPascal(iconKebab));
@@ -81,8 +83,8 @@ export function IconPicker({
           disabled={disabled}
         >
           <div className="flex items-center gap-2">
-            {resolvedValue ? (
-              <DynamicIcon name={resolvedValue} fallback={Smile} className="h-4 w-4" />
+            {value ? (
+              <DynamicLucideIcon name={value} fallback={Smile} className="h-4 w-4" />
             ) : (
               <Smile className="h-4 w-4 opacity-50" />
             )}
@@ -101,7 +103,10 @@ export function IconPicker({
           </div>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className={cn("w-full min-w-0 p-0", popoverClassName)} align="start" style={{ width: 'var(--radix-popover-trigger-width)' }}>
+      <PopoverContent
+        className={cn("w-[min(32rem,calc(100vw-2rem))] min-w-[var(--radix-popover-trigger-width)] p-0", popoverClassName)}
+        align="start"
+      >
         <Command shouldFilter={false} style={{ width: '100%' }}>
           <CommandInput
             placeholder="Search icons..."
@@ -113,7 +118,8 @@ export function IconPicker({
             <div className="px-3 py-2 text-xs text-muted-foreground border-b">
               {searchTerm ? (
                 <span>
-                  {filteredIconNames.length} of {iconNames.length} icons found
+                  {matchingIconNames.length} of {iconNames.length} icons found
+                  {matchingIconNames.length > MAX_RESULTS && ` — showing first ${MAX_RESULTS}, keep typing to narrow`}
                 </span>
               ) : (
                 <span>
@@ -121,12 +127,12 @@ export function IconPicker({
                 </span>
               )}
             </div>
-            <ScrollArea className="h-64 w-full min-w-0">
-              {filteredIconNames.length === 0 && (
+            <ScrollArea className="h-[min(24rem,55vh)] w-full min-w-0">
+              {visibleIconNames.length === 0 && (
                 <CommandEmpty>No icons found.</CommandEmpty>
               )}
-              <div className="grid grid-cols-6 gap-2 p-2">
-                {filteredIconNames.map((name) => {
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1.5 p-2">
+                {visibleIconNames.map((name) => {
                   const pascalName = kebabToPascal(name);
                   const isSelected = value === pascalName || value === name;
 
@@ -141,8 +147,10 @@ export function IconPicker({
                       )}
                       title={pascalName}
                     >
-                      <DynamicIcon name={name} fallback={Smile} className="h-6 w-6 mb-1" />
-                      <span className="text-xs truncate w-14">{pascalName}</span>
+                      <span className="mb-1 flex h-6 w-6 items-center justify-center">
+                        <DynamicLucideIcon name={name} className="h-6 w-6" />
+                      </span>
+                      <span className="text-xs truncate w-full text-center">{pascalName}</span>
                       {isSelected && <Check className="h-4 w-4 text-primary absolute top-1 right-1" />}
                     </button>
                   );

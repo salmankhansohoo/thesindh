@@ -28,7 +28,7 @@ class ConvertFontJob implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct(Font $font, array $formats = null, ?int $userId = null)
+    public function __construct(Font $font, ?array $formats = null, ?int $userId = null)
     {
         $this->font = $font;
         $this->formats = $formats ?: FontFormat::recommendedFormats();
@@ -57,29 +57,31 @@ class ConvertFontJob implements ShouldQueue
             $this->broadcastStatus(ConversionStatus::PROCESSING->value, 'Font conversion started...');
 
             // Get the full path to the font file
-            $inputPath = $this->font->type === 'local'
-                ? public_path($this->font->file_path)
-                : storage_path('app/public/' . $this->font->file_path);
+            $inputPath = $this->font->sourceFilePath();
 
-            if (!file_exists($inputPath)) {
+            if (!$inputPath || !file_exists($inputPath)) {
                 throw new Exception("Font file not found: {$inputPath}");
             }
 
             // Perform the conversion
             $convertedFiles = $conversionService->convertFont($inputPath, $this->formats);
 
+            $errorSummary = collect($conversionService->getErrors())
+                ->map(fn ($reason, $format) => strtoupper($format).': '.$reason)
+                ->implode(' | ');
+
             if (empty($convertedFiles)) {
-                throw new Exception("No files were converted successfully");
+                throw new Exception($errorSummary ?: 'No files were converted.');
             }
 
             // Update font record with conversion data
             $this->font->update([
-                'font_variants' => $this->formats,
+                'font_variants' => array_keys($convertedFiles),
                 'converted_files' => $convertedFiles,
                 'last_converted_at' => now(),
                 'conversion_status' => ConversionStatus::COMPLETED->value,
                 'conversion_completed_at' => now(),
-                'conversion_error' => null,
+                'conversion_error' => $errorSummary ?: null,
             ]);
 
             Log::info("Font conversion completed successfully for font ID: {$this->font->id}", [
@@ -114,7 +116,7 @@ class ConvertFontJob implements ShouldQueue
     /**
      * Handle a job failure.
      */
-    public function failed(Exception $exception): void
+    public function failed(\Throwable $exception): void
     {
         Log::error("Font conversion job permanently failed for font ID: {$this->font->id}", [
             'error' => $exception->getMessage(),

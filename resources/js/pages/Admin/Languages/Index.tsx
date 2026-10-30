@@ -1043,7 +1043,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                 <Button variant="outline" onClick={() => setCreateDialog(false)} className="rounded-full px-6 py-2 font-semibold shadow hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all">
                   {t('cancel', 'Cancel')}
                 </Button>
-                <Button onClick={handleCreate} className="rounded-full px-6 py-2 font-semibold shadow bg-primary text-white hover:bg-primary/90 transition-all">
+                <Button onClick={handleCreate} className="rounded-full px-6 py-2 font-semibold shadow bg-primary text-primary-foreground hover:bg-primary/90 transition-all">
                   {t('create_language', 'Create Language')}
                 </Button>
               </DialogFooter>
@@ -1222,7 +1222,7 @@ export default function LanguagesIndex({ languages, auth, availableFonts = [] }:
                 <Button variant="outline" onClick={() => setEditDialog({ open: false, language: null })} className="rounded-full px-6 py-2 font-semibold shadow hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all">
                   {t('cancel', 'Cancel')}
                 </Button>
-                <Button onClick={handleUpdate} className="rounded-full px-6 py-2 font-semibold shadow bg-primary text-white hover:bg-primary/90 transition-all">
+                <Button onClick={handleUpdate} className="rounded-full px-6 py-2 font-semibold shadow bg-primary text-primary-foreground hover:bg-primary/90 transition-all">
                   {t('update_language', 'Update Language')}
                 </Button>
               </DialogFooter>

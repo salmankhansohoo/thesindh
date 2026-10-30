@@ -4,7 +4,6 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import type { Language } from '@/types';
 import { type SharedData } from '@/types';
 import LanguageSwitcher from '@/components/Frontend/LanguageSwitcher';
-import FontProvider from '@/components/Frontend/FontProvider';
 import PageBuilderRenderer from '@/components/PageBuilderRenderer';
 import { getTranslation } from '@/utils/translation';
 import { AnimatedSection, FadeIn } from '@/components/Frontend/AnimatedSection';
@@ -36,16 +35,6 @@ interface Post {
 }
 
 interface FrontendSettings {
-  fonts: {
-    default_font_family: string;
-    body_font_family: string;
-    heading_font_family: string;
-    language?: {
-      default_font_family: string;
-      body_font_family: string;
-      heading_font_family: string;
-    };
-  };
   appearance: {
     site_name: string;
     site_description: string;
@@ -81,10 +70,9 @@ export default function PostView({ post, pageBuilderData, url, isPreview = false
   const currentLanguage = ctxCurrentLanguage as Language | undefined;
   
   // Get font settings with fallbacks
-  const fonts = frontendSettings?.fonts;
-  const languageFonts = fonts?.language;
-  const bodyFont = languageFonts?.body_font_family || fonts?.body_font_family || 'Arial, sans-serif';
-  const headingFont = languageFonts?.heading_font_family || fonts?.heading_font_family || fonts?.default_font_family || 'Arial, sans-serif';
+  // Fonts come from the language's settings via CSS variables (see frontend-fonts.css).
+  const bodyFont = 'var(--font-body, inherit)';
+  const headingFont = 'var(--font-heading, var(--font-body, inherit))';
   
   // Get appearance settings
   const appearance = frontendSettings?.appearance;
@@ -96,7 +84,6 @@ export default function PostView({ post, pageBuilderData, url, isPreview = false
   const metaDescription = seo?.default_meta_description || '';
 
   return (
-    <FontProvider>
       <>
         <Head title={metaTitle}>
           <meta name="description" content={metaDescription} />
@@ -270,6 +257,5 @@ export default function PostView({ post, pageBuilderData, url, isPreview = false
           </AnimatedSection>
         </div>
       </>
-    </FontProvider>
   );
 }

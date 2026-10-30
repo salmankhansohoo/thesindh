@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/react';
 import { cn } from "@/lib/utils";
 import { type LucideIcon } from 'lucide-react';
 
-type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'link';
+type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'subtle' | 'ghost' | 'link';
 type ButtonSize = 'sm' | 'md' | 'lg' | 'xl';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -28,22 +28,27 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
     // Standardized variants for a premium feel
     const variants: Record<ButtonVariant, string> = {
-        primary: "bg-[#880808] hover:bg-[#a80a0a] text-white border border-[#DAA520]/40 shadow-xl",
-        secondary: "bg-[#DAA520] hover:bg-[#c9961e] text-[#000080] font-bold shadow-lg",
-        outline: "bg-white/5 backdrop-blur-xl border border-white/20 text-white hover:bg-white/10 shadow-lg",
-        ghost: "bg-transparent hover:bg-white/5 text-white/80 hover:text-white",
-        link: "bg-transparent hover:underline text-[#DAA520] p-0 h-auto shadow-none",
+        // Crimson on any surface
+        primary: "bg-[#880808] hover:bg-[#6e0909] text-white shadow-sm",
+        // Golden ochre, for dark surfaces and bands
+        secondary: "bg-[#DAA520] hover:bg-[#e2b341] text-[#1f1500] font-semibold shadow-sm",
+        // Light outline for photography and dark bands
+        outline: "bg-white/5 backdrop-blur-md border border-white/35 text-white hover:bg-white/15 hover:border-white/60",
+        // Ink outline for parchment surfaces
+        subtle: "bg-transparent border border-[#12124a]/20 text-[#12124a] hover:border-[#880808]/50 hover:text-[#880808]",
+        ghost: "bg-transparent hover:bg-white/10 text-white/85 hover:text-white",
+        link: "bg-transparent underline-offset-4 hover:underline text-[#880808] p-0 min-h-0 h-auto shadow-none",
     };
 
     const sizes: Record<ButtonSize, string> = {
-        sm: "px-4 py-2 text-xs",
-        md: "px-6 py-3 text-sm md:text-base",
-        lg: "px-10 py-4 text-base md:text-lg",
-        xl: "px-12 py-5 text-lg md:text-xl font-bold",
+        sm: "min-h-10 px-4 text-sm",
+        md: "min-h-11 px-6 text-sm md:text-base",
+        lg: "min-h-12 px-8 text-base",
+        xl: "min-h-14 px-10 text-lg",
     };
 
     const baseClasses = cn(
-        "inline-flex items-center justify-center transition-all duration-300 rounded-lg font-normal group active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed",
+        "inline-flex items-center justify-center rounded-md font-medium group transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DAA520] disabled:opacity-50 disabled:cursor-not-allowed",
         variants[variant],
         sizes[size],
         className
@@ -52,10 +57,10 @@ export const Button: React.FC<ButtonProps> = ({
     const iconElement = Icon && (
         <Icon 
             className={cn(
-                "h-[1.2rem] w-[1.2rem] transition-transform duration-300",
+                "h-4 w-4 shrink-0 transition-transform duration-200",
                 // Handle RTL flipping for directional icons (ArrowRight, etc.)
                 "rtl:rotate-180",
-                iconPosition === 'right' ? "ms-2.5 group-hover:translate-x-1 rtl:group-hover:-translate-x-1" : "me-2.5 group-hover:-translate-x-1 rtl:group-hover:translate-x-1",
+                iconPosition === 'right' ? "ms-2 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" : "me-2",
                 iconClassName
             )} 
         />

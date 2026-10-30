@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\ConvertFontJob;
 use App\Models\Font;
 use App\Services\FontConversionService;
+use App\Services\FontDuplicateService;
 use App\Services\PurePHPFontConversionService;
 use App\Traits\HasPermissionChecking;
 use Illuminate\Http\Request;
@@ -219,7 +220,8 @@ class FontController extends Controller
         $this->checkPermission('upload-fonts');
 
         $localFonts = $this->scanLocalFonts();
-        $existingFonts = Font::where('type', 'local')->pluck('file_path')->toArray();
+        // Stored paths may be "X.ttf" or "fonts/X.ttf"; compare by file name so rescans never re-add a font.
+        $existingFonts = Font::where('type', 'local')->pluck('file_path')->map(fn ($path) => basename((string) $path))->all();
 
         $newFonts = [];
         foreach ($localFonts as $fontFile) {
@@ -232,10 +234,12 @@ class FontController extends Controller
                     'display_name' => $fontName,
                     'family_name' => $fontName,
                     'type' => 'local',
-                    'file_path' => $fontFile,
+                    'file_path' => 'fonts/'.$fontFile,
                     'is_active' => true,
                     'sort_order' => 0,
                     'created_by' => Auth::id(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
                 ];
             }
         }
@@ -250,6 +254,34 @@ class FontController extends Controller
 
         return redirect()->route('admin.fonts.index')
             ->with('info', 'No new local fonts found.');
+    }
+
+    /**
+     * Report duplicate fonts: identical copies (with the original identified) and older versions.
+     */
+    public function duplicates(FontDuplicateService $duplicates)
+    {
+        $this->checkPermission('view-fonts');
+
+        return Inertia::render('Admin/Fonts/Duplicates', [
+            'report' => $duplicates->report(),
+        ]);
+    }
+
+    /**
+     * Delete copies chosen on the duplicates report. Languages using a deleted copy move to the kept font.
+     */
+    public function deleteDuplicates(Request $request, FontDuplicateService $duplicates)
+    {
+        $this->checkPermission('delete-fonts');
+
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'string|max:1000',
+        ]);
+
+        // Counts only; the page words the message in the admin's language.
+        return response()->json($duplicates->delete($validated['ids']));
     }
 
     public function generateCss()
@@ -308,38 +340,57 @@ class FontController extends Controller
         return $fontFiles;
     }
 
-    private function handleFontConversion(Font $font, ?array $formats = null, bool $usePurePHP = false)
+    /**
+     * Convert a font and record the result. Returns the formats that could not be
+     * produced (format => reason); throws when no format could be produced at all.
+     *
+     * The legacy pure-PHP service wrote invalid WOFF files, so every request now goes
+     * through FontConversionService, which has its own native PHP encoder.
+     */
+    private function handleFontConversion(Font $font, ?array $formats = null, bool $usePurePHP = false): array
     {
         if ($formats === null) {
             $formats = FontFormat::recommendedFormats();
         }
-        if ($usePurePHP) {
-            $conversionService = new PurePHPFontConversionService;
-        } else {
-            $conversionService = new FontConversionService;
-        }
+        $conversionService = new FontConversionService;
 
         // Get the full path to the font file
-        $inputPath = $font->type === 'local'
-            ? public_path($font->file_path)
-            : storage_path('app/public/'.$font->file_path);
+        $inputPath = $font->sourceFilePath() ?? throw new \Exception('This font has no source file to convert.');
 
-        // Convert the font
-        $convertedFiles = $conversionService->convertFont($inputPath, $formats);
+        try {
+            $convertedFiles = $conversionService->convertFont($inputPath, $formats);
+        } catch (\Exception $e) {
+            $font->update([
+                'conversion_status' => 'failed',
+                'conversion_error' => $e->getMessage(),
+            ]);
 
-        // Determine status based on successful conversions
-        $hasConversions = ! empty($convertedFiles);
-        $status = $hasConversions ? 'completed' : 'failed';
-        $error = $hasConversions ? null : 'No files were converted successfully. Check server logs for details.';
+            throw $e;
+        }
 
-        // Update font record with conversion data
+        $errors = $conversionService->getErrors();
+        $errorSummary = collect($errors)->map(fn ($reason, $format) => strtoupper($format).': '.$reason)->implode(' | ');
+
         $font->update([
-            'font_variants' => $formats,
+            'font_variants' => array_keys($convertedFiles),
             'converted_files' => $convertedFiles,
             'last_converted_at' => now(),
-            'conversion_status' => $status,
-            'conversion_error' => $error,
+            'conversion_status' => empty($convertedFiles) ? 'failed' : 'completed',
+            'conversion_error' => $errorSummary ?: null,
         ]);
+
+        if (empty($convertedFiles)) {
+            throw new \Exception($errorSummary ?: 'No files were converted.');
+        }
+
+        return $errors;
+    }
+
+    private function conversionMessage(array $skipped): string
+    {
+        return empty($skipped)
+            ? 'Font conversion completed successfully!'
+            : 'Font converted. Skipped '.implode(', ', array_map('strtoupper', array_keys($skipped))).': '.implode(' ', array_unique($skipped));
     }
 
     public function convert(Font $font)
@@ -369,17 +420,18 @@ class FontController extends Controller
                 ]);
             } else {
                 // Immediate conversion
-                $this->handleFontConversion($font, $formats, $usePurePHP);
+                $skipped = $this->handleFontConversion($font, $formats, $usePurePHP);
 
                 if (request()->ajax() || request()->wantsJson()) {
                     return response()->json([
-                        'message' => 'Font conversion completed successfully!',
+                        'message' => $this->conversionMessage($skipped),
                         'status' => 'completed',
+                        'skipped' => $skipped,
                         'font' => $font->fresh(['createdBy', 'updatedBy']),
                     ]);
                 }
 
-                return redirect()->back()->with('success', 'Font conversion completed successfully.');
+                return redirect()->back()->with('success', $this->conversionMessage($skipped));
             }
         } catch (\Exception $e) {
             Log::error('Font conversion failed for font ID '.$font->id.': '.$e->getMessage());
@@ -501,12 +553,12 @@ class FontController extends Controller
                         'message' => 'Queued for background conversion',
                     ];
                 } else {
-                    $this->handleFontConversion($font, $formats, $usePurePHP);
+                    $skipped = $this->handleFontConversion($font, $formats, $usePurePHP);
                     $results[] = [
                         'font_id' => $font->id,
                         'name' => $font->name,
                         'status' => 'completed',
-                        'message' => 'Conversion completed successfully',
+                        'message' => $this->conversionMessage($skipped),
                     ];
                 }
             } catch (\Exception $e) {

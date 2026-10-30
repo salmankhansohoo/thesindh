@@ -30,50 +30,44 @@ interface DashboardProps {
 const statCards = [
     {
         icon: Users,
-        iconBg: 'from-blue-400 to-blue-600',
         label: 'Users',
         statKey: 'users',
-        color: 'text-blue-600',
+        color: 'var(--chart-3)',
         permission: 'view-users',
     },
     {
         icon: Image,
-        iconBg: 'from-purple-400 to-purple-600',
         label: 'Media',
         statKey: 'media',
-        color: 'text-purple-600',
+        color: 'var(--chart-1)',
         permission: 'view-media',
     },
     {
         icon: Layers,
-        iconBg: 'from-pink-400 to-pink-600',
         label: 'Content Types',
         statKey: 'content_types',
-        color: 'text-pink-600',
+        color: 'var(--chart-2)',
         permission: 'manage-content-types',
     },
     {
         icon: FileText,
-        iconBg: 'from-orange-400 to-orange-600',
         label: 'Dynamic Contents',
         statKey: 'dynamic_contents',
-        color: 'text-orange-600',
+        color: 'var(--chart-4)',
         permission: 'access-content-manager',
     },
     {
         icon: Book,
-        iconBg: 'from-green-400 to-green-600',
         label: 'Pages',
         statKey: 'pages',
-        color: 'text-green-600',
+        color: 'var(--chart-5)',
         permission: 'access-content-manager',
     },
     {
         icon: FileText,
-        iconBg: 'from-yellow-400 to-yellow-600',
         label: 'Posts',
         statKey: 'posts',
-        color: 'text-yellow-600',
+        color: 'var(--color-ochre-700)',
         permission: 'access-content-manager',
     },
 ];
@@ -125,12 +119,12 @@ const slideUp = {
 };
 
 const statSeries = [
-    { key: 'users', label: 'Users', color: '#3b82f6', permission: 'view-users' },
-    { key: 'media', label: 'Media', color: '#a21caf', permission: 'view-media' },
-    { key: 'content_types', label: 'Content Types', color: '#ec4899', permission: 'manage-content-types' },
-    { key: 'dynamic_contents', label: 'Dynamic Contents', color: '#10b981', permission: 'access-content-manager' },
-    { key: 'pages', label: 'Pages', color: '#22c55e', permission: 'access-content-manager' },
-    { key: 'posts', label: 'Posts', color: '#facc15', permission: 'access-content-manager' },
+    { key: 'users', label: 'Users', color: 'var(--chart-3)', permission: 'view-users' },
+    { key: 'media', label: 'Media', color: 'var(--chart-1)', permission: 'view-media' },
+    { key: 'content_types', label: 'Content Types', color: 'var(--chart-2)', permission: 'manage-content-types' },
+    { key: 'dynamic_contents', label: 'Dynamic Contents', color: 'var(--chart-4)', permission: 'access-content-manager' },
+    { key: 'pages', label: 'Pages', color: 'var(--chart-5)', permission: 'access-content-manager' },
+    { key: 'posts', label: 'Posts', color: 'var(--color-ochre-700)', permission: 'access-content-manager' },
 ];
 
 // Helper to map key to label
@@ -147,7 +141,7 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
     const breadcrumbs: BreadcrumbItem[] = [
         {
             title: t('dashboard.title', 'Dashboard'),
-            href: '/dashboard',
+            href: route('admin.dashboard'),
         },
     ];
 
@@ -181,7 +175,7 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                     key={s.key}
                     onClick={() => toggleSeries(s.key)}
                     className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm font-semibold cursor-pointer select-none border transition ${visibleSeries.includes(s.key) ? '' : 'opacity-40 grayscale'} `}
-                    style={{ borderColor: s.color, color: s.color, background: visibleSeries.includes(s.key) ? s.color + '22' : 'transparent' }}
+                    style={{ borderColor: s.color, color: s.color, background: visibleSeries.includes(s.key) ? `color-mix(in oklab, ${s.color} 13%, transparent)` : 'transparent' }}
                 >
                     <span className="inline-block w-3 h-3 rounded-full" style={{ background: s.color }}></span>
                     {s.label}
@@ -193,12 +187,12 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('dashboard.title', 'Dashboard')} />
-            <div className="flex h-full flex-1 flex-col gap-8 rounded-xl p-4 bg-gradient-to-br from-slate-100/60 to-white dark:from-neutral-900 dark:to-neutral-950">
+            <div className="flex h-full flex-1 flex-col gap-8 rounded-xl p-4 md:p-6">
                 {/* Personalized Welcome Message */}
                 <div className="flex items-center justify-between mb-2">
                     <div>
-                        <h2 className="text-xl md:text-2xl font-bold text-primary mb-1">{`Welcome back${firstName ? ', ' + firstName : ''}!`}</h2>
-                        <span className="text-sm text-gray-500 dark:text-gray-600">Here's your latest dashboard overview.</span>
+                        <h2 className="mb-1 text-xl font-semibold tracking-tight text-foreground md:text-2xl">{`Welcome back${firstName ? ', ' + firstName : ''}!`}</h2>
+                        <span className="text-sm text-muted-foreground">Here's your latest dashboard overview.</span>
                     </div>
 
                     {/* Top bar with Quick Links Dropdown */}
@@ -237,7 +231,7 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
 
                 {/* Compact Stat Cards + Charts Grid */}
                 <motion.div
-                    className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-4 w-full overflow-x-auto"
+                    className="grid w-full grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6"
                     variants={staggerContainer}
                     initial="hidden"
                     animate="visible"
@@ -246,18 +240,19 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                         const Icon = card.icon;
                         return (
                             <motion.div key={card.label} variants={cardFadeIn}>
-                                <div className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white/80 dark:bg-neutral-900/80 shadow-sm p-3 flex flex-col items-center gap-2 min-w-[140px] max-w-[180px] mx-auto">
-                                    <div className={`bg-gradient-to-tr ${card.iconBg} rounded-full p-2 mb-1 shadow flex items-center justify-center`}>
-                                        <Icon className="h-5 w-5 text-white" />
+                                <div className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm transition-shadow duration-200 hover:shadow-md">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                            {t(`dashboard.${card.statKey}`, card.label)}
+                                        </span>
+                                        <span
+                                            className="flex size-9 shrink-0 items-center justify-center rounded-lg"
+                                            style={{ backgroundColor: `color-mix(in oklab, ${card.color} 14%, transparent)`, color: card.color }}
+                                        >
+                                            <Icon className="size-[18px]" aria-hidden />
+                                        </span>
                                     </div>
-                                    <span
-                                        className="text-xs font-semibold uppercase tracking-wide rounded-full px-2 py-0.5 mb-1
-                                            text-gray-500 bg-gray-100
-                                            dark:text-primary dark:bg-primary/10"
-                                    >
-                                        {t(`dashboard.${card.statKey}`, card.label)}
-                                    </span>
-                                    <div className="text-3xl font-bold text-gray-900 dark:text-primary"><CountUp target={stats[card.statKey as keyof typeof stats] ?? 0} /></div>
+                                    <div className="text-3xl font-semibold tracking-tight text-card-foreground tabular-nums"><CountUp target={stats[card.statKey as keyof typeof stats] ?? 0} /></div>
                                     <div className="w-full h-14 flex items-end justify-center">
                                         {monthlyStats ? (
                                             <ResponsiveContainer width="100%" height="100%">
@@ -265,7 +260,7 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                                                     name: month,
                                                     value: monthlyStats.series[card.statKey]?.slice(-6)[idx] ?? 0,
                                                 }))} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-                                                    <Line type="monotone" dataKey="value" stroke={card.color.replace('text-', '').replace('-600', '') || '#6366f1'} strokeWidth={2} dot={false} />
+                                                    <Line type="monotone" dataKey="value" stroke={card.color} strokeWidth={2} dot={false} isAnimationActive={false} />
                                                     <XAxis dataKey="name" hide />
                                                     <YAxis hide />
                                                 </LineChart>
@@ -287,21 +282,21 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                     animate="visible"
                 >
                     {/* Multi-series Bar/Line Chart */}
-                    <div className="rounded-2xl bg-white/60 dark:bg-neutral-900/80 backdrop-blur shadow-xl p-6 flex flex-col gap-4 col-span-2">
+                    <div className="col-span-2 flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm">
                         <div className="flex items-center gap-2 mb-2 justify-between">
                             <div className="flex items-center gap-2">
                                 <BarChartIcon className="h-5 w-5 text-primary" />
-                                <span className="text-lg font-bold text-gray-900 dark:text-white">Monthly Activity (Last 12 Months)</span>
+                                <span className="text-lg font-semibold text-card-foreground">Monthly Activity (Last 12 Months)</span>
                             </div>
                             <div className="flex items-center gap-2">
                                 <button
-                                    className={`px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-1 border ${chartType === 'bar' ? 'bg-primary text-white' : 'bg-white dark:bg-neutral-800 text-gray-700 dark:text-gray-600'} transition`}
+                                    className={`px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-1 border ${chartType === 'bar' ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:text-foreground'} transition`}
                                     onClick={() => setChartType('bar')}
                                 >
                                     <BarChartIcon className="h-4 w-4" /> Bar
                                 </button>
                                 <button
-                                    className={`px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-1 border ${chartType === 'line' ? 'bg-primary text-white' : 'bg-white dark:bg-neutral-800 text-gray-700 dark:text-gray-600'} transition`}
+                                    className={`px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-1 border ${chartType === 'line' ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:text-foreground'} transition`}
                                     onClick={() => setChartType('line')}
                                 >
                                     <LineChartIcon className="h-4 w-4" /> Line

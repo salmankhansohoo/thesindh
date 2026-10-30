@@ -271,10 +271,8 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         }
         );
 
-        // Font Settings
-        Route::get('settings/fonts', [GlobalSettingController::class, 'fontSettings'])->name('settings.fonts');
-        Route::patch('settings/fonts', [GlobalSettingController::class, 'updateFontSettings'])->name('settings.fonts.update');
-        Route::get('api/fonts', [GlobalSettingController::class, 'getAvailableFonts'])->name('api.fonts');
+        // Font settings now live per language (Languages › Font Settings); keep the old URL working.
+        Route::redirect('settings/fonts', '/admin/languages')->name('settings.fonts');
 
         // URL Structure Settings
         Route::get('settings/url-structure', [GlobalSettingController::class, 'urlStructureSettings'])->name('settings.url-structure');
@@ -309,14 +307,16 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         }
         );
 
-        // Font Management
+        // Font Management (fixed GET paths go before the resource, or fonts/{font} would capture them)
+        Route::get('fonts/duplicates', [FontController::class, 'duplicates'])->name('fonts.duplicates');
+        Route::post('fonts/duplicates/delete', [FontController::class, 'deleteDuplicates'])->name('fonts.duplicates.delete');
+        Route::get('fonts/conversion-capabilities', [FontController::class, 'conversionCapabilities'])->name('fonts.conversion-capabilities');
+        Route::get('fonts/generate-css', [FontController::class, 'generateCss'])->name('fonts.generate-css');
         Route::resource('fonts', FontController::class);
         Route::post('fonts/scan-local', [FontController::class, 'scanLocal'])->name('fonts.scan-local');
         Route::post('fonts/{font}/convert', [FontController::class, 'convert'])->name('fonts.convert');
         Route::get('fonts/{font}/conversion-status', [FontController::class, 'conversionStatus'])->name('fonts.conversion-status');
-        Route::get('fonts/conversion-capabilities', [FontController::class, 'conversionCapabilities'])->name('fonts.conversion-capabilities');
         Route::post('fonts/bulk-convert', [FontController::class, 'bulkConvert'])->name('fonts.bulk-convert');
-        Route::get('fonts/generate-css', [FontController::class, 'generateCss'])->name('fonts.generate-css');
         Route::patch('fonts/update-order', [FontController::class, 'updateOrder'])->name('fonts.update-order');
     }
     );

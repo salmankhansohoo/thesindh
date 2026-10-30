@@ -59,7 +59,15 @@ class Font extends Model implements Auditable
     ];
 
     // Relationships
-    public function createdBy(): BelongsTo
+    protected static function booted(): void
+    {
+        // The public font stylesheet is versioned from fonts and languages; refresh it on change.
+        $refresh = fn () => \Illuminate\Support\Facades\Cache::forget('font_stylesheet_version');
+        static::saved($refresh);
+        static::deleted($refresh);
+    }
+
+        public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
@@ -103,10 +111,31 @@ class Font extends Model implements Auditable
         return null;
     }
 
+    /**
+     * Absolute path of the font's source file on disk, or null for fonts without one.
+     * Local rows store the path either as "fonts/X.ttf" or as a bare "X.ttf".
+     */
+    public function sourceFilePath(): ?string
+    {
+        if (! $this->file_path) {
+            return null;
+        }
+
+        if ($this->type === 'local') {
+            $direct = public_path($this->file_path);
+
+            return is_file($direct) ? $direct : public_path('fonts/' . ltrim($this->file_path, '/'));
+        }
+
+        return $this->type === 'uploaded' ? storage_path('app/public/' . $this->file_path) : null;
+    }
+
     public function generateCssRule()
     {
         $css = "@font-face {\n";
-        $css .= "  font-family: '{$this->family_name}';\n";
+        $css .= "  font-family: '".str_replace(["'", '\\'], '', $this->family_name)."';\n";
+        // Show text immediately in the fallback face while the font file downloads.
+        $css .= "  font-display: swap;\n";
 
         if ($this->getFontUrl()) {
             $origExt = strtolower(pathinfo($this->file_path ?? '', PATHINFO_EXTENSION));
@@ -197,7 +226,9 @@ class Font extends Model implements Auditable
         }
 
         $css = "@font-face {\n";
-        $css .= "  font-family: '{$this->family_name}';\n";
+        $css .= "  font-family: '".str_replace(["'", '\\'], '', $this->family_name)."';\n";
+        // Show text immediately in the fallback face while the font file downloads.
+        $css .= "  font-display: swap;\n";
 
         // Build src declarations for different formats
         $srcDeclarations = [];
@@ -299,22 +330,4 @@ class Font extends Model implements Auditable
         return $this->is_rtl;
     }
 
-    /**
-     * Generate CSS with RTL support
-     */
-    public function generateRtlCssRule(): string
-    {
-        $css = $this->generateEnhancedCssRule();
-
-        if ($this->is_rtl) {
-            $css .= "\n/* RTL Support for {$this->family_name} */\n";
-            $css .= ".rtl, [dir=\"rtl\"] {\n";
-            $css .= "  font-family: '{$this->family_name}', sans-serif;\n";
-            $css .= "  direction: rtl;\n";
-            $css .= "  text-align: right;\n";
-            $css .= "}\n";
-        }
-
-        return $css;
-    }
 }

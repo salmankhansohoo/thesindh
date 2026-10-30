@@ -9,7 +9,6 @@ use App\Models\Comment;
 use App\Models\GlobalSetting;
 use App\Models\User;
 use App\Services\UserContentVisibilityService;
-use App\Services\FontService;
 use App\Services\TranslationService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
@@ -62,12 +61,8 @@ class HandleInertiaRequests extends Middleware
             ? $translationService->getAdminLanguages()
             : $translationService->getFrontendLanguages();
 
-        // Get font service for frontend settings
-        $fontService = app(FontService::class);
-
         // Get frontend global settings
         $frontendSettings = [
-            'fonts' => $fontService->getFontSettings(),
             'appearance' => [
                 'site_name' => GlobalSetting::getSetting('site_name', config('app.name')),
                 'site_description' => GlobalSetting::getSetting('site_description', ''),
@@ -106,11 +101,6 @@ class HandleInertiaRequests extends Middleware
             'chat_widget_enabled' => (bool) GlobalSetting::getSetting('chat_widget_enabled', true),
         ];
 
-        // Add language-specific font settings if we have a current language
-        if ($currentLanguage) {
-            $frontendSettings['fonts']['language'] = $fontService->getLanguageFontSettings($currentLanguage->code);
-        }
-
         return [
             ...parent::share($request),
             'name' => config('app.name'),
@@ -132,10 +122,6 @@ class HandleInertiaRequests extends Middleware
                     'is_rtl' => $language->is_rtl,
                     'flag_emoji' => $language->flag_emoji,
                     'flag_icon' => $language->flag_icon,
-                    'frontend_font_family' => $language->frontend_font_family,
-                    'frontend_body_font_family' => $language->frontend_body_font_family,
-                    'frontend_heading_font_family' => $language->frontend_heading_font_family,
-                    'frontend_links_font_family' => $language->frontend_links_font_family,
                     'flag' => $language->flag_emoji ?: $language->flag_icon,
                     'flag_display' => $language->getFlagDisplay(),
                 ];
