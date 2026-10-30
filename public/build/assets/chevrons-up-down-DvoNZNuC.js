@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BWaJ3C7D.js";import{t}from"./createLucideIcon-DL9K4frv.js";var n=e({__iconNode:()=>r,default:()=>i}),r=[[`path`,{d:`m7 15 5 5 5-5`,key:`1hf1tw`}],[`path`,{d:`m7 9 5-5 5 5`,key:`sgt6xg`}]],i=t(`chevrons-up-down`,r);export{n,i as t};

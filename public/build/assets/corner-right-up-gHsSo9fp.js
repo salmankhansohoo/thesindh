@@ -1,0 +1,1 @@
+import{t as e}from"./createLucideIcon-DL9K4frv.js";var t=[[`path`,{d:`m10 9 5-5 5 5`,key:`9ctzwi`}],[`path`,{d:`M4 20h7a4 4 0 0 0 4-4V4`,key:`1plgdj`}]],n=e(`corner-right-up`,t);export{t as __iconNode,n as default};

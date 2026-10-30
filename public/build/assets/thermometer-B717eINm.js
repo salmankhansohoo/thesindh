@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BWaJ3C7D.js";import{t}from"./createLucideIcon-DL9K4frv.js";var n=e({__iconNode:()=>r,default:()=>i}),r=[[`path`,{d:`M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z`,key:`17jzev`}]],i=t(`thermometer`,r);export{n,i as t};
