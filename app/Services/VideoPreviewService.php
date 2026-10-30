@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use App\Models\Media;
@@ -30,14 +31,11 @@ class VideoPreviewService
             $previewPath = Storage::disk('public')->path($previewDir . '/' . $previewFilename);
 
             // FFmpeg command to extract frame at specified time
-            $command = sprintf(
-                'ffmpeg -i "%s" -ss %s -vframes 1 -q:v 2 -y "%s" 2>&1',
-                $videoPath,
-                $timeOffset,
-                $previewPath
-            );
+            $command = ['ffmpeg', '-i', $videoPath, '-ss', (string) $timeOffset, '-vframes', '1', '-q:v', '2', '-y', $previewPath];
 
-            exec($command, $output, $returnCode);
+            $process = Process::timeout(120)->run($command);
+            $returnCode = $process->exitCode();
+            $output = explode("\n", trim($process->output()."\n".$process->errorOutput()));
 
             if ($returnCode !== 0) {
                 Log::error("FFmpeg failed to generate preview", [
@@ -98,12 +96,9 @@ class VideoPreviewService
                 return null;
             }
 
-            $command = sprintf(
-                'ffprobe -v quiet -print_format json -show_format -show_streams "%s"',
-                $videoPath
-            );
-
-            $output = shell_exec($command);
+            $output = Process::timeout(60)
+                ->run(['ffprobe', '-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', $videoPath])
+                ->output();
             $info = json_decode($output, true);
 
             if (!$info) {

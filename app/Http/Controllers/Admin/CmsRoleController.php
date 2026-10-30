@@ -89,6 +89,8 @@ class CmsRoleController extends Controller
             'is_active' => 'boolean',
         ]);
 
+        $this->guardAgainstEscalation($validated['permissions']);
+
         $slug = Str::slug($validated['name']);
         $baseSlug = $slug;
         $counter = 1;
@@ -205,6 +207,8 @@ class CmsRoleController extends Controller
             'is_active' => 'boolean',
         ]);
 
+        $this->guardAgainstEscalation($validated['permissions'], $cmsRole);
+
         $cmsRole->update([
             'name' => $validated['name'],
             'description' => $validated['description'],
@@ -251,6 +255,8 @@ class CmsRoleController extends Controller
             'user_ids.*' => 'exists:users,id',
         ]);
 
+        $this->guardAgainstEscalation($cmsRole->permissions()->pluck('slug')->all(), $cmsRole, allowHeldRole: true);
+
         $cmsRole->users()->sync($validated['user_ids']);
 
         return redirect()->back()
@@ -266,5 +272,28 @@ class CmsRoleController extends Controller
 
         return redirect()->back()
             ->with('success', 'User removed from role successfully.');
+    }
+
+    /**
+     * Stop non-super-admins from granting permissions they don't hold, or from
+     * editing the super-admin role or a role assigned to themselves.
+     */
+    private function guardAgainstEscalation(array $permissionSlugs, ?CmsRole $role = null, bool $allowHeldRole = false): void
+    {
+        $actor = Auth::user();
+
+        if ($actor->id === 1 || $actor->hasRole('super-admin')) {
+            return;
+        }
+
+        abort_if($role?->slug === 'super-admin', 403, 'Only a super admin can change the super admin role.');
+
+        if ($role && ! $allowHeldRole) {
+            abort_if($role->users()->whereKey($actor->id)->exists(), 403, 'You cannot change a role that is assigned to you.');
+        }
+
+        foreach ($permissionSlugs as $slug) {
+            abort_unless($actor->hasPermission($slug), 403, "You cannot grant the \"{$slug}\" permission because you do not hold it.");
+        }
     }
 }

@@ -293,6 +293,8 @@ class UserController extends Controller
         $role = CmsRole::find($validated['role_id']);
         $team = $validated['team_id'] ? Team::find($validated['team_id']) : null;
 
+        $this->guardAgainstEscalation($role->slug === 'super-admin', $role->permissions()->pluck('slug')->all());
+
         // Check if the user already has this role for this team
         $existingAssignment = $user->userRoles()
             ->where('role_id', $validated['role_id'])
@@ -350,6 +352,8 @@ class UserController extends Controller
 
         $permission = Permission::find($validated['permission_id']);
         $team = $validated['team_id'] ? Team::find($validated['team_id']) : null;
+
+        $this->guardAgainstEscalation(false, [$permission->slug]);
 
         // Check if the user already has this permission for this team
         $existingAssignment = $user->userPermissions()
@@ -516,5 +520,23 @@ class UserController extends Controller
         $actor = Auth::user();
 
         return $actor && ($actor->id === 1 || $actor->hasRole('super-admin'));
+    }
+
+    /**
+     * Non-super-admins may only hand out access they already hold themselves.
+     */
+    private function guardAgainstEscalation(bool $grantsSuperAdmin, array $permissionSlugs): void
+    {
+        $actor = auth()->user();
+
+        if ($actor->id === 1 || $actor->hasRole('super-admin')) {
+            return;
+        }
+
+        abort_if($grantsSuperAdmin, 403, 'Only a super admin can assign the super admin role.');
+
+        foreach ($permissionSlugs as $slug) {
+            abort_unless($actor->hasPermission($slug), 403, "You cannot grant the \"{$slug}\" permission because you do not hold it.");
+        }
     }
 }

@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Exception;
+use Illuminate\Support\Facades\Process;
 use App\Enums\FontFormat;
 
 class FontConversionService
@@ -22,7 +23,7 @@ class FontConversionService
     /**
      * Convert a font file to web font formats
      */
-    public function convertFont(string $inputPath, array $outputFormats = null, string $outputDir = null): array
+    public function convertFont(string $inputPath, ?array $outputFormats = null, ?string $outputDir = null): array
     {
         // Use recommended formats if none specified
         if ($outputFormats === null) {
@@ -93,26 +94,7 @@ class FontConversionService
      */
     protected function convertToWoff(string $inputPath, string $outputPath): void
     {
-        // Try using fonttools (Python library) if available
-        $command = "python3 -c \"
-from fontTools.ttLib import TTFont
-import sys
-
-try:
-    font = TTFont('{$inputPath}')
-    font.flavor = 'woff'
-    font.save('{$outputPath}')
-    print('Success')
-except Exception as e:
-    print(f'Error: {e}')
-    sys.exit(1)
-\"";
-
-        $result = shell_exec($command . ' 2>&1');
-
-        if (strpos($result, 'Success') === false) {
-            throw new Exception("Failed to convert to WOFF: " . $result);
-        }
+        $this->runFontTools($inputPath, $outputPath, 'woff', 'WOFF');
     }
 
     /**
@@ -120,25 +102,29 @@ except Exception as e:
      */
     protected function convertToWoff2(string $inputPath, string $outputPath): void
     {
-        // Use fonttools for WOFF2 conversion
-        $command = "python3 -c \"
-from fontTools.ttLib import TTFont
+        $this->runFontTools($inputPath, $outputPath, 'woff2', 'WOFF2');
+    }
+
+    /**
+     * Run Python fonttools with the paths passed as argv (never interpolated into
+     * a shell command or Python source), so file names cannot inject commands.
+     */
+    protected function runFontTools(string $inputPath, string $outputPath, string $flavor, string $label): void
+    {
+        $script = <<<'PY'
 import sys
+from fontTools.ttLib import TTFont
 
-try:
-    font = TTFont('{$inputPath}')
-    font.flavor = 'woff2'
-    font.save('{$outputPath}')
-    print('Success')
-except Exception as e:
-    print(f'Error: {e}')
-    sys.exit(1)
-\"";
+font = TTFont(sys.argv[1])
+font.flavor = sys.argv[3]
+font.save(sys.argv[2])
+print('Success')
+PY;
 
-        $result = shell_exec($command . ' 2>&1');
+        $result = Process::timeout(120)->run(['python3', '-c', $script, $inputPath, $outputPath, $flavor]);
 
-        if (strpos($result, 'Success') === false) {
-            throw new Exception("Failed to convert to WOFF2: " . $result);
+        if (! $result->successful() || ! str_contains($result->output(), 'Success')) {
+            throw new Exception("Failed to convert to {$label}: ".trim($result->errorOutput() ?: $result->output()));
         }
     }
 

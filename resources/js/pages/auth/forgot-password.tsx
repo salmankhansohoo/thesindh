@@ -101,7 +101,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                     </div>
 
                     <Button
-                        className="w-full h-12 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-primary-foreground font-semibold rounded-xl shadow-lg hover:shadow-xl hover:shadow-primary/25 transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98] group"
+                        className="w-full h-12 rounded-xl font-semibold shadow-sm transition-colors duration-200 group"
                         disabled={processing}
                     >
                         {processing ? (
@@ -134,7 +134,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                 <div className="text-center">
                     <TextLink
                         href={route('login')}
-                        className="group inline-flex items-center justify-center w-full h-12 bg-secondary/50 hover:bg-secondary/80 text-secondary-foreground font-medium rounded-xl border border-border/50 hover:border-border transition-all duration-200 hover:shadow-md backdrop-blur-sm"
+                        className="group inline-flex items-center justify-center w-full h-12 rounded-xl border border-border bg-background font-medium text-foreground no-underline transition-colors duration-200 hover:bg-secondary"
                     >
                         <ArrowLeft className="h-4 w-4 mx-2 group-hover:-translate-x-1 transition-transform duration-200" />
                         <span>{t('auth.forgot.back_to_login', 'Back to sign in')}</span>

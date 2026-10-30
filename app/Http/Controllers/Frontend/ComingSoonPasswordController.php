@@ -44,7 +44,7 @@ class ComingSoonPasswordController extends Controller
             ], 422);
         }
 
-        if ($request->input('password') !== $storedPassword) {
+        if (! hash_equals($storedPassword, (string) $request->input('password'))) {
             return response()->json([
                 'success' => false,
                 'message' => 'Incorrect password. Please try again.',
@@ -73,7 +73,7 @@ class ComingSoonPasswordController extends Controller
             $expiryMinutes,
             '/',
             null,
-            false, // not secure-only (to allow http in dev)
+            $request->isSecure(), // secure-only whenever the site is served over https
             true,  // httpOnly
             false, // raw
             'lax'  // sameSite

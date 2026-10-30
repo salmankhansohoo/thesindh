@@ -15,6 +15,7 @@ import ContentTypeBasicForm from './ContentTypeBasicForm';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import Modal from '@/components/model';
 import RenderContentTypeDetails from './partials/renderContentTypeDetails';
+import { safeRoute } from '@/lib/safe-route';
 import { toast } from "sonner";
 
 function asBoolean(value: unknown, fallback = false): boolean {
@@ -480,7 +481,7 @@ export default function ContentTypesIndex({
     if (!duplicateSource) return;
     setDuplicateProcessing(true);
     setDuplicateFormErrors({});
-    router.post(route('admin.content-types.duplicate', duplicateSource.id), duplicateForm, {
+    router.post(safeRoute('admin.content-types.duplicate', duplicateSource.id), duplicateForm, {
       onSuccess: () => {
         setDuplicateProcessing(false);
         setDuplicateModalOpen(false);
@@ -576,7 +577,7 @@ export default function ContentTypesIndex({
     formData.append('supports_categories', importForm.supports_categories ? '1' : '0');
     formData.append('supports_tags', importForm.supports_tags ? '1' : '0');
 
-    router.post(route('admin.content-types.import'), formData, {
+    router.post(safeRoute('admin.content-types.import'), formData, {
       forceFormData: true,
       onSuccess: () => {
         setImportProcessing(false);
@@ -594,7 +595,7 @@ export default function ContentTypesIndex({
 
   const handleExport = async (ct: any) => {
     try {
-      const response = await fetch(route('admin.content-types.export', ct.id), {
+      const response = await fetch(safeRoute('admin.content-types.export', ct.id), {
         credentials: 'same-origin',
         headers: {
           'X-Requested-With': 'XMLHttpRequest',

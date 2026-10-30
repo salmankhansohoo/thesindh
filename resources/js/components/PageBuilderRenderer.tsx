@@ -1,4 +1,5 @@
 import React from 'react';
+import { sanitizeHtml } from '@/lib/sanitize-html';
 
 interface PageBuilderBlock {
   id: string;
@@ -60,7 +61,7 @@ const PageBuilderRenderer: React.FC<PageBuilderRendererProps> = ({
             <div key={block.id} className="mb-6">
               <div 
                 className="prose prose-lg dark:prose-invert max-w-none"
-                dangerouslySetInnerHTML={{ __html: content.html || content.text || '' }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(content.html || content.text || '') }}
               />
             </div>
           );
@@ -205,7 +206,7 @@ const PageBuilderRenderer: React.FC<PageBuilderRendererProps> = ({
             <div key={block.id} className="mb-6">
               <div 
                 className="custom-block"
-                dangerouslySetInnerHTML={{ __html: content.html || '' }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(content.html) }}
               />
             </div>
           );
@@ -244,7 +245,7 @@ const PageBuilderRenderer: React.FC<PageBuilderRendererProps> = ({
         {simpleContent.content && (
           <div 
             className="prose prose-lg dark:prose-invert max-w-none"
-            dangerouslySetInnerHTML={{ __html: simpleContent.content }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(simpleContent.content) }}
           />
         )}
         {!simpleContent.title && !simpleContent.content && (

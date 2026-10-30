@@ -62,7 +62,7 @@ class FontController extends Controller
             'display_name' => 'required|string|max:255',
             'family_name' => 'required|string|max:255',
             'type' => 'required|in:local,uploaded,web_font',
-            'file_path' => 'nullable|string',
+            'file_path' => ['nullable', 'string', 'max:255', 'not_regex:/\.\./', 'regex:/^[A-Za-z0-9 _\/.-]+\.(ttf|otf|woff2?|eot)$/i'],
             'url' => 'nullable|url',
             'font_file' => 'nullable|file|mimes:'.implode(',', FontFormat::allFormats()).'|max:5120', // 5MB max
             'font_files' => 'nullable|array',
@@ -151,7 +151,7 @@ class FontController extends Controller
             'display_name' => 'required|string|max:255',
             'family_name' => 'required|string|max:255',
             'type' => 'required|in:local,uploaded,web_font',
-            'file_path' => 'nullable|string',
+            'file_path' => ['nullable', 'string', 'max:255', 'not_regex:/\.\./', 'regex:/^[A-Za-z0-9 _\/.-]+\.(ttf|otf|woff2?|eot)$/i'],
             'url' => 'nullable|url',
             'font_file' => 'nullable|file|mimes:'.implode(',', FontFormat::allFormats()).'|max:5120',
             'font_files' => 'nullable|array',

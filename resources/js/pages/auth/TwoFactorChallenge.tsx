@@ -111,7 +111,7 @@ const TwoFactorChallenge: React.FC = () => {
                             <Button
                                 type="submit"
                                 disabled={codeForm.processing}
-                                className="group relative w-full h-12 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-primary-foreground font-semibold rounded-xl shadow-lg hover:shadow-xl hover:shadow-primary/10 transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98] overflow-hidden"
+                                className="group relative w-full h-12 rounded-xl font-semibold shadow-sm transition-colors duration-200 overflow-hidden"
                             >
                                 <div className="absolute inset-0 bg-gradient-to-r from-white/10 to-white/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                                 <div className="relative flex items-center justify-center">
@@ -194,7 +194,7 @@ const TwoFactorChallenge: React.FC = () => {
                             <Button
                                 type="submit"
                                 disabled={recoveryCodeForm.processing}
-                                className="group relative w-full h-12 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-primary-foreground font-semibold rounded-xl shadow-lg hover:shadow-xl hover:shadow-primary/10 transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98] overflow-hidden"
+                                className="group relative w-full h-12 rounded-xl font-semibold shadow-sm transition-colors duration-200 overflow-hidden"
                             >
                                 <div className="absolute inset-0 bg-gradient-to-r from-white/10 to-white/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                                 <div className="relative flex items-center justify-center">
