@@ -1,7 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import PublicLayout from '@/layouts/PublicLayout';
 import { type PageSeoProps } from '@/types';
-import FontProvider from '@/components/Frontend/FontProvider';
 import { type SharedData } from '@/types';
 import { Badge } from '@/components/ui/badge';
 import { Typography } from '@/components/Frontend/Typography';
@@ -99,7 +98,6 @@ export default function BlogShow({ post, relatedPosts = [], contentTypeId, allow
     ];
 
     return (
-        <FontProvider>
         <PublicLayout seo={seo}>
             <article className="min-h-screen" style={{ fontFamily: bodyFont }}>
 
@@ -347,6 +345,5 @@ export default function BlogShow({ post, relatedPosts = [], contentTypeId, allow
                 />
             )}
         </PublicLayout>
-        </FontProvider>
     );
 }

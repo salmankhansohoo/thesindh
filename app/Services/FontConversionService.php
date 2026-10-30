@@ -14,6 +14,9 @@ class FontConversionService
     protected array $supportedInputFormats;
     protected array $supportedOutputFormats;
 
+    /** @var array<string, string> Per-format failure reasons from the last convertFont() call. */
+    protected array $errors = [];
+
     public function __construct()
     {
         $this->supportedInputFormats = FontFormat::inputFormats();
@@ -48,6 +51,7 @@ class FontConversionService
         // Delete old converted files before creating new ones
         $this->deleteOldConvertedFiles($basename, $outputDir);
         $convertedFiles = [];
+        $this->errors = [];
 
         foreach ($outputFormats as $format) {
             if (!in_array($format, $this->supportedOutputFormats)) {
@@ -81,8 +85,9 @@ class FontConversionService
                     ];
                 }
             } catch (Exception $e) {
-                // Log the error but continue with other formats
-                logger()->error("Failed to convert font to {$format}: " . $e->getMessage());
+                // Record the error but continue with other formats
+                $this->errors[$format] = $e->getMessage();
+                logger()->error("Failed to convert font to {$format}: " . $e->getMessage(), ['input' => $inputPath]);
             }
         }
 
@@ -90,23 +95,79 @@ class FontConversionService
     }
 
     /**
-     * Convert TTF/OTF to WOFF using Python fonttools (if available)
+     * Per-format failure reasons from the last convertFont() call.
+     */
+    public function getErrors(): array
+    {
+        return $this->errors;
+    }
+
+    /**
+     * Convert TTF/OTF to WOFF natively in PHP (zlib only, no external tools)
      */
     protected function convertToWoff(string $inputPath, string $outputPath): void
     {
-        $this->runFontTools($inputPath, $outputPath, 'woff', 'WOFF');
+        $this->writeOutput($outputPath, (new WebFontEncoder)->toWoff($this->readInput($inputPath)));
     }
 
     /**
-     * Convert TTF/OTF to WOFF2 using Python fonttools
+     * Convert TTF/OTF to WOFF2: Python fontTools when installed (smaller output thanks to
+     * glyph transforms), otherwise natively in PHP, which needs no extensions.
      */
     protected function convertToWoff2(string $inputPath, string $outputPath): void
     {
-        $this->runFontTools($inputPath, $outputPath, 'woff2', 'WOFF2');
+        if ($this->fontToolsAvailable()) {
+            try {
+                $this->runFontTools($inputPath, $outputPath, 'woff2', 'WOFF2');
+
+                return;
+            } catch (Exception $e) {
+                logger()->warning('fontTools WOFF2 conversion failed, using the PHP encoder: '.$e->getMessage());
+            }
+        }
+
+        $this->writeOutput($outputPath, (new WebFontEncoder)->toWoff2($this->readInput($inputPath)));
+    }
+
+    protected function readInput(string $inputPath): string
+    {
+        $data = @file_get_contents($inputPath);
+        if ($data === false) {
+            throw new Exception("Cannot read font file: {$inputPath}");
+        }
+
+        return $data;
+    }
+
+    protected function writeOutput(string $outputPath, string $data): void
+    {
+        if (@file_put_contents($outputPath, $data) === false) {
+            throw new Exception("Cannot write converted font to: {$outputPath}");
+        }
     }
 
     /**
-     * Run Python fonttools with the paths passed as argv (never interpolated into
+     * Whether python3 with fontTools and brotli can be run here. Cached per process;
+     * hosts that disable proc_open simply report false.
+     */
+    protected function fontToolsAvailable(): bool
+    {
+        static $available = null;
+
+        if ($available === null) {
+            try {
+                $result = Process::timeout(15)->run(['python3', '-c', 'import fontTools, brotli; print("ok")']);
+                $available = $result->successful() && str_contains($result->output(), 'ok');
+            } catch (\Throwable) {
+                $available = false;
+            }
+        }
+
+        return $available;
+    }
+
+    /**
+     * Run Python fontTools with the paths passed as argv (never interpolated into
      * a shell command or Python source), so file names cannot inject commands.
      */
     protected function runFontTools(string $inputPath, string $outputPath, string $flavor, string $label): void
@@ -126,6 +187,21 @@ PY;
         if (! $result->successful() || ! str_contains($result->output(), 'Success')) {
             throw new Exception("Failed to convert to {$label}: ".trim($result->errorOutput() ?: $result->output()));
         }
+    }
+
+    /**
+     * Report which conversion back-ends are usable on this server
+     */
+    public function checkConversionCapabilities(): array
+    {
+        return [
+            'python3' => $this->fontToolsAvailable(),
+            'fonttools' => $this->fontToolsAvailable(),
+            'native_woff' => function_exists('gzcompress'),
+            'native_woff2' => true,
+            'brotli_extension' => function_exists('brotli_compress'),
+            'woff2_compress' => true,
+        ];
     }
 
     /**

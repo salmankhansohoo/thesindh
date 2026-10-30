@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\LanguageDisplayMode;
 use App\Http\Controllers\Controller;
-use App\Models\Font;
 use App\Models\Language;
 use App\Services\FontService;
 use App\Traits\HasPermissionChecking;
@@ -47,6 +46,10 @@ class LanguageController extends Controller
                     'is_admin_default' => $language->is_admin_default,
                     'is_frontend_default' => $language->is_frontend_default,
                     'sort_order' => $language->sort_order,
+                    // Saved frontend fonts, so the Font Settings modal opens with them pre-selected
+                    'body_font_id' => $language->body_font_id,
+                    'heading_font_id' => $language->heading_font_id,
+                    'ui_font_id' => $language->ui_font_id,
                     'direction' => $language->getDirection(),
                     'css_class' => $language->getCssClass(),
                     'flag_display' => $language->getFlagDisplay(),
@@ -55,21 +58,7 @@ class LanguageController extends Controller
                 ];
             });
 
-        // Get available fonts for the font settings modal
-        $availableFonts = Font::where('is_active', true)
-            ->orderBy('display_name')
-            ->get()
-            ->map(function ($font) {
-                return [
-                    'id' => $font->id,
-                    'name' => $font->name,
-                    'display_name' => $font->display_name,
-                    'family_name' => $font->family_name,
-                    'type' => $font->type,
-                    'is_active' => $font->is_active,
-                    'css_rule' => $font->generateEnhancedCssRule(),
-                ];
-            });
+        $availableFonts = app(FontService::class)->assignableFonts();
 
         return Inertia::render('Admin/Languages/Index', [
             'languages' => $languages,
@@ -439,16 +428,8 @@ class LanguageController extends Controller
      */
     public function fontSettings()
     {
-        $this->checkPermission(['view-languages', 'edit-languages']);
-
-        $languages = Language::frontendActive()->orderBy('sort_order')->orderBy('name')->get();
-        $fontService = new FontService;
-        $availableFonts = $fontService->getActiveFontsList();
-
-        return Inertia::render('Admin/Languages/FontSettings', [
-            'languages' => $languages,
-            'availableFonts' => $availableFonts,
-        ]);
+        // Font settings live in the modal on the Languages page; keep old links working.
+        return redirect()->route('admin.languages.index');
     }
 
     /**
@@ -459,17 +440,13 @@ class LanguageController extends Controller
         $this->checkPermission(['manage-languages']);
 
         $validated = $request->validate([
-            'frontend_font_family' => 'nullable|string|max:255',
-            'frontend_body_font_family' => 'nullable|string|max:255',
-            'frontend_heading_font_family' => 'nullable|string|max:255',
-            'frontend_links_font_family' => 'nullable|string|max:255',
+            'body_font_id' => ['nullable', 'integer', Rule::exists('fonts', 'id')->where('is_active', true)],
+            'heading_font_id' => ['nullable', 'integer', Rule::exists('fonts', 'id')->where('is_active', true)],
+            'ui_font_id' => ['nullable', 'integer', Rule::exists('fonts', 'id')->where('is_active', true)],
         ]);
 
         $language->update([
-            'frontend_font_family' => $validated['frontend_font_family'],
-            'frontend_body_font_family' => $validated['frontend_body_font_family'],
-            'frontend_heading_font_family' => $validated['frontend_heading_font_family'],
-            'frontend_links_font_family' => $validated['frontend_links_font_family'] ?? null,
+            ...$validated,
             'updated_by' => Auth::id(),
         ]);
 

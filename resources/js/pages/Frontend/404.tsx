@@ -3,7 +3,6 @@ import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Home, ArrowLeft, Ghost } from 'lucide-react';
 import AnimatedSection, { FadeIn } from '@/components/Frontend/AnimatedSection';
-import FontProvider from '@/components/Frontend/FontProvider';
 
 interface Props {
   error?: string;
@@ -11,7 +10,7 @@ interface Props {
 
 export default function NotFound({ error = 'The sands have shifted.' }: Props) {
   return (
-    <FontProvider>
+    <>
       <Head title="404 - Essence Not Found" />
 
       <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-[#000010]">
@@ -75,6 +74,6 @@ export default function NotFound({ error = 'The sands have shifted.' }: Props) {
           The Sindh Cultural Encyclopedia
         </div>
       </div>
-    </FontProvider>
+    </>
   );
 } 

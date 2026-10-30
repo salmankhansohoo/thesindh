@@ -59,8 +59,15 @@
         <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}?v={{ file_exists(public_path('apple-touch-icon.png')) ? filemtime(public_path('apple-touch-icon.png')) : time() }}">
 
 
-        {{-- Load custom fonts CSS --}}
-        <link rel="stylesheet" href="{{ route('fonts.css') }}" type="text/css">
+        {{-- Public fonts: preload the current language's faces, then the versioned font stylesheet --}}
+        @php
+            $fontService = app(\App\Services\FontService::class);
+            $fontPreloads = request()->is('admin*') ? [] : $fontService->preloads($currentLang);
+        @endphp
+        @foreach ($fontPreloads as $preload)
+            <link rel="preload" href="{{ $preload['href'] }}" as="font" type="{{ $preload['type'] }}" crossorigin>
+        @endforeach
+        <link rel="stylesheet" href="{{ route('fonts.css', ['v' => $fontService->version()]) }}">
 
         @routes
         @viteReactRefresh

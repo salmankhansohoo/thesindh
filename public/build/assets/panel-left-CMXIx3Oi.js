@@ -1,1 +1,0 @@
-import{r as e}from"./rolldown-runtime-BWaJ3C7D.js";import{t}from"./createLucideIcon-DL9K4frv.js";var n=e({__iconNode:()=>r,default:()=>i}),r=[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`,key:`afitv7`}],[`path`,{d:`M9 3v18`,key:`fh3hqa`}]],i=t(`panel-left`,r);export{n,i as t};

@@ -125,6 +125,11 @@ class ProtectedStorageService
             $headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";
         }
 
+        // Font files change rarely; let browsers keep them for a week instead of revalidating per page.
+        if (in_array($extension, ['woff2', 'woff', 'ttf', 'otf'], true)) {
+            $headers['Cache-Control'] = 'public, max-age=604800';
+        }
+
         $disposition = in_array($extension, ['html', 'htm', 'xhtml', 'xht', 'js', 'mjs', 'php', 'phtml'], true)
             ? 'attachment'
             : 'inline';

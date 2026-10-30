@@ -1,0 +1,399 @@
+# Implementation Roadmap
+
+**Status:** Proposal for approval. Nothing is implemented.
+
+Each phase needs explicit approval. Inside a phase, work proceeds **one milestone at a time**: implement, verify the acceptance criteria, report, then continue. Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md).
+
+**Estimates** are in engineer-days for one experienced Laravel/React developer, including tests. Uncertainty is given as ±%.
+
+---
+
+## 0. Overview
+
+```
+Phase 0  Stabilise & secure (corrective)            ──┐
+Phase 1  Reliability & quick UX/SEO wins (corrective) ─┤──▶ Phase 2  RBAC 2.0 + module allocation
+                                                       │            │
+                                                       │            ▼
+                                                       └──▶ Phase 3  Content model + revisions + workflow
+                                                                     │
+                                                    ┌────────────────┼──────────────────┐
+                                                    ▼                ▼                  ▼
+                                    Phase 4 Editor/author UX/media   Phase 5 Multilingual/SEO/search
+                                                    └────────┬───────┘
+                                                             ▼
+                                              Phase 6 Research features, analytics, AI (P3)
+```
+
+| Phase | Type | Priority | Effort | Uncertainty | Depends on |
+|---|---|---|---|---|---|
+| 0: Stabilise and secure | Corrective maintenance | P0 | 8–12 d | ±30% | — |
+| 1: Reliability and quick wins | Corrective maintenance | P1 | 8–12 d | ±30% | 0 |
+| 2: RBAC 2.0 and module allocation | Feature (security-critical) | P1 | 10–15 d | ±35% | 0 (decision F2) |
+| 3: Content model, revisions, workflow | Feature / re-architecture | P1–P2 | 20–30 d | ±40% | 2 (decision F1) |
+| 4: Editor, author UX, media | Feature | P2 | 20–25 d | ±35% | 3 (decision F3) |
+| 5: Multilingual, SEO, search | Feature | P2 | 10–15 d | ±40% | 3 (decision F5) |
+| 6: Research, analytics, AI | Enhancement | P3 | Scoped later | — | 3–5 |
+
+**Rough total for Phases 0–5:** 76–109 engineer-days.
+
+**Priority adjustments made from audit evidence:**
+- **Security items were promoted to P0:** chat exposure, deleted-content leaks, data-loss defects, and the media signing bug.
+- **The content model redesign was promoted from P2 to P1:** it is the root cause of several Critical defects, and it is cheapest to change now that production holds almost no content.
+- **AI was kept at P3.**
+
+---
+
+## Global practices (all phases)
+
+- **Branching:** feature branch per milestone, then merge request into `main`. Nothing is deployed without owner approval.
+- **CI on GitLab** (set up in Phase 1, milestone 1.1): Pint (check), `tsc`, ESLint (no fix), route-name check, Pest (SQLite), Linux build, `composer audit`, `npm audit`.
+- **Data preservation:**
+  - Take a database and storage backup before any migration that touches data, and test-restore it on staging.
+  - Migrations are reversible where possible.
+  - Data migrations ship with a dry-run mode and a report.
+- **Rollback:**
+  - Code: `git revert` of the merge request.
+  - Schema: a down-migration, or restore from backup.
+  - Large behaviour changes: behind feature flags (`config/cms.php`).
+- **Staging:**
+  - Verify the Hostinger staging environment, or provision one.
+  - Every phase is accepted on staging before production.
+
+---
+
+## Phase 0: Stabilise and secure
+
+**Business objective:** stop data loss, close confirmed vulnerabilities, and make sure published content is exactly what editors intend.
+
+**Issues resolved:**
+
+| Group | Issues |
+|---|---|
+| Critical | S-01 (interim), S-02, S-03, S-04, D-01, D-02, D-03, B-01 |
+| Security (High) | S-05, S-06, S-07, S-08, S-09, S-10, S-11 |
+| Data integrity | D-05, D-06 |
+| Medium / Low | M-03, M-04, M-26 (the `.DS_Store` part only) |
+
+### Milestones
+
+| # | Milestone | Issues | Files / areas likely to change | Migration | Effort |
+|---|---|---|---|---|---|
+| 0.1 | Safety net: tests for the content lifecycle as it stands today (characterisation tests), and a role fixture factory | Q-01 (partial) | `tests/Feature/Content/*`, factories | — | 1.5 d |
+| 0.2 | Content-type data safety: `SYSTEM_COLUMNS`, block `api_id` rename, block system-type delete, reserved names, atomic type creation, repair missing columns, delete `ContentTypeService` | D-01, D-02, D-03, D-05, D-06 | `app/Models/ContentType.php`, `ContentTypeController.php`, `app/Services/ContentTypeService.php` | Repair migration (adds columns if missing; reversible) | 1.5 d |
+| 0.3 | Public visibility: `PublicEntryQuery` used by detail, listing, home, API and sitemap; fix the `orWhere` grouping; API column allow-list | S-04, M-07 (partial) | `FrontendController.php`, `ContentApiController.php`, `SitemapController.php`, new `app/Support/PublicEntryQuery.php` | — | 1 d |
+| 0.4 | Media signing fix (sign media fields only) and upload hardening (MIME validation, re-encode, Content-Type map, sandbox CSP, deny on empty allow-list) | B-01, S-08 | `ContentManagerFrontendPresenter.php`, `Media.php`, `MediaController.php`, `ProtectedStorageService.php` | — | 1.5 d |
+| 0.5 | Interim content authorization: `ContentEntryPolicy` (create, update own or all, publish, delete, restore, force-delete) from existing slugs plus `created_by`; enforce on every `collection*`, `single*`, bulk and page-builder action; force drafts for non-publishers | S-01 | `ContentManagerController.php`, `PageBuilderContentController.php`, new `app/Policies/ContentEntryPolicy.php` | — | 2 d |
+| 0.6 | User and role safety: `isSuperAdmin()` plus `Gate::before`; remove the gate redefinitions; `UserPolicy` (rank); guard `store`, `update`, `suspend`, `removeUser`; `exists:cms_roles`; idempotent `assignRole`; de-duplicate `user_roles` | S-02, S-05, S-06, S-07 | `User.php`, `UserController.php`, `CmsRoleController.php`, `TeamController.php`, `AuthorizationServiceProvider.php` | De-dup plus generated `team_key` unique (reversible) | 1.5 d |
+| 0.7 | Chat token ownership; reject `sender_type=admin` on the public API; generic errors | S-03 | `Api/ChatController.php`, `ChatWidget` | Add `conversation_token_hash` column | 1 d |
+| 0.8 | Secrets hygiene: audit exclusions plus purge, `$hidden` 2FA columns, masked AI keys, `/api/user` approval check | S-09, S-10 | `config/audit.php`, `User.php`, `GlobalSetting.php`, `AIProviderSettingsController.php`, `routes/api.php` | Data purge of audit rows (backup first) | 0.5 d |
+| 0.9 | Abuse limits and headers: icons cap and cache, `throttleApi`, security headers middleware, Ziggy guest filter, remove `public/.DS_Store` | S-11, M-03, M-04 | `IconController.php`, `IconRenderService.php`, `bootstrap/app.php`, new middleware, `config/ziggy.php` | — | 1 d |
+
+**Dependencies:** none external. 0.1 comes first. 0.6 should precede 0.5's final tests, because both use the Super Admin check.
+
+**Quick wins** (safe, with high benefit relative to effort; do them first after approval):
+- 0.2's `SYSTEM_COLUMNS` and system-type delete guard
+- 0.3's visibility scope
+- 0.7's chat token
+- 0.9's icon cap
+- 0.6's `exists:cms_roles` fix
+
+These are listed because they remove the largest risks, not merely because they are small.
+
+**Technical risks:**
+
+| Risk | Mitigation |
+|---|---|
+| Authorization changes block legitimate work | Role-by-action test matrix; owner reviews the interim matrix |
+| De-duplication migration removes the wrong row | Keeps the oldest row per (user, role, team); dry-run report first |
+| Upload hardening rejects some legitimate files | Report on existing media types first |
+
+**Data preservation:**
+- Full backup before 0.2, 0.6 and 0.8.
+- 0.8 audit purge: export the affected rows to an encrypted archive before deleting, or redact the values in place (owner choice).
+
+**Testing plan:**
+- Pest feature tests for every issue's verification step (see the register).
+- Run the full suite in CI.
+- Manual smoke test on staging, per role:
+  - Contributor creates a draft and cannot publish.
+  - Author edits only their own entries.
+  - Editor publishes.
+  - Admin cannot edit the Super Admin.
+
+**Rollback:**
+- Each milestone is a separate merge request and can be reverted independently.
+- The 0.6 and 0.7 migrations have down methods.
+
+**Acceptance criteria:**
+- All Phase 0 issue verifications pass.
+- Contributors and Authors cannot publish or delete others' content, including by crafted request.
+- Trashed and future entries return 404 on all public paths.
+- Saving fields preserves all data.
+- System types cannot be deleted.
+- Chat lookup without a token is rejected.
+- Uploads of disguised HTML are rejected.
+- Security headers are present.
+- No duplicate `user_roles` rows.
+
+**Required approvals:**
+- the Phase 0 scope
+- the interim role-to-action matrix (a table is presented before 0.5 is merged)
+- the audit purge method
+- the staging environment
+
+---
+
+## Phase 1: Reliability and quick UX/SEO wins
+
+**Business objective:** a working admin and correct publishing behaviour, with search engines and social networks seeing the content.
+
+**Issues resolved:**
+
+| Group | Issues |
+|---|---|
+| Reliability | U-01, U-02, L-01, L-02, Q-01 |
+| UX | U-03 (guard only), M-21 |
+| SEO and performance | SEO-01, P-01, M-13, M-14, M-15, M-18 |
+| Validation and security | M-05, M-06, M-07, M-10, M-11, M-12, M-24, M-25, M-29 |
+| Backups | Backup decision |
+
+| # | Milestone | Effort |
+|---|---|---|
+| 1.1 | GitLab CI pipeline; route-name checker script; `forceConsistentCasingInFileNames`; fix the casing import | 1.5 d |
+| 1.2 | Broken screens: implement or remove the missing pages (Categories, Tags, ContentTypes Create/Edit, Languages, Translations, PageBuilderContent, ChangePassword); fix the 43 route names; fix the `LanguageFiles/Create` crash; dashboard quick links | 3 d |
+| 1.3 | `PublishingService`: `first_published_at`, effective `published_at`, honour the override (permission-gated), toggle/bulk consistency; Archive status | 1.5 d |
+| 1.4 | Scheduler: publish-scheduled command, pruning, sitemap warm-up; Hostinger cron for `schedule:run` and the queue (verify the hosting capability) | 1 d |
+| 1.5 | Server-rendered SEO head in `app.blade.php` from the `seo` prop; real 404s; sitemap rebuilt (entries only, cached, test pages excluded); valid hreflang codes (`sd`, `en`, `ur`) | 2 d |
+| 1.6 | Performance: remove or narrow `manualChunks`; keep the editor and charts out of public pages; settings cache; remove `Schema::has*` from requests; batch the presenter; fix the blog filters and author name; cache the sitemap | 2 d |
+| 1.7 | Author UX quick wins: unsaved-changes guard; global flash/toast; replace `alert()`/`confirm()`; plain-language sidebar; hide technical controls from non-admins; "New article" | 1.5 d |
+| 1.8 | Remaining validation and security: comments target validation, API bounds, translations on create, private chat channels, coming-soon hash, queued magic-link mail, ffmpeg protocol whitelist, AI SSRF per-request checks | 2 d |
+| 1.9 | Backup decision implemented: install `spatie/laravel-backup` (with an off-site target), or remove the module and rely on Hostinger backups (documented) | 0.5–1 d |
+
+**Database migrations:** `first_published_at` (backfilled from `published_at`), Archive status usage. All reversible.
+
+**Risks:**
+- Hostinger may not allow a persistent queue worker; mitigated with a cron-driven `queue:work --stop-when-empty`.
+- Bundle changes can break lazy pages; a build smoke test covers every page.
+
+**Testing:**
+- Lighthouse CI on 3 public URLs.
+- `curl` assertions on the server-rendered head.
+- Scheduler test with time travel.
+- The route checker in CI.
+
+**Rollback:** per-milestone merge request revert. SEO head rendering is behind a flag initially.
+
+**Acceptance criteria:**
+- 0 invalid route names; every admin GET route renders.
+- Linux build green.
+- Raw HTML of the home and article pages contains a title, description, canonical, OG tags and JSON-LD.
+- Sitemap contains only published entries and pages.
+- Public homepage JS ≤250 KB compressed.
+- Publishing dates are preserved across unpublish and republish.
+- Scheduled entries go live within 1–5 minutes (depending on cron granularity).
+- Navigating away from a dirty editor asks for confirmation.
+
+**Approvals:**
+- the backup approach
+- removal of dummy pages
+- the hosting cron and queue setup
+
+---
+
+## Phase 2: RBAC 2.0 and module allocation
+
+**Business objective:** administrators control precisely who can do what in which module, enforced on the server, and can see each user's effective access.
+
+**Scope:** [ROLES_AND_PERMISSIONS_PLAN](ROLES_AND_PERMISSIONS_PLAN.md) §3–§10.
+
+| # | Milestone | Effort |
+|---|---|---|
+| 2.1 | Permission registry (modules × actions), `AccessService` with a versioned cache, new slugs seeded alongside the legacy ones | 2 d |
+| 2.2 | Policies for entries (replacing the interim one), media, users, roles, taxonomy, comments, settings; `visibleTo()` scopes | 3 d |
+| 2.3 | `module_allocations` (role and user), conversion of JSON `content_type_permissions`; allocation-aware sidebar | 2 d |
+| 2.4 | Legacy → new slug data migration; one role per user after owner review; feature flag between resolvers | 1.5 d |
+| 2.5 | UI: permission matrix, allocation tab, user access tab with exceptions, effective-permission preview, access change log; remove the free-form Permissions CRUD | 4 d |
+| 2.6 | Generated access-matrix test (role × route × action); escalation tests; CI grep for forbidden patterns | 1.5 d |
+
+**Database migrations:**
+- `permissions.module`, `permissions.action`
+- `module_allocations`
+- data migrations, with a dry-run report
+
+**Risks:**
+- Lockouts.
+- Mis-mapped legacy users.
+
+**Mitigations:**
+- Run the new and legacy resolvers in parallel ("shadow mode") logging disagreements for one week before switching.
+- Super Admin unaffected (`Gate::before`).
+
+**Rollback:** flip the resolver flag; the down-migration keeps the legacy tables intact.
+
+**Acceptance criteria:**
+- 100% of access-matrix tests pass.
+- The preview matches the server decisions.
+- Section Editor (Culture) cannot see or reach History by any route.
+- Access changes are audited.
+- No `id === 1` or role-name checks remain.
+
+**Approvals:**
+- decision F2 (extend vs Spatie)
+- the final role list and matrix
+- the registration default role
+- the edit-after-publish policy
+
+---
+
+## Phase 3: Content model, revisions and workflow
+
+**Business objective:** reliable, auditable content storage with professional editorial workflow and no runtime database restructuring.
+
+**Scope:** [DATABASE_AND_ARCHITECTURE_PLAN](DATABASE_AND_ARCHITECTURE_PLAN.md) §3–§6, Option A (decision F1). If Option B is chosen instead, the milestones change (schema-change service, per-table models); re-estimate at about 12–16 days.
+
+| # | Milestone | Effort |
+|---|---|---|
+| 3.1 | New tables (entries, localizations, revisions, terms, entry_terms, media_usages, transitions, assignments, entry_comments) and Eloquent models, scopes, policies | 4 d |
+| 3.2 | Services: `EntryService`, `PublishingService` v2 (state machine), `RevisionService`, `LocalizationService`, `SchemaService` (field changes as data transforms, queued, with dry-run) | 6 d |
+| 3.3 | Migration command `cms:migrate-entries` (dry-run, report, idempotent); 301 map generator | 3 d |
+| 3.4 | Admin adapter: the existing ContentManager pages read and write the new model (no editor rewrite yet); workflow actions and review queue UI; revisions panel (list, compare, restore) | 6 d |
+| 3.5 | Public adapter: unified resolver route, `EntryPresenter`, curated section pages as configured listings | 4 d |
+| 3.6 | Soak behind the flag; verification report; archive the legacy tables (rename) | 2 d plus soak |
+| 3.7 | Retire dead modules after approval: `dynamic_contents`/ContentManager model, page builder, templates, `blog_posts`, Examples/Dev/Documentation | 1.5 d |
+
+**Database migrations:** large, all additive until 3.6. The legacy tables are renamed, not dropped, until a later owner-approved cleanup.
+
+**Risks:**
+- Scope creep into the editor; keep the Phase 4 work out of this phase.
+- JSON query performance; load-test with 50k synthetic entries.
+- URL changes; the 301 map is verified against the old sitemap and server logs.
+
+**Data preservation:**
+- Backup before 3.3.
+- Count and field-diff verification.
+- Legacy tables retained.
+
+**Rollback:** flag back to the legacy storage during the soak period (writes are dual-written during the soak, or the soak is read-only; decide at the design review).
+
+**Acceptance criteria:**
+- No DDL is executed by any admin action.
+- Every save creates a revision, and restore works.
+- Workflow transitions are enforced per permission.
+- Deletion cleans up all dependants.
+- Migrated counts match exactly.
+- All old URLs 301 to new ones or resolve.
+- p95 public entry query under 50 ms at 50k entries (local benchmark).
+
+**Approvals:**
+- decision F1
+- workflow states per content type
+- legacy-table retention period
+- modules to retire
+
+---
+
+## Phase 4: Editor, author experience and media
+
+**Business objective:** a non-technical author can write, illustrate, cite and submit an article without help, and never loses work.
+
+**Scope:** [UI_UX_MODERNIZATION_PLAN](UI_UX_MODERNIZATION_PLAN.md) §4–§12.
+
+| # | Milestone | Effort |
+|---|---|---|
+| 4.1 | Tiptap editor core (blocks, slash menu, drag handles, links, tables, embeds allow-list); JSON + HTML + plain-text storage; Markdown → JSON conversion | 5 d |
+| 4.2 | Research nodes: footnotes, citations (CSL via `sources`, minimal source manager), callouts; internal link picker | 4 d |
+| 4.3 | Autosave, lock and conflict handling, live preview, word count and reading time, outline, distraction-free mode, writing templates | 4 d |
+| 4.4 | Media library upgrade: required alt, credit and licence; WebP variants plus `srcset`; usage tracking; safe delete; duplicate detection; single upload component | 4 d |
+| 4.5 | DataTable standardisation, role dashboards, command palette, keyboard shortcuts | 3 d |
+| 4.6 | RTL logical-property migration, single direction provider, Naskh UI font, admin string extraction (priority screens), accessibility pass (axe) | 4 d |
+| 4.7 | Library clean-up: remove MDXEditor, sweetalert2, react-hot-toast, dayjs, FilePond or Dropzone (keep one), toastr, duplicate tables, modals and canvases | 1 d |
+
+**Risks:**
+- Tiptap version or licence; MIT core only, and pin versions at least 2 weeks old.
+- RTL regressions; visual checks in sd/ur/en.
+
+**Testing:**
+- Playwright end-to-end tests: author creates, submits; editor approves, publishes.
+- axe scans.
+- Moderated usability sessions with 3–5 authors.
+
+**Acceptance criteria:**
+- Usability: at least 4 of 5 authors complete "write, illustrate, cite, submit" unaided.
+- Zero lost-work scenarios in tests (refresh, navigate, two editors).
+- axe: 0 serious violations on the editor, list, media and roles screens.
+- Public JS unchanged by the editor (the budget holds).
+
+**Approvals:**
+- decision F3
+- the required media metadata policy (is credit mandatory?)
+- the citation style (for example Chicago author-date)
+
+---
+
+## Phase 5: Multilingual, SEO and search
+
+**Business objective:** Sindhi, Urdu and English readers find and share content in their language.
+
+| # | Milestone | Effort |
+|---|---|---|
+| 5.1 | Locale-prefixed routing (per decision F5), per-language slugs, language switcher preserving the path, 301s from `?lang=` | 4 d |
+| 5.2 | Per-language translation status and review; explicit fallback policy per type; translation queue UI; in-editor AI translation suggestions (labelled, review required) | 4 d |
+| 5.3 | Localised SEO (meta per language), hreflang to published localisations only, structured data per type (Article, Place, Person, Event, BreadcrumbList), redirect manager | 3 d |
+| 5.4 | Search: MySQL FULLTEXT (ngram) over localisations, results page, admin global search; or Scout + Meilisearch if hosting permits | 2.5 d |
+| 5.5 | Guest page caching (Cache-Control / edge) now that URLs are locale-stable | 1 d |
+
+**Acceptance criteria:**
+- Every published localisation has its own indexable URL.
+- hreflang validates.
+- Search returns Sindhi and Urdu results for native-script queries.
+- TTFB for cached guest pages ≤200 ms.
+
+**Approvals:**
+- the URL scheme
+- the slug policy (Unicode vs transliterated)
+- the fallback policy
+- the search technology
+
+---
+
+## Phase 6: Research features, analytics and AI (P3)
+
+To be scoped after Phase 3, once the model is in place:
+- Timelines: events and eras, with BCE support.
+- Maps of places (Leaflet with OpenStreetMap tiles; no paid API needed).
+- Relationship graphs between people, places and events.
+- Curated collections.
+- A bibliography manager.
+- Broken-link checker and internal-link suggestions.
+- Author and content analytics (privacy-respecting; server-side counts or Plausible/Umami).
+- Optional AI assistance under the guardrails in [CMS_FEATURE_GAP_ANALYSIS §10](CMS_FEATURE_GAP_ANALYSIS.md).
+
+---
+
+## Decision log (to be completed by the project owner)
+
+| # | Decision | Options | Recommendation | Needed before | Owner decision |
+|---|---|---|---|---|---|
+| F1 | Content storage model | A shared entries / B harden per-type tables | A | Phase 3 | |
+| F2 | RBAC implementation | Extend current / Spatie | Extend current | Phase 2 | |
+| F3 | Editor | Tiptap / Lexical / keep MDXEditor | Tiptap | Phase 4 | |
+| F4 | SEO rendering | Blade head tags / Node SSR | Blade head tags (SSR optional later) | Phase 1 | |
+| F5 | URL scheme | sd at root + /en, /ur / all prefixed | sd at root | Phase 5 | |
+| F6 | Self-registration | Keep (default role?) / invitation-only | Invitation-only, or keep with no role until approval | Phase 0/1 | |
+| F7 | Retire modules | Page builder, Templates, Teams, Chat, Dev/Docs pages | Retire page builder, templates and dev pages; decide Teams and Chat | Phase 3 | |
+| F8 | Backups | spatie/laravel-backup / host backups | Install, with an off-site target | Phase 1 | |
+| F9 | Hosting capabilities | Confirm cron, queue worker, Node, SSH on Hostinger | — | Phase 1 | |
+| F10 | Audit purge method | Delete / redact | Redact | Phase 0 | |
+
+---
+
+## Information needed from production (read-only, before Phase 3)
+
+1. Entry counts per content type and status (including drafts).
+2. Content types without tables (D-05).
+3. `SELECT COUNT(*) FROM audits WHERE … LIKE '%password%'` (S-09).
+4. `media_settings.protect_media_storage` value (B-01).
+5. `SHOW INDEX` on content tables (D-04).
+6. Production `.env` values for `APP_ENV`, `APP_DEBUG`, `SESSION_ENCRYPT`, `SESSION_SECURE_COOKIE` and `QUEUE_CONNECTION` (values only, no secrets).
+7. Hostinger plan details: cron, SSH, Node, persistent processes, staging availability.

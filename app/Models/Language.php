@@ -28,9 +28,9 @@ class Language extends Model implements Auditable
         'is_default',
         'is_admin_default',
         'is_frontend_default',
-        'frontend_font_family',
-        'frontend_body_font_family',
-        'frontend_heading_font_family',
+        'body_font_id',
+        'heading_font_id',
+        'ui_font_id',
         'sort_order',
         'meta',
         'created_by',
@@ -54,6 +54,10 @@ class Language extends Model implements Auditable
      */
     protected static function booted(): void
     {
+        // Font assignments feed the versioned public font stylesheet.
+        static::saved(fn () => \Illuminate\Support\Facades\Cache::forget('font_stylesheet_version'));
+        static::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('font_stylesheet_version'));
+
         static::addGlobalScope('ordered', function (Builder $builder) {
             $builder->orderBy('sort_order', 'asc')
                    ->orderBy('name', 'asc');
@@ -82,6 +86,25 @@ class Language extends Model implements Auditable
     }
 
     // Relationships
+
+    /** Font for running text on the public site (falls back to the script's default). */
+    public function bodyFont(): BelongsTo
+    {
+        return $this->belongsTo(Font::class, 'body_font_id');
+    }
+
+    /** Font for headings (falls back to the body font). */
+    public function headingFont(): BelongsTo
+    {
+        return $this->belongsTo(Font::class, 'heading_font_id');
+    }
+
+    /** Font for links, buttons and navigation (falls back to the body font). */
+    public function uiFont(): BelongsTo
+    {
+        return $this->belongsTo(Font::class, 'ui_font_id');
+    }
+
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

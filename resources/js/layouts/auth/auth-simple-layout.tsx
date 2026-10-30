@@ -23,7 +23,7 @@ function BrandMark({ compact = false }: { compact?: boolean }) {
                 <img src="/images/sindh-logo.webp" alt="" width={240} height={124} className="h-auto w-[85%]" />
             </span>
             <span className="flex flex-col leading-tight">
-                <span className={`font-serif font-semibold ${compact ? 'text-lg text-foreground' : 'text-2xl text-white'}`}>The Sindh</span>
+                <span className={`font-semibold ${compact ? 'text-lg text-foreground' : 'text-2xl text-white'}`}>The Sindh</span>
                 <span className={`text-[11px] font-semibold tracking-[0.18em] uppercase ${compact ? 'text-primary' : 'text-ochre-400'}`}>
                     Content Studio
                 </span>
@@ -81,7 +81,7 @@ export default function AuthSimpleLayout({ children, title, description }: Props
                 <div className="relative max-w-lg space-y-8">
                     <div className="space-y-4">
                         <p className="text-sm font-semibold tracking-[0.2em] text-ochre-400 uppercase">Preserving the heritage of Sindh</p>
-                        <h2 className="font-serif text-4xl leading-tight font-semibold text-balance xl:text-5xl">
+                        <h2 className="text-4xl leading-tight font-semibold text-balance xl:text-5xl">
                             Tell the story of the Indus, one page at a time.
                         </h2>
                         <p className="text-base leading-relaxed text-indus-100/85">
@@ -114,7 +114,7 @@ export default function AuthSimpleLayout({ children, title, description }: Props
 
                     {(title || description) && (
                         <header className="mb-8 space-y-2">
-                            {title && <h1 className="font-serif text-3xl font-semibold tracking-tight text-foreground">{title}</h1>}
+                            {title && <h1 className="text-3xl font-semibold tracking-tight text-foreground">{title}</h1>}
                             {description && <p className="text-base text-muted-foreground">{description}</p>}
                         </header>
                     )}

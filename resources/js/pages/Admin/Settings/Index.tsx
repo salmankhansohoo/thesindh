@@ -36,9 +36,9 @@ export default function SettingsIndex({ defaultStorageDisk, availableDisks, auth
         },
         {
             title: 'Font Settings',
-            description: 'Manage fonts and typography settings',
+            description: 'Fonts are set per language: body, headings, links & buttons',
             icon: Type,
-            href: route('admin.settings.fonts'),
+            href: route('admin.languages.index'),
             color: 'bg-purple-500',
             available: true,
         },

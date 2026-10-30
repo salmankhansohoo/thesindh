@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Typography } from '@/components/Frontend/Typography';
-import FontProvider from '@/components/Frontend/FontProvider';
 import { getTranslation } from '@/utils/translation';
 import { type SharedData } from '@/types';
 import {
@@ -182,7 +181,6 @@ export default function Geography({ geographyItems, filters, seo }: GeographyPro
     ];
 
     return (
-        <FontProvider>
             <PublicLayout seo={seo}>
             <section 
                 className="relative overflow-hidden min-h-dvh flex items-center bg-fixed bg-cover bg-center" 
@@ -563,6 +561,5 @@ export default function Geography({ geographyItems, filters, seo }: GeographyPro
                 </div>
             </section>
         </PublicLayout>
-        </FontProvider>
     );
 }

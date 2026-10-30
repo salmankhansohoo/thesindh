@@ -1,1 +1,0 @@
-import{t as e}from"./createLucideIcon-DL9K4frv.js";var t=[[`path`,{d:`M12 20h.01`,key:`zekei9`}]],n=e(`wifi-zero`,t);export{t as __iconNode,n as default};

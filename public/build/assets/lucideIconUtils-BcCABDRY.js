@@ -1,1 +1,0 @@
-function e(e){return e.replace(/([a-z0-9])([A-Z])/g,`$1-$2`).replace(/([A-Z])([A-Z][a-z])/g,`$1-$2`).toLowerCase()}function t(e){return e.split(`-`).map(e=>e.charAt(0).toUpperCase()+e.slice(1)).join(``)}function n(t){return t?t.includes(`-`)?t:e(t):null}export{n,t};

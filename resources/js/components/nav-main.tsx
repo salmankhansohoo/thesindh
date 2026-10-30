@@ -393,7 +393,7 @@ export function NavMain({ items = [] }: { items: NavItem[] }) {
 
     return (
         <SidebarGroup className="px-2 py-0">
-            <SidebarGroupLabel className="text-muted-foreground">Platform</SidebarGroupLabel>
+            <SidebarGroupLabel className="text-sidebar-foreground/65 tracking-[0.14em] uppercase">Platform</SidebarGroupLabel>
             <SidebarMenu>
                 {items.filter(item => item.isVisible !== false).map((item) => (
                     <RenderNavItem

@@ -1,10 +1,9 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, MapPin, Heart, Landmark } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Link } from '@inertiajs/react';
+import { ArrowUpRight, MapPin, Heart, Landmark } from 'lucide-react';
 import { Typography } from '@/components/Frontend/Typography';
-import { Button } from '@/Components/Frontend/Button';
+import SectionHeading from '@/components/Frontend/SectionHeading';
 import { getTranslation } from '@/utils/translation';
 
 interface DiscoverSindhProps {
@@ -12,88 +11,79 @@ interface DiscoverSindhProps {
 }
 
 export const DiscoverSindh: React.FC<DiscoverSindhProps> = ({ translations }) => {
-    const features = [
+    const t = (key: string, fallback: string) => getTranslation(translations?.frontend, key, fallback);
+
+    const pillars = [
         {
             icon: Landmark,
-            title: getTranslation(translations?.frontend, 'home.features.history.title', 'Rich History'),
-            description: getTranslation(translations?.frontend, 'home.features.history.desc', 'Explore thousands of years of civilization, from the Indus Valley to modern times'),
+            title: t('home.features.history.title', 'Rich History'),
+            description: t('home.features.history.desc', 'Explore thousands of years of civilization, from the Indus Valley to modern times'),
             href: route('public.history'),
-            color: 'from-[#000080] via-[#1e1e9c] to-[#2e1065]',
-            textColor: 'text-[#000080]',
         },
         {
             icon: Heart,
-            title: getTranslation(translations?.frontend, 'home.features.culture.title', 'Vibrant Culture'),
-            description: getTranslation(translations?.frontend, 'home.features.culture.desc', 'Experience the music, art, festivals, and traditions that define Sindhi identity'),
+            title: t('home.features.culture.title', 'Vibrant Culture'),
+            description: t('home.features.culture.desc', 'Experience the music, art, festivals, and traditions that define Sindhi identity'),
             href: route('public.culture'),
-            color: 'from-[#880808] via-[#a80a0a] to-[#880808]/80',
-            textColor: 'text-[#880808]',
         },
         {
             icon: MapPin,
-            title: getTranslation(translations?.frontend, 'home.features.geography.title', 'Diverse Geography'),
-            description: getTranslation(translations?.frontend, 'home.features.geography.desc', 'From the mighty Indus River to the Thar Desert and Arabian Sea coastline'),
+            title: t('home.features.geography.title', 'Diverse Geography'),
+            description: t('home.features.geography.desc', 'From the mighty Indus River to the Thar Desert and Arabian Sea coastline'),
             href: route('public.geography'),
-            color: 'from-[#DAA520] via-[#f5cc00] to-[#DAA520]/80',
-            textColor: 'text-[#DAA520]',
-        }
+        },
     ];
 
     return (
-        <section className="container mx-auto px-4 py-20 relative">
-            <motion.div 
-                className="max-w-4xl mx-auto space-y-5 mb-14 text-center"
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-            >
-                <Badge variant="outline" className="px-6 py-2 border-[#000080]/20 text-[#000080] font-semibold uppercase tracking-widest text-xs rounded-lg">
-                    {getTranslation(translations?.frontend, 'home.features.badge', 'Explore Sindh')}
-                </Badge>
-                <Typography variant="h2" className="text-[#000080] leading-tight tracking-tighter">
-                    {getTranslation(translations?.frontend, 'home.features.title', 'Discover Sindh')}
-                </Typography>
-                <Typography variant="lead" className="max-w-3xl mx-auto text-[#000080]/60 italic font-medium">
-                    {getTranslation(translations?.frontend, 'home.features.subtitle', 'A journey through time, culture, and mystical landscapes.')}
-                </Typography>
-            </motion.div>
+        <section className="relative isolate overflow-hidden bg-[var(--surface-night)] py-20 md:py-28">
+            <div aria-hidden className="ajrak-texture absolute inset-0 -z-10 opacity-[0.07]" />
 
-            <div className="grid md:grid-cols-3 gap-6">
-                {features.map((feature, index) => (
-                    <motion.div
-                        key={index}
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        whileInView={{ opacity: 1, scale: 1 }}
-                        viewport={{ once: true, amount: 0.2 }}
-                        transition={{ type: "spring", stiffness: 100, delay: index * 0.1 }}
-                    >
-                        <Card className="h-full border border-gray-100/50 hover:border-transparent hover:shadow-[0_30px_60px_-15px_rgba(0,0,0,0.12)] transition-all duration-500 overflow-hidden rounded-[2rem] bg-white relative p-2">
-                            <div className={`absolute top-0 left-0 w-full h-1 bg-gradient-to-r ${feature.color} transform origin-left opacity-0 group-hover:opacity-100 transition-opacity duration-500`}></div>
-                            <CardContent className="p-8 space-y-5 relative z-10">
-                                <div className={`w-16 h-16 rounded-lg bg-gradient-to-br ${feature.color} flex items-center justify-center shadow-lg border border-white/20 group-hover:rotate-6 group-hover:scale-110 transition-all duration-500`}>
-                                    <feature.icon className="h-8 w-8 text-white" />
+            <div className="container mx-auto px-4 md:px-8">
+                <SectionHeading
+                    tone="dark"
+                    eyebrow={t('home.features.badge', 'Explore Sindh')}
+                    title={t('home.features.title', 'Discover Sindh')}
+                    lead={t('home.features.subtitle', 'A journey through time, culture, and mystical landscapes.')}
+                />
+
+                <ul className="mt-14 grid gap-px overflow-hidden rounded-2xl bg-white/10 md:grid-cols-3">
+                    {pillars.map((pillar, index) => (
+                        <motion.li
+                            key={pillar.title}
+                            className="bg-[var(--surface-night)]"
+                            initial={{ opacity: 0, y: 14 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true, amount: 0.3 }}
+                            transition={{ duration: 0.45, delay: index * 0.07 }}
+                        >
+                            <Link
+                                href={pillar.href}
+                                className="group flex h-full flex-col gap-6 p-8 transition-colors duration-300 hover:bg-white/[0.04] md:p-10"
+                            >
+                                <div className="flex items-center justify-between">
+                                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#DAA520]/12 text-[#DAA520] ring-1 ring-[#DAA520]/30">
+                                        <pillar.icon className="h-5 w-5" aria-hidden />
+                                    </span>
+                                    <ArrowUpRight
+                                        className="h-5 w-5 text-white/40 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#DAA520] rtl:-scale-x-100"
+                                        aria-hidden
+                                    />
                                 </div>
                                 <div className="space-y-3">
-                                    <Typography variant="h3" className="text-gray-900 tracking-tight">
-                                        {feature.title}
+                                    <Typography variant="h3" className="text-2xl text-white md:text-3xl">
+                                        {pillar.title}
                                     </Typography>
-                                    <Typography variant="p" className="text-gray-600 leading-relaxed italic font-medium">
-                                        {feature.description}
+                                    <Typography variant="p" className="leading-relaxed text-[#F6F1E4]/80">
+                                        {pillar.description}
                                     </Typography>
                                 </div>
-                                <Button
-                                    href={feature.href}
-                                    variant="link"
-                                    icon={ArrowRight}
-                                    iconPosition="right"
-                                    className={`${feature.textColor} font-semibold text-sm uppercase tracking-widest mt-2`}
-                                >
-                                    {getTranslation(translations?.frontend, 'common.buttons.learn_more', 'Explore Section')}
-                                </Button>
-                            </CardContent>
-                        </Card>
-                    </motion.div>
-                ))}
+                                <span className="mt-auto text-sm font-semibold tracking-[0.16em] text-[#DAA520] uppercase">
+                                    {t('common.buttons.explore_section', 'Explore section')}
+                                </span>
+                            </Link>
+                        </motion.li>
+                    ))}
+                </ul>
             </div>
         </section>
     );

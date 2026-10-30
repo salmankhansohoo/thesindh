@@ -1,9 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Facebook, Twitter, Instagram, Youtube, Mail, Phone, MapPin, Heart, ArrowUpRight } from 'lucide-react';
+import { Facebook, Twitter, Instagram, Youtube, Linkedin, Mail, Phone, MapPin, Heart, type LucideIcon } from 'lucide-react';
 import { Typography } from '@/components/Frontend/Typography';
 import { getTranslation } from '@/utils/translation';
 import { isPublicNavItemActive, normalizePublicPath } from '@/utils/public-nav';
 import { cn } from '@/lib/utils';
+import type { SharedData } from '@/types';
 
 interface FooterProps {
     translations?: any;
@@ -14,85 +15,104 @@ function FooterAttribution({ translations }: { translations?: FooterProps['trans
     const oneLine = getTranslation(translations?.frontend, 'footer.copyright_line', '').trim();
     if (oneLine) {
         return (
-            <Typography
-                variant="p"
-                className="text-base text-[#F5F5DC]/50 font-black tracking-wide text-start max-w-2xl leading-relaxed text-pretty"
-            >
+            <Typography variant="p" className="max-w-2xl text-sm leading-relaxed text-pretty text-[#F6F1E4]/70">
                 {oneLine}
             </Typography>
         );
     }
 
     return (
-        <Typography
-            variant="p"
-            className="text-base text-[#F5F5DC]/50 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-black tracking-wide text-start md:justify-start"
-        >
-            <span className="inline whitespace-normal">
-                {getTranslation(translations?.frontend, 'footer.copyright', '© 2026 The Sindh. Crafted with')}
-            </span>
-            <Heart
-                className="h-4 w-4 shrink-0 text-[#880808] animate-pulse drop-shadow-[0_0_8px_rgba(136,8,8,0.8)]"
-                aria-hidden
-            />
-            <span className="inline whitespace-normal">
-                {getTranslation(translations?.frontend, 'footer.in_sindh', 'in the Heart of Sindh.')}
-            </span>
+        <Typography variant="p" className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-[#F6F1E4]/70">
+            <span>{getTranslation(translations?.frontend, 'footer.copyright', `© ${new Date().getFullYear()} The Sindh. Crafted with`)}</span>
+            <Heart className="h-3.5 w-3.5 shrink-0 fill-[#c93a2f] text-[#c93a2f]" aria-label="love" />
+            <span>{getTranslation(translations?.frontend, 'footer.in_sindh', 'in the Heart of Sindh.')}</span>
         </Typography>
     );
 }
 
 export default function Footer({ translations }: FooterProps) {
-    const currentUrl = usePage().url;
+    const { url: currentUrl, props } = usePage<SharedData>();
+    const settings = (props as any).frontendSettings ?? {};
+    const social = settings.social ?? {};
+    const contact = settings.contact ?? {};
+    const t = (key: string, fallback: string) => getTranslation(translations?.frontend, key, fallback);
 
     const navigation = [
-        { name: getTranslation(translations?.frontend, 'nav.home', 'Home'), href: route('home') },
-        { name: getTranslation(translations?.frontend, 'nav.history', 'History'), href: route('public.history') },
-        { name: getTranslation(translations?.frontend, 'nav.culture', 'Culture'), href: route('public.culture') },
-        { name: getTranslation(translations?.frontend, 'nav.geography', 'Geography'), href: route('public.geography') },
-        { name: getTranslation(translations?.frontend, 'nav.blogs', 'Blogs'), href: route('public.blogs.index') },
+        { name: t('nav.home', 'Home'), href: route('home') },
+        { name: t('nav.history', 'History'), href: route('public.history') },
+        { name: t('nav.culture', 'Culture'), href: route('public.culture') },
+        { name: t('nav.geography', 'Geography'), href: route('public.geography') },
+        { name: t('nav.blogs', 'Blogs'), href: route('public.blogs.index') },
     ];
 
-    const socialLinks = [
-        { icon: Facebook, href: '#', label: 'Facebook' },
-        { icon: Twitter, href: '#', label: 'Twitter' },
-        { icon: Instagram, href: '#', label: 'Instagram' },
-        { icon: Youtube, href: '#', label: 'Youtube' },
+    // Only show networks an admin has actually configured in Settings.
+    const socialLinks = (
+        [
+            { icon: Facebook, href: social.facebook_url, label: 'Facebook' },
+            { icon: Twitter, href: social.twitter_url, label: 'X (Twitter)' },
+            { icon: Instagram, href: social.instagram_url, label: 'Instagram' },
+            { icon: Youtube, href: social.youtube_url, label: 'YouTube' },
+            { icon: Linkedin, href: social.linkedin_url, label: 'LinkedIn' },
+        ] as { icon: LucideIcon; href?: string; label: string }[]
+    ).filter((s) => typeof s.href === 'string' && /^https?:\/\//.test(s.href));
+
+    const email: string = contact.contact_email || 'info@thesindh.com';
+    const phone: string = contact.contact_phone || '';
+    const address: string = contact.contact_address || t('footer.location', 'Karachi, Sindh, Pakistan');
+
+    const legalLinks = [
+        { href: '/privacy-policy', label: t('footer.privacy', 'Privacy') },
+        { href: '/terms-of-service', label: t('footer.terms', 'Terms') },
     ];
+
+    const headingClass = 'text-xs font-semibold tracking-[0.22em] text-[#DAA520] uppercase';
 
     return (
-        <footer className="bg-[#000080] text-white pt-32 pb-16 relative overflow-hidden">
-            {/* Background Pattern / Overlay */}
-            <div className="absolute inset-0 opacity-10 pointer-events-none mix-blend-overlay" style={{ backgroundImage: 'url("/images/sindh/culture/ajrak-pattern.png")', backgroundSize: 'cover' }}></div>
-            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-[#DAA520] via-[#880808] to-[#DAA520] shadow-[0_4px_20px_rgba(218,165,32,0.5)]"></div>
-            
-            {/* Decorative Top Glow */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-32 bg-[#DAA520]/20 blur-[120px] rounded-full -z-10"></div>
+        <footer className="relative isolate overflow-hidden bg-[#0e0e45] text-[#F6F1E4]">
+            <div aria-hidden className="ajrak-band" />
+            <div aria-hidden className="ajrak-texture absolute inset-0 -z-10 opacity-[0.06]" />
 
-            <div className="container mx-auto px-6 lg:px-12 relative z-10">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-20 mb-24">
-                    {/* About Section */}
-                    <div className="space-y-10 lg:col-span-1">
-                        <div className="space-y-6">
-                            <Link href="/" className="inline-block group">
-                                <img 
-                                    src="/Sindh_Tourism_Logo_Assam_artist-11-1200x621.png" 
-                                    alt="Sindh Tourism" 
-                                    className="h-28 md:h-32 object-contain filter drop-shadow-[0_10px_10px_rgba(0,0,0,0.5)] group-hover:scale-105 transition-transform duration-500"
-                                />
-                            </Link>
-                            <Typography variant="p" className="text-[#F5F5DC]/90 leading-relaxed text-lg border-l-2 border-[#DAA520]/50 pl-6">
-                                {getTranslation(translations?.frontend, 'footer.about_text', 'Discover the rich history, vibrant culture, and diverse geography of Sindh Province, Pakistan. A journey through millennia of human heritage.')}
+            <div className="container mx-auto px-4 pt-16 pb-10 md:px-8 md:pt-20">
+                <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-12">
+                    {/* Brand */}
+                    <div className="space-y-6 lg:col-span-5">
+                        <Link href={route('home')} className="inline-flex items-center gap-4 rounded-md">
+                            <img src="/images/sindh-logo.webp" alt="" width={240} height={124} className="h-16 w-auto" />
+                            <Typography variant="span" font="heading" className="text-2xl font-semibold text-white">
+                                {t('site.name', 'The Sindh')}
                             </Typography>
-                        </div>
+                        </Link>
+                        <Typography variant="p" className="max-w-md leading-relaxed text-[#F6F1E4]/80">
+                            {t(
+                                'footer.about_text',
+                                'Discover the rich history, vibrant culture, and diverse geography of Sindh Province, Pakistan. A journey through millennia of human heritage.',
+                            )}
+                        </Typography>
+                        {socialLinks.length > 0 && (
+                            <ul className="flex flex-wrap gap-2" aria-label={t('footer.follow_us', 'Connect')}>
+                                {socialLinks.map(({ icon: Icon, href, label }) => (
+                                    <li key={label}>
+                                        <a
+                                            href={href}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            aria-label={label}
+                                            className="flex h-11 w-11 items-center justify-center rounded-md border border-white/15 text-[#F6F1E4]/85 transition-colors hover:border-[#DAA520] hover:text-[#DAA520]"
+                                        >
+                                            <Icon className="h-5 w-5" aria-hidden />
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                     </div>
 
-                    {/* Quick Links */}
-                    <div className="space-y-8">
-                        <Typography variant="h3" className="font-black text-2xl text-[#DAA520] tracking-tight uppercase border-b border-white/10 pb-4 inline-block">
-                            {getTranslation(translations?.frontend, 'footer.quick_links', 'Quick Links')}
+                    {/* Explore */}
+                    <nav aria-label={t('footer.quick_links', 'Quick Links')} className="space-y-5 lg:col-span-3">
+                        <Typography variant="h3" font="accent" className={headingClass}>
+                            {t('footer.quick_links', 'Quick Links')}
                         </Typography>
-                        <ul className="grid grid-cols-1 gap-4">
+                        <ul className="space-y-1">
                             {navigation.map((item) => {
                                 const active = isPublicNavItemActive(currentUrl, item.href);
                                 return (
@@ -101,125 +121,70 @@ export default function Footer({ translations }: FooterProps) {
                                             href={item.href}
                                             aria-current={active ? 'page' : undefined}
                                             className={cn(
-                                                'transition-all flex items-center gap-3 text-base group rounded-md -mx-2 px-2 py-1.5',
-                                                active
-                                                    ? 'text-[#DAA520] bg-[#DAA520]/10 ring-1 ring-[#DAA520]/30'
-                                                    : 'text-[#F5F5DC]/80 hover:text-[#DAA520]',
+                                                'inline-flex min-h-10 items-center transition-colors',
+                                                active ? 'text-[#DAA520]' : 'text-[#F6F1E4]/85 hover:text-white',
                                             )}
                                         >
-                                            <div
-                                                className={cn(
-                                                    'w-2 h-2 rounded-full transition-all duration-300',
-                                                    active
-                                                        ? 'bg-[#DAA520] scale-125 shadow-[0_0_8px_rgba(218,165,32,0.6)]'
-                                                        : 'bg-[#880808] group-hover:scale-150 group-hover:bg-[#DAA520]',
-                                                )}
-                                            />
-                                            <Typography variant="span" className="text-inherit font-inherit">
+                                            <Typography variant="span" font="links" className="text-inherit">
                                                 {item.name}
                                             </Typography>
-                                            <ArrowUpRight
-                                                className={cn(
-                                                    'h-4 w-4 transition-all duration-300 text-[#DAA520]',
-                                                    active ? 'opacity-70 translate-x-0' : 'opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0',
-                                                )}
-                                            />
                                         </Link>
                                     </li>
                                 );
                             })}
                         </ul>
-                    </div>
+                    </nav>
 
                     {/* Contact */}
-                    <div className="space-y-8">
-                        <Typography variant="h3" className="font-black text-2xl text-[#DAA520] tracking-tight uppercase border-b border-white/10 pb-4 inline-block">
-                            {getTranslation(translations?.frontend, 'footer.contact', 'Get In Touch')}
+                    <div className="space-y-5 lg:col-span-4">
+                        <Typography variant="h3" font="accent" className={headingClass}>
+                            {t('footer.contact', 'Get In Touch')}
                         </Typography>
-                        <ul className="space-y-6">
-                            <li className="flex items-start space-x-4 rtl:space-x-reverse text-lg text-[#F5F5DC]/90 group cursor-default">
-                                <div className="p-3 bg-white/5 rounded-xl group-hover:bg-[#880808]/20 transition-colors">
-                                    <MapPin className="h-6 w-6 text-[#DAA520]" />
-                                </div>
-                                <Typography variant="span" className="pt-1">{getTranslation(translations?.frontend, 'footer.location', 'Karachi, Sindh, Pakistan')}</Typography>
-                            </li>
-                            <li className="flex items-center space-x-4 rtl:space-x-reverse text-lg text-[#F5F5DC]/90 hover:text-white transition-all group cursor-pointer">
-                                <div className="p-3 bg-white/5 rounded-xl group-hover:bg-[#880808]/20 transition-colors">
-                                    <Mail className="h-6 w-6 text-[#DAA520]" />
-                                </div>
-                                <Typography variant="span" className="">info@thesindh.com</Typography>
-                            </li>
-                            <li className="flex items-center space-x-4 rtl:space-x-reverse text-lg text-[#F5F5DC]/90 hover:text-white transition-all group cursor-pointer">
-                                <div className="p-3 bg-white/5 rounded-xl group-hover:bg-[#880808]/20 transition-colors">
-                                    <Phone className="h-6 w-6 text-[#DAA520]" />
-                                </div>
-                                {/* <Typography variant="span" className="">+92 21 123 4567</Typography> */}
-                            </li>
-                        </ul>
-                    </div>
-
-                    {/* Social Media */}
-                    <div className="space-y-8">
-                        <Typography variant="h3" className="font-black text-2xl text-[#DAA520] tracking-tight uppercase border-b border-white/10 pb-4 inline-block">
-                            {getTranslation(translations?.frontend, 'footer.follow_us', 'Connect')}
+                        <address className="space-y-3 not-italic">
+                            <p className="flex items-start gap-3 text-[#F6F1E4]/85">
+                                <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#DAA520]" aria-hidden />
+                                <span>{address}</span>
+                            </p>
+                            <a href={`mailto:${email}`} className="flex min-h-10 items-center gap-3 text-[#F6F1E4]/85 transition-colors hover:text-white">
+                                <Mail className="h-5 w-5 shrink-0 text-[#DAA520]" aria-hidden />
+                                <span>{email}</span>
+                            </a>
+                            {phone && (
+                                <a
+                                    href={`tel:${phone.replace(/[^\d+]/g, '')}`}
+                                    className="flex min-h-10 items-center gap-3 text-[#F6F1E4]/85 transition-colors hover:text-white"
+                                >
+                                    <Phone className="h-5 w-5 shrink-0 text-[#DAA520]" aria-hidden />
+                                    <span dir="ltr">{phone}</span>
+                                </a>
+                            )}
+                        </address>
+                        <Typography variant="p" className="text-sm text-[#F6F1E4]/70">
+                            {t('footer.newsletter', 'Join our community to stay updated on the soul of Sindh.')}
                         </Typography>
-                        <div className="space-y-6">
-                            <Typography variant="p" className="text-[#F5F5DC]/80 text-lg">
-                                {getTranslation(translations?.frontend, 'footer.newsletter', 'Join our community to stay updated on the soul of Sindh.')}
-                            </Typography>
-                            <div className="flex flex-wrap gap-4">
-                                {socialLinks.map((social) => (
-                                    <a
-                                        key={social.label}
-                                        href={social.href}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="w-14 h-14 rounded-lg bg-white/5 border border-white/10 hover:bg-[#880808] hover:border-[#DAA520] hover:-translate-y-2 flex items-center justify-center transition-all duration-500 shadow-xl group/icon"
-                                        aria-label={social.label}
-                                    >
-                                        <social.icon className="h-6 w-6 text-[#DAA520] group-hover/icon:text-white transition-colors" />
-                                    </a>
-                                ))}
-                            </div>
-                        </div>
                     </div>
                 </div>
 
-                {/* Bottom Bar */}
-                <div className="pt-12 border-t border-white/10 flex flex-col md:flex-row justify-between items-center gap-8">
+                <div className="mt-14 flex flex-col gap-4 border-t border-white/10 pt-8 md:flex-row md:items-center md:justify-between">
                     <FooterAttribution translations={translations} />
-                    
-                    <div className="flex items-center gap-10">
-                        <Link
-                            href="/privacy-policy"
-                            aria-current={normalizePublicPath(currentUrl) === '/privacy-policy' ? 'page' : undefined}
-                            className={cn(
-                                'text-sm font-black hover:tracking-widest transition-all duration-500 uppercase rounded-md px-2 py-1',
-                                normalizePublicPath(currentUrl) === '/privacy-policy'
-                                    ? 'text-[#DAA520] ring-1 ring-[#DAA520]/35 bg-[#DAA520]/10'
-                                    : 'text-[#F5F5DC]/40 hover:text-[#DAA520]',
-                            )}
-                        >
-                            {getTranslation(translations?.frontend, 'footer.privacy', 'Privacy')}
-                        </Link>
-                        <Link
-                            href="/terms-of-service"
-                            aria-current={normalizePublicPath(currentUrl) === '/terms-of-service' ? 'page' : undefined}
-                            className={cn(
-                                'text-sm font-black hover:tracking-widest transition-all duration-500 uppercase rounded-md px-2 py-1',
-                                normalizePublicPath(currentUrl) === '/terms-of-service'
-                                    ? 'text-[#DAA520] ring-1 ring-[#DAA520]/35 bg-[#DAA520]/10'
-                                    : 'text-[#F5F5DC]/40 hover:text-[#DAA520]',
-                            )}
-                        >
-                            {getTranslation(translations?.frontend, 'footer.terms', 'Terms')}
-                        </Link>
-                    </div>
+                    <ul className="flex items-center gap-6">
+                        {legalLinks.map((link) => {
+                            const active = normalizePublicPath(currentUrl) === link.href;
+                            return (
+                                <li key={link.href}>
+                                    <Link
+                                        href={link.href}
+                                        aria-current={active ? 'page' : undefined}
+                                        className={cn('text-sm transition-colors', active ? 'text-[#DAA520]' : 'text-[#F6F1E4]/70 hover:text-white')}
+                                    >
+                                        {link.label}
+                                    </Link>
+                                </li>
+                            );
+                        })}
+                    </ul>
                 </div>
             </div>
-            
-            {/* Final Wave / Pattern Ornaments */}
-            <div className="absolute bottom-0 left-0 w-full h-2 bg-gradient-to-r from-transparent via-[#DAA520]/20 to-transparent"></div>
         </footer>
     );
 }

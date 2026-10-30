@@ -152,7 +152,7 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
                 setFontConversionStatus(prev => ({ ...prev, [fontId]: 'queued' }));
                 startPollingConversionStatus(fontId);
             } else if (response.data.status === 'completed') {
-                toast.success('Font conversion completed successfully!');
+                toast.success(response.data.message || 'Font conversion completed successfully!');
                 // Reload fonts data immediately
                 router.reload({ only: ['fonts'] });
             } else {
@@ -570,6 +570,12 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
 
                         <Button onClick={handleScanLocal} variant="outline" className="cursor-pointer hover:bg-primary/10 transition-colors">
                             {t('scan_local_fonts', 'Scan Local Fonts')}
+                        </Button>
+
+                        <Button variant="outline" className="cursor-pointer hover:bg-primary/10 transition-colors" asChild>
+                            <Link href={route('admin.fonts.duplicates')}>
+                                {t('check_duplicates', 'Check Duplicates')}
+                            </Link>
                         </Button>
 
                         <DropdownMenu>
