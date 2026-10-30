@@ -66,66 +66,22 @@ class GlobalSettingController extends Controller
     }
 
     /**
-     * Display font settings page
+     * Public font stylesheet (@font-face + per-language font variables).
+     *
+     * Requested as /fonts.css?v={version}; a matching version is safe to cache for a year
+     * because any font change produces a new version and therefore a new URL.
      */
-    public function fontSettings()
+    public function getFontCss(Request $request, FontService $fonts)
     {
-        $this->checkPermission(['view-settings']);
+        $version = $fonts->version();
+        $cacheControl = $request->query('v') === $version
+            ? 'public, max-age=31536000, immutable'
+            : 'public, max-age=300';
 
-        $fontService = new FontService();
-        $availableFonts = $fontService->getActiveFontsList();
-        $currentSettings = $fontService->getFontSettings();
-
-        return Inertia::render('Admin/Settings/FontSettings', [
-            'availableFonts' => $availableFonts,
-            'currentSettings' => $currentSettings,
+        return response($fonts->stylesheet(), 200, [
+            'Content-Type' => 'text/css; charset=UTF-8',
+            'Cache-Control' => $cacheControl,
         ]);
-    }
-
-    /**
-     * Update font settings
-     */
-    public function updateFontSettings(Request $request)
-    {
-        $this->checkPermission(['edit-settings']);
-
-        $validated = $request->validate([
-            'default_font_family' => 'nullable|string|max:255',
-            'body_font_family' => 'nullable|string|max:255',
-            'heading_font_family' => 'nullable|string|max:255',
-            'load_custom_fonts' => 'boolean',
-            'font_display_strategy' => 'nullable|in:auto,block,swap,fallback,optional',
-        ]);
-
-        $fontService = new FontService();
-        $fontService->updateFontSettings($validated);
-
-        return Redirect::back()->with('success', 'Font settings updated successfully.');
-    }
-
-    /**
-     * Get font CSS for frontend
-     */
-    public function getFontCss()
-    {
-        $fontService = new FontService();
-        $css = $fontService->generateFontCss();
-
-        return response($css, 200, [
-            'Content-Type' => 'text/css',
-            'Cache-Control' => 'public, max-age=3600',
-        ]);
-    }
-
-    /**
-     * Get all available fonts as JSON
-     */
-    public function getAvailableFonts()
-    {
-        $this->checkPermission(['view-settings']);
-
-        $fontService = new FontService();
-        return response()->json($fontService->getActiveFontsList());
     }
 
     /**

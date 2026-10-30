@@ -131,25 +131,19 @@
     text-align: right;
 }
 
-/* Language-specific fonts */
-.lang-ar {
-    font-family: 'Noto Sans Arabic', 'Arial Unicode MS', sans-serif;
+/* Script-appropriate fallback fonts for the admin panel (the public site uses frontend-fonts.css).
+   :where() keeps these at zero specificity so they never override a chosen font. */
+:where(.lang-ar, .lang-ur, .lang-sd) {
+    font-family: var(--font-arabic-script);
     line-height: 1.8;
 }
 
-.lang-ur {
-    font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
-    line-height: 1.8;
-}
-
-.lang-sd {
-    font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
-    /* line-height: 2; */
+:where(.lang-sd) {
     direction: rtl;
 }
 
-.lang-en {
-    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+:where(.lang-en) {
+    font-family: var(--font-latin);
     line-height: 1.6;
     letter-spacing: -0.01em;
 }

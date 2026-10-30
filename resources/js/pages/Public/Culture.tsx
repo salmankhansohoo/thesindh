@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Typography } from '@/components/Frontend/Typography';
-import FontProvider from '@/components/Frontend/FontProvider';
 import { getTranslation } from '@/utils/translation';
 import { type SharedData } from '@/types';
 import { Music, Palette, Utensils, Heart, Theater, Shirt, Home, Sparkles, Compass, Award } from 'lucide-react';
@@ -160,7 +159,6 @@ export default function Culture({ cultureItems, filters, seo }: CultureProps) {
     ];
 
     return (
-        <FontProvider>
             <PublicLayout seo={seo}>
                 <section 
                     className="relative overflow-hidden min-h-dvh flex items-center bg-fixed bg-cover bg-center" 
@@ -494,6 +492,5 @@ export default function Culture({ cultureItems, filters, seo }: CultureProps) {
                     </div>
                 </section>
             </PublicLayout>
-        </FontProvider>
     );
 }

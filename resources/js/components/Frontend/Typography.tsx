@@ -39,14 +39,14 @@ export const Typography = React.forwardRef<HTMLElement, TypographyProps>(({
 }, ref) => {
     // Standardized typography scale classes
     const variantClasses: Record<TypographyVariant, string> = {
-        h1: 'text-3xl md:text-5xl lg:text-6xl font-bold tracking-tighter leading-[0.95]',
-        h2: 'text-2xl md:text-3xl lg:text-4xl font-bold tracking-tight leading-tight',
-        h3: 'text-xl md:text-2xl lg:text-3xl font-normal tracking-tight leading-snug',
-        h4: 'text-lg md:text-xl font-normal tracking-tight leading-snug',
+        h1: 'text-4xl md:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.04] text-balance',
+        h2: 'text-3xl md:text-4xl lg:text-5xl font-semibold tracking-tight leading-[1.1] text-balance',
+        h3: 'text-xl md:text-2xl font-semibold tracking-tight leading-snug',
+        h4: 'text-lg md:text-xl font-semibold tracking-tight leading-snug',
         h5: 'text-base md:text-lg font-normal leading-normal',
         h6: 'text-sm md:text-base font-normal leading-normal',
         p: 'text-base leading-relaxed',
-        lead: 'text-lg md:text-xl text-muted-foreground leading-relaxed font-medium',
+        lead: 'text-lg md:text-xl text-muted-foreground leading-relaxed text-pretty',
         span: '',
         div: '',
         label: 'text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
@@ -67,23 +67,22 @@ export const Typography = React.forwardRef<HTMLElement, TypographyProps>(({
         [baseComponent],
     );
 
-    // Determine which font category to use
-    const isHeading = variant ? ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(variant) : false;
-    const resolvedFont = font || (isHeading ? 'heading' : 'body');
-
-    let fontFamilyVar = '--frontend-body-font-family';
-    if (resolvedFont === 'heading') fontFamilyVar = '--frontend-heading-font-family';
-    if (resolvedFont === 'accent') fontFamilyVar = '--frontend-font-family';
-    if (resolvedFont === 'links') fontFamilyVar = '--frontend-links-font-family';
+    // Headings and body text get their fonts from CSS (frontend-fonts.css). Only an explicit
+    // `font` prop needs an inline override, e.g. a heading-styled number inside a <span>.
+    const fontFamilyByRole: Record<TypographyFont, string> = {
+        heading: 'var(--font-heading, var(--font-body, inherit))',
+        body: 'var(--font-body, inherit)',
+        accent: 'var(--font-body, inherit)',
+        default: 'var(--font-body, inherit)',
+        links: 'var(--font-ui, var(--font-body, inherit))',
+    };
+    const fontStyle = font ? { fontFamily: fontFamilyByRole[font] } : undefined;
 
     return (
         <MotionComponent
             ref={ref as any}
             className={cn(variantClasses[variant], className)}
-            style={{
-                fontFamily: `var(${fontFamilyVar}, inherit)`,
-                ...style
-            }}
+            style={fontStyle ? { ...fontStyle, ...style } : style}
             {...props}
         >
             {children}

@@ -14,7 +14,6 @@ import {
   Ghost,
   Mail,
 } from 'lucide-react';
-import FontProvider from '@/components/Frontend/FontProvider';
 import AnimatedSection, { FadeIn } from '@/components/Frontend/AnimatedSection';
 
 interface Props {
@@ -276,7 +275,7 @@ function PublicErrorPage({ status, message }: Props) {
   const config = getConfig(status);
 
   return (
-    <FontProvider>
+    <>
       <Head title={config.title} />
       <div className="min-h-screen bg-[#000010]">
         <AnimatedSection>
@@ -285,7 +284,7 @@ function PublicErrorPage({ status, message }: Props) {
           </FadeIn>
         </AnimatedSection>
       </div>
-    </FontProvider>
+    </>
   );
 }
 

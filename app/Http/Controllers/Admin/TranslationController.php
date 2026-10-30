@@ -7,7 +7,6 @@ use App\Models\Language;
 use App\Models\TranslatableContent;
 use App\Models\Category;
 use App\Models\Tag;
-use App\Models\Font;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
@@ -103,7 +102,7 @@ class TranslationController extends Controller
                                                 });
 
         // Get available fonts for the font settings modal
-        $availableFonts = Font::where('is_active', true)->get();
+        $availableFonts = app(\App\Services\FontService::class)->assignableFonts();
 
         return Inertia::render('Admin/Translations/Index', [
             'languages' => $languages,

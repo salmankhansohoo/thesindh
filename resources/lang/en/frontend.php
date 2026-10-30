@@ -40,6 +40,7 @@ return [
     ],
     'common' => [
         'buttons' => [
+            'explore_section' => 'Explore section',
             'discover_culture' => 'Discover Culture',
             'explore_history' => 'Explore History',
             'read_blogs' => 'Read Our Blogs',
@@ -52,6 +53,12 @@ return [
         'seo_description' => 'Explore Sindh — Indus Valley Civilization, Mohenjo-daro, Sindhi culture, Ajrak, geography, history, and stories from Pakistan\'s southeastern province.',
         'seo_keywords' => 'Sindh, Sindhi culture, Indus Valley Civilization, Mohenjo-daro, Sindh history, Sindhi heritage, Pakistan, Karachi, Thar Desert, Ajrak, Makli Necropolis',
         'hero' => [
+            'fact1_value' => '3300 BCE',
+            'fact1_label' => 'Indus Valley Civilization',
+            'fact2_value' => '1980',
+            'fact2_label' => 'Mohenjo-daro joins UNESCO',
+            'fact3_value' => '1689',
+            'fact3_label' => 'Birth of Shah Abdul Latif',
             'badge' => 'Cradle of Civilization Since 3300 BCE',
             'title' => 'The Land of Seven Rivers',
             'subtitle' => 'Sindh is a living museum of human grace—a journey through 5,000 years of civilization, from the majestic Indus to the heart of Sufi mysticism.',
@@ -101,6 +108,7 @@ return [
             ],
         ],
         'heritage' => [
+            'image_alt' => 'The Great Bath and brick streets of Mohenjo-daro',
             'badge' => 'UNESCO World Heritage',
             'title' => 'Mohenjo-daro',
             'subtitle_accent' => 'A Cradle of Human Grace',
@@ -115,10 +123,14 @@ return [
             'title' => 'Living Traditions',
             'subtitle' => 'Sindh\'s identity is preserved in its crafts—proudly worn through millennia of history.',
             'ajrak' => [
+                'alt' => 'Block-printed Ajrak in crimson and indigo',
+                'tag' => 'Ancient Soul',
                 'title' => 'Ajrak - The Sacred Shawl',
                 'desc' => 'The Ajrak is a masterpiece of geometric precision—created through a 16-stage organic dyeing process that defines Sindhi pride.',
             ],
             'topi' => [
+                'alt' => 'Embroidered Sindhi topi with mirror work',
+                'tag' => 'Hand-Crafted Crown',
                 'title' => 'Sindhi Topi - Crown of Identity',
                 'desc' => 'Handcrafted with embroidery and mirror work, the Sindhi Topi is an artistic crown worn with pride during cultural celebrations.',
             ],
@@ -142,6 +154,7 @@ return [
         ],
         'learn_more' => 'Learn More',
         'highlights' => [
+            'badge' => 'Featured',
             'title' => 'Featured Highlights',
             'subtitle' => 'From ancient wonders to modern marvels',
             'mohenjo' => [
@@ -610,6 +623,10 @@ return [
         'available_languages' => 'Available Languages',
     ],
     'nav' => [
+        'skip_to_content' => 'Skip to content',
+        'primary' => 'Primary',
+        'open_menu' => 'Open menu',
+        'close_menu' => 'Close menu',
         'home' => 'Home',
         'history' => 'History',
         'culture' => 'Culture',

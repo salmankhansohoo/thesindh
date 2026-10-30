@@ -268,21 +268,29 @@
 
 /* Public Theme Scoping */
 .public-theme {
-    --background: #F5F5DC; /* Warm Parchment */
+    --background: #f6f1e4;          /* Warm parchment */
     --foreground: #1c1917;
-    --card: #FAF8F0;
+    --card: #fffcf5;
     --card-foreground: #1c1917;
-    --popover: #FAF8F0;
+    --popover: #fffcf5;
     --popover-foreground: #1c1917;
-    --primary: #880808; /* Ajrak Crimson */
+    --primary: #880808;             /* Ajrak crimson */
     --primary-foreground: #ffffff;
-    --secondary: #DAA520; /* Golden Ochre */
-    --secondary-foreground: #1c1917;
-    --muted: #e7e5e4;
-    --muted-foreground: #57534e;
-    --accent: #000080; /* Deep Indigo */
+    --secondary: #daa520;           /* Golden ochre */
+    --secondary-foreground: #1f1500;
+    --muted: #ede5d2;
+    --muted-foreground: #5b5348;
+    --accent: #000080;              /* Deep indigo */
     --accent-foreground: #ffffff;
-    --border: rgba(0, 0, 128, 0.1);
+    --border: #e3d8c0;
+    --input: #e3d8c0;
+    --ring: #880808;
+
+    /* Editorial roles */
+    --ink-heading: #12124a;         /* indigo ink for headlines */
+    --ink-gold: #8a5a0f;            /* ochre that reads on parchment (AA) */
+    --surface-night: #0e0e45;       /* header / footer / bands */
+    --surface-sand: #efe6d1;
     
     /* Jewel of Sindh Upgraded Palette */
     --jewel-indigo: #000080;
@@ -294,6 +302,40 @@
     --jewel-gradient: linear-gradient(135deg, var(--jewel-maroon) 0%, #a80a0a 50%, #5a0505 100%);
     --jewel-gradient-indigo: linear-gradient(135deg, var(--jewel-indigo) 0%, var(--jewel-royal) 50%, var(--jewel-violet) 100%);
     --jewel-gradient-gold: linear-gradient(135deg, var(--jewel-gold) 0%, #f5cc00 50%, var(--jewel-gold) 100%);
+}
+
+/* Nastaliq and Naskh scripts need room above and below the baseline */
+.public-theme[dir='rtl'] :is(h1, h2, h3, h4) {
+    line-height: 1.6;
+    letter-spacing: 0;
+}
+
+/* Nastaliq body text collides at Latin line-heights; give running text room */
+.public-theme[dir='rtl'] :is(p, li, dd, dt, figcaption, blockquote, address) {
+    line-height: 2.1;
+    letter-spacing: 0;
+}
+
+/* Uppercase / letter-spaced eyebrows mean nothing in Arabic script */
+.public-theme[dir='rtl'] :is(.uppercase, [class*='tracking-[']) {
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* Thin Ajrak-printed band used to frame sections, the header and the footer */
+.ajrak-band {
+    height: 6px;
+    background:
+        linear-gradient(90deg, rgb(136 8 8 / 0.92), rgb(0 0 128 / 0.92) 50%, rgb(136 8 8 / 0.92)),
+        url('/images/sindh/culture/ajrak-pattern.webp') center / 64px repeat-x;
+    background-blend-mode: multiply;
+}
+
+/* Faint Ajrak texture for dark brand surfaces */
+.ajrak-texture {
+    background-image: url('/images/sindh/culture/ajrak-pattern.webp');
+    background-size: 260px;
+    background-repeat: repeat;
 }
 
 @layer utilities {

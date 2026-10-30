@@ -165,7 +165,7 @@ export default function TranslationsIndex({ languages, progress, auth, available
                 Manage Languages
               </Button>
             </Link>
-            <Link href={route('admin.languages.font-settings')} className="cursor-pointer">
+            <Link href={route('admin.languages.index')} className="cursor-pointer">
               <Button variant="outline" className="rounded-full px-4 py-2 text-sm font-semibold shadow-lg hover:shadow-xl transition-shadow cursor-pointer">
                 <Type className="h-4 w-4 mr-2" />
                 Language Fonts

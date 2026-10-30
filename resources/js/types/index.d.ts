@@ -41,16 +41,6 @@ export interface PageSeoProps {
 }
 
 export interface FrontendSettings {
-  fonts: {
-    default_font_family: string;
-    body_font_family: string;
-    heading_font_family: string;
-    language?: {
-      default_font_family: string;
-      body_font_family: string;
-      heading_font_family: string;
-    };
-  };
   appearance: {
     site_name: string;
     site_description: string;
@@ -146,10 +136,10 @@ export interface Language {
     direction: 'ltr' | 'rtl';
     css_class: string;
     flag_display: string;
-    frontend_font_family?: string;
-    frontend_body_font_family?: string;
-    frontend_heading_font_family?: string;
-    frontend_links_font_family?: string;
+    /** Font library ids per role; null falls back to the script default (see frontend-fonts.css) */
+    body_font_id?: number | null;
+    heading_font_id?: number | null;
+    ui_font_id?: number | null;
     created_at: string;
     updated_at: string;
     meta?: Record<string, unknown>;

@@ -4,7 +4,6 @@ import { Link, usePage } from '@inertiajs/react';
 import CommentSection from '@/components/Public/CommentSection';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { type PageSeoProps } from '@/types';
-import FontProvider from '@/components/Frontend/FontProvider';
 import PublicLayout from '@/layouts/PublicLayout';
 import PageBuilderRenderer from '@/components/PageBuilderRenderer';
 import { getTranslation } from '@/utils/translation';
@@ -290,10 +289,9 @@ export default function ContentManagerView({
     return 'Untitled Entry';
   };
 
-  const fonts = frontendSettings?.fonts;
-  const languageFonts = fonts?.language;
-  const bodyFont = languageFonts?.body_font_family || fonts?.body_font_family || 'Arial, sans-serif';
-  const headingFont = languageFonts?.heading_font_family || fonts?.heading_font_family || fonts?.default_font_family || 'Arial, sans-serif';
+  // Fonts come from the language's settings via CSS variables (see frontend-fonts.css).
+  const bodyFont = 'var(--font-body, inherit)';
+  const headingFont = 'var(--font-heading, var(--font-body, inherit))';
 
   const appearance = frontendSettings?.appearance;
   const siteName = appearance?.site_name || 'My Site';
@@ -435,7 +433,6 @@ export default function ContentManagerView({
   };
 
   return (
-    <FontProvider>
       <PublicLayout
         seo={resolvedSeo}
         chatWidgetSuppressed={chatWidgetSuppressed}
@@ -797,6 +794,5 @@ export default function ContentManagerView({
           ) : null}
         </div>
       </PublicLayout>
-    </FontProvider>
   );
 }

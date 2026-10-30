@@ -1,40 +1,16 @@
-import { useEffect, useState, type ComponentType, type SVGProps } from 'react';
 import type { LucideIcon, LucideProps } from 'lucide-react';
 import { getCuratedLucideIcon } from '@/lib/curatedLucideIcons';
+import { useLucideIcon } from '@/lib/lucideIconLoader';
 import { resolveLucideIconName } from '@/lib/lucideIconUtils';
-
-type LucideIconComponent = ComponentType<SVGProps<SVGSVGElement> & { size?: string | number }>;
 
 type DynamicLucideIconProps = LucideProps & {
   name?: string | null;
   fallback?: LucideIcon;
 };
 
-function LazyLucideIcon({ name, fallback: Fallback, ...props }: { name: string; fallback: LucideIcon } & LucideProps) {
-  const [Icon, setIcon] = useState<LucideIconComponent | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    import(/* @vite-ignore */ `lucide-react/dist/esm/icons/${name}.js`)
-      .then((module) => {
-        if (!cancelled) {
-          setIcon(() => module.default as LucideIconComponent);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setIcon(null);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [name]);
-
-  const Component = Icon ?? Fallback;
-  return <Component {...props} />;
+function LazyLucideIcon({ name, fallback: Fallback, ...props }: { name: string; fallback?: LucideIcon } & LucideProps) {
+  const Icon = useLucideIcon(name) ?? Fallback;
+  return Icon ? <Icon {...props} /> : null;
 }
 
 export default function DynamicLucideIcon({
@@ -50,7 +26,7 @@ export default function DynamicLucideIcon({
     return <Icon {...props} />;
   }
 
-  if (!resolved || !Fallback) {
+  if (!resolved) {
     return Fallback ? <Fallback {...props} /> : null;
   }
 
