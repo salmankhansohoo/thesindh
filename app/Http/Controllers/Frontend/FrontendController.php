@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
+use App\Services\TableSchema;
 use App\Models\ContentType;
 use App\PageBuilder\Models\PageBuilderData;
 use App\Services\ContentManagerArticleDiscoveryResolver;
@@ -19,7 +20,6 @@ use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -104,7 +104,7 @@ class FrontendController extends Controller
     protected function legacyBlogTableFallback(): ?ContentType
     {
         foreach (['content_posts', 'content_post'] as $table) {
-            if (Schema::hasTable($table)) {
+            if (TableSchema::hasTable($table)) {
                 return new ContentType([
                     'api_id' => 'post',
                     'table_name' => $table,
@@ -147,7 +147,7 @@ class FrontendController extends Controller
     protected function legacyTableFallback(array $candidateTables, string $apiId): ?ContentType
     {
         foreach ($candidateTables as $table) {
-            if (Schema::hasTable($table)) {
+            if (TableSchema::hasTable($table)) {
                 return new ContentType([
                     'api_id' => $apiId,
                     'table_name' => $table,
@@ -198,7 +198,7 @@ class FrontendController extends Controller
         if (empty($entryIds)) {
             return ['categories' => [], 'tags' => []];
         }
-        if (!Schema::hasTable('content_categories') || !Schema::hasTable('content_tags')) {
+        if (!TableSchema::hasTable('content_categories') || !TableSchema::hasTable('content_tags')) {
             return ['categories' => [], 'tags' => []];
         }
 
@@ -262,7 +262,7 @@ class FrontendController extends Controller
             return;
         }
 
-        $col = Schema::hasColumn($tableName, 'published_at') ? $tableName . '.published_at' : $tableName . '.created_at';
+        $col = TableSchema::hasColumn($tableName, 'published_at') ? $tableName . '.published_at' : $tableName . '.created_at';
 
         $fromDate = $from ? Carbon::parse($from)->startOfDay() : null;
         $toDate = $to ? Carbon::parse($to)->endOfDay() : null;
@@ -291,13 +291,13 @@ class FrontendController extends Controller
 
         $columns = [];
         foreach ($configured as $col) {
-            if (is_string($col) && Schema::hasColumn($tableName, $col)) {
+            if (is_string($col) && TableSchema::hasColumn($tableName, $col)) {
                 $columns[] = $col;
             }
         }
 
         // Always allow slug search if present.
-        if (Schema::hasColumn($tableName, 'slug') && !in_array('slug', $columns, true)) {
+        if (TableSchema::hasColumn($tableName, 'slug') && !in_array('slug', $columns, true)) {
             $columns[] = 'slug';
         }
 
@@ -333,14 +333,14 @@ class FrontendController extends Controller
         // Dynamically fetch summaries from all content_ tables if they exist
         $visible = fn (string $table) => $this->publicEntries->apply(DB::table($table), $table);
 
-        $historyCount = Schema::hasTable('content_history') ? $visible('content_history')->count() : 50;
-        $cultureCount = Schema::hasTable('content_culture') ? $visible('content_culture')->count() : 25;
-        $geographyCount = Schema::hasTable('content_geography') ? $visible('content_geography')->count() : 10;
-        $blogsCount = Schema::hasTable('content_post') ? $visible('content_post')->count() : 100;
+        $historyCount = TableSchema::hasTable('content_history') ? $visible('content_history')->count() : 50;
+        $cultureCount = TableSchema::hasTable('content_culture') ? $visible('content_culture')->count() : 25;
+        $geographyCount = TableSchema::hasTable('content_geography') ? $visible('content_geography')->count() : 10;
+        $blogsCount = TableSchema::hasTable('content_post') ? $visible('content_post')->count() : 100;
 
         // Fetch recent items for summaries
-        $recentHistory = Schema::hasTable('content_history') ? $visible('content_history')->orderBy('created_at', 'desc')->limit(3)->get() : [];
-        $recentCulture = Schema::hasTable('content_culture') ? $visible('content_culture')->orderBy('created_at', 'desc')->limit(3)->get() : [];
+        $recentHistory = TableSchema::hasTable('content_history') ? $visible('content_history')->orderBy('created_at', 'desc')->limit(3)->get() : [];
+        $recentCulture = TableSchema::hasTable('content_culture') ? $visible('content_culture')->orderBy('created_at', 'desc')->limit(3)->get() : [];
 
         return Inertia::render('Public/Home', [
             'stats' => [
@@ -385,7 +385,7 @@ class FrontendController extends Controller
             'total' => 0,
         ];
 
-        if ($contentType && Schema::hasTable($contentType->table_name)) {
+        if ($contentType && TableSchema::hasTable($contentType->table_name)) {
             $table = $contentType->table_name;
             $query = DB::table($table);
             $this->publicEntries->apply($query, $table);
@@ -445,7 +445,7 @@ class FrontendController extends Controller
             'total' => 0,
         ];
 
-        if ($contentType && Schema::hasTable($contentType->table_name)) {
+        if ($contentType && TableSchema::hasTable($contentType->table_name)) {
             $table = $contentType->table_name;
             $query = DB::table($table);
             $this->publicEntries->apply($query, $table);
@@ -490,7 +490,7 @@ class FrontendController extends Controller
             'total' => 0,
         ];
 
-        if ($contentType && Schema::hasTable($contentType->table_name)) {
+        if ($contentType && TableSchema::hasTable($contentType->table_name)) {
             $table = $contentType->table_name;
             $query = DB::table($table);
             $this->publicEntries->apply($query, $table);
@@ -541,7 +541,7 @@ class FrontendController extends Controller
 
         $tableName = $contentType->table_name;
 
-        if (! Schema::hasTable($tableName)) {
+        if (! TableSchema::hasTable($tableName)) {
             return Inertia::render('Public/Blogs/Index', [
                 'posts' => [
                     'data' => [],
@@ -568,10 +568,10 @@ class FrontendController extends Controller
         if ($request->filled('from')) {
             $query->where(function ($q) use ($tableName, $request) {
                 $from = $request->get('from');
-                if (Schema::hasColumn($tableName, 'published_at')) {
+                if (TableSchema::hasColumn($tableName, 'published_at')) {
                     $q->orWhereDate('published_at', '>=', $from);
                 }
-                if (Schema::hasColumn($tableName, 'created_at')) {
+                if (TableSchema::hasColumn($tableName, 'created_at')) {
                     $q->orWhereDate('created_at', '>=', $from);
                 }
             });
@@ -579,10 +579,10 @@ class FrontendController extends Controller
         if ($request->filled('to')) {
             $query->where(function ($q) use ($tableName, $request) {
                 $to = $request->get('to');
-                if (Schema::hasColumn($tableName, 'published_at')) {
+                if (TableSchema::hasColumn($tableName, 'published_at')) {
                     $q->orWhereDate('published_at', '<=', $to);
                 }
-                if (Schema::hasColumn($tableName, 'created_at')) {
+                if (TableSchema::hasColumn($tableName, 'created_at')) {
                     $q->orWhereDate('created_at', '<=', $to);
                 }
             });
@@ -701,7 +701,7 @@ class FrontendController extends Controller
 
         $tableName = $contentType->table_name;
 
-        if (! Schema::hasTable($tableName)) {
+        if (! TableSchema::hasTable($tableName)) {
             abort(404);
         }
 
@@ -850,7 +850,7 @@ class FrontendController extends Controller
         // Admins may preview drafts and scheduled entries; trashed entries stay hidden for everyone.
         if (! $isPreviewRequest && ! $isAdmin) {
             $this->publicEntries->apply($entry, $tableName);
-        } elseif (Schema::hasColumn($tableName, 'deleted_at')) {
+        } elseif (TableSchema::hasColumn($tableName, 'deleted_at')) {
             $entry->whereNull("{$tableName}.deleted_at");
         }
 
@@ -882,7 +882,7 @@ class FrontendController extends Controller
         // Get page builder data if it exists
         $pageBuilderData = PageBuilderData::forContentManager($entry->id);
 
-        if ($entry->status === 'published' && ! $isPreviewRequest && Schema::hasColumn($tableName, 'view_count')) {
+        if ($entry->status === 'published' && ! $isPreviewRequest && TableSchema::hasColumn($tableName, 'view_count')) {
             DB::table($tableName)->where('id', $entry->id)->increment('view_count');
         }
 
@@ -916,7 +916,7 @@ class FrontendController extends Controller
         $contentType = $this->resolveCollectionContentType([$collection, "api::{$collection}"])
             ?? $this->legacyTableFallback(["content_{$collection}"], $collection);
 
-        if (! $contentType || ! Schema::hasTable($contentType->table_name)) {
+        if (! $contentType || ! TableSchema::hasTable($contentType->table_name)) {
             throw new NotFoundHttpException();
         }
 
@@ -925,7 +925,7 @@ class FrontendController extends Controller
         $this->publicEntries->apply($entryQuery, $tableName);
 
         $entry = $entryQuery->where(function ($q) use ($tableName, $identifier) {
-            if (Schema::hasColumn($tableName, 'slug')) {
+            if (TableSchema::hasColumn($tableName, 'slug')) {
                 $q->where($tableName.'.slug', $identifier);
             }
             $q->orWhere($tableName.'.id', $identifier);
@@ -998,7 +998,7 @@ class FrontendController extends Controller
      */
     protected function findContentManagerEntry(ContentType $contentType, $identifier)
     {
-        if (! Schema::hasTable($contentType->table_name)) {
+        if (! TableSchema::hasTable($contentType->table_name)) {
             return null;
         }
 
@@ -1020,7 +1020,7 @@ class FrontendController extends Controller
      */
     protected function getContentManagerEntries(ContentType $contentType, Request $request)
     {
-        if (! Schema::hasTable($contentType->table_name)) {
+        if (! TableSchema::hasTable($contentType->table_name)) {
             return collect([]);
         }
 
@@ -1084,7 +1084,7 @@ class FrontendController extends Controller
     {
         $contentType = $this->resolveBlogCollectionContentType() ?? $this->legacyBlogTableFallback();
 
-        if (! $contentType || ! Schema::hasTable($contentType->table_name)) {
+        if (! $contentType || ! TableSchema::hasTable($contentType->table_name)) {
             abort(404);
         }
 

@@ -165,12 +165,8 @@ class HandleInertiaRequests extends Middleware
                     'id' => $request->user()->id,
                     'name' => $request->user()->name,
                     'email' => $request->user()->email,
-                    'account_status' => Schema::hasColumn('users', 'account_status')
-                        ? $request->user()->account_status
-                        : AccountStatus::Approved->value,
-                    'suspended_content_visibility' => Schema::hasColumn('users', 'suspended_content_visibility')
-                        ? $request->user()->suspended_content_visibility
-                        : null,
+                    'account_status' => $request->user()->account_status,
+                    'suspended_content_visibility' => $request->user()->suspended_content_visibility,
                     // Always eager load roles and permissions for robustness
                     'permissions' => $request->user()->getAllPermissions()->pluck('slug')->unique()->values()->toArray(),
                     'roles' => $request->user()->roles()->with('permissions')->get()->map(function ($role) {
@@ -194,15 +190,15 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->pull('error'),     // Changed from get to pull
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'unreadChatCount' => $request->user() && $isAdmin && Schema::hasTable('chat_messages')
+            'unreadChatCount' => $request->user() && $isAdmin
                 ? ChatMessage::where('sender_type', 'user')
                     ->where('is_read', false)
                     ->count()
                 : 0,
-            'pendingCommentsCount' => $request->user() && $isAdmin && Schema::hasTable('comments')
+            'pendingCommentsCount' => $request->user() && $isAdmin
                 ? Comment::pending()->count()
                 : 0,
-            'pendingUsersCount' => $request->user() && $isAdmin && Schema::hasColumn('users', 'account_status')
+            'pendingUsersCount' => $request->user() && $isAdmin
                 ? User::where('account_status', AccountStatus::Pending->value)->count()
                 : 0,
             'accountStatuses' => AccountStatus::toSelectOptions(),

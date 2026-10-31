@@ -3,8 +3,11 @@
 namespace App\Providers;
 
 use App\Models\ContentType;
+use App\Models\GlobalSetting;
 use App\Services\TranslationService;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -42,6 +45,9 @@ class AppServiceProvider extends ServiceProvider
         Route::bind('contentType', function ($value) {
             return ContentType::where('api_id', $value)->firstOrFail();
         });
+
+        // Migrations may write settings directly, so the cached copy is dropped after every run.
+        Event::listen(MigrationsEnded::class, fn () => GlobalSetting::flushCache());
     }
 
     protected function shouldProhibitDestructiveDatabaseCommands(): bool

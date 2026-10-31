@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
+use App\Services\TableSchema;
 use App\Models\ContentType;
 use App\Services\DynamicContentTableService;
 use App\Services\PublicEntryVisibility;
@@ -11,7 +12,6 @@ use App\Services\UrlStructureService;
 use Carbon\Carbon;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class SitemapController extends Controller
 {
@@ -79,7 +79,7 @@ class SitemapController extends Controller
 
         $contentType = ContentType::whereIn('api_id', ['blog', 'post', 'blogs', 'posts'])->first();
 
-        if ($contentType && Schema::hasTable($contentType->table_name)) {
+        if ($contentType && TableSchema::hasTable($contentType->table_name)) {
             $entries = $this->publicEntries->apply(DB::table($contentType->table_name), $contentType->table_name)
                 ->where('published_at', '>=', now()->subHours(48))
                 ->orderByDesc('published_at')

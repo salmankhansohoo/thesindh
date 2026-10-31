@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\ContentType;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class ContentManagerNeighborResolver
 {
@@ -17,7 +16,7 @@ class ContentManagerNeighborResolver
      */
     public function resolve(ContentType $contentType, object $entry): array
     {
-        if ($contentType->kind !== 'collection' || ! Schema::hasTable($contentType->table_name)) {
+        if ($contentType->kind !== 'collection' || ! TableSchema::hasTable($contentType->table_name)) {
             return ['previous' => null, 'next' => null];
         }
 
@@ -93,11 +92,11 @@ class ContentManagerNeighborResolver
     private function neighborSelectColumns(string $table): array
     {
         $columns = ['id', 'slug', 'title'];
-        if (Schema::hasColumn($table, 'data')) {
+        if (TableSchema::hasColumn($table, 'data')) {
             $columns[] = 'data';
         }
         foreach (['featured_image', 'featuredimage'] as $c) {
-            if (Schema::hasColumn($table, $c)) {
+            if (TableSchema::hasColumn($table, $c)) {
                 $columns[] = $c;
             }
         }
@@ -108,7 +107,7 @@ class ContentManagerNeighborResolver
     private function resolveNeighborFeaturedImage(string $table, object $row): ?string
     {
         foreach (['featured_image', 'featuredimage'] as $col) {
-            if (! Schema::hasColumn($table, $col)) {
+            if (! TableSchema::hasColumn($table, $col)) {
                 continue;
             }
             $v = $row->{$col} ?? null;

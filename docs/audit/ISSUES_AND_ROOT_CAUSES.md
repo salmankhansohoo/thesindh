@@ -148,7 +148,7 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | Q-01 | **Partly addressed** | 13 new feature tests (fonts, system updates). Still no tests for content types or the entry lifecycle; CI still only in `.github/` |
 | M-03 | **Fixed (0.9)** | `SecurityHeaders` middleware; `X-Powered-By` removed (checked on the local site) |
 | M-04 | **Fixed (0.9)** | Guests get the `public` Ziggy group (no admin route names) |
-| M-13 | **Partly addressed** | Font settings are no longer computed in `HandleInertiaRequests` (fewer queries); the `GlobalSetting` and `Schema::has*` calls remain |
+| M-13 | **Fixed (1.6)** | Settings come from one cached map (`GlobalSetting::allSettings()`), cleared when a setting is saved or migrations run; no settings queries per request on a warm cache. Schema checks on public pages, the sitemap and the dashboard go through `TableSchema` (one look-up per table per request); the per-request checks in `HandleInertiaRequests` are gone. Local counts: home 49 → 29 queries (schema 22 → 5), dashboard 62 → 48 (schema 15 → 4). Test: `SettingsCacheTest`. |
 | M-20 | **Partly addressed** | Fonts now configured in 2 places (font library plus per-language settings) instead of 4. The four settings stores remain. |
 | M-26 | Open | `public/.DS_Store` still tracked (modified in this change set) |
 | M-27 | Mixed | `tsc` errors 90 → **82**; ESLint errors 1,941 → **2,002** (158 files) |

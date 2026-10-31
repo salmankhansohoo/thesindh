@@ -8,7 +8,6 @@ use App\Models\GlobalSetting;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Schema;
 
 class UserContentVisibilityService
 {
@@ -16,10 +15,6 @@ class UserContentVisibilityService
 
     public function defaultVisibility(): SuspendedContentVisibility
     {
-        if (! Schema::hasTable('global_settings')) {
-            return SuspendedContentVisibility::Visible;
-        }
-
         $value = GlobalSetting::getSetting(
             self::GLOBAL_DEFAULT_KEY,
             SuspendedContentVisibility::Visible->value
@@ -48,7 +43,7 @@ class UserContentVisibilityService
 
     public function shouldHideAuthorContent(?int $userId): bool
     {
-        if (! $userId || ! Schema::hasColumn('users', 'account_status')) {
+        if (! $userId || ! TableSchema::hasColumn('users', 'account_status')) {
             return false;
         }
 
@@ -68,7 +63,7 @@ class UserContentVisibilityService
      */
     public function hiddenAuthorIds(): array
     {
-        if (! Schema::hasColumn('users', 'account_status')) {
+        if (! TableSchema::hasColumn('users', 'account_status')) {
             return [];
         }
 
@@ -92,7 +87,7 @@ class UserContentVisibilityService
 
     public function applyPublicAuthorFilter(Builder $query, string $table, string $column = 'created_by'): void
     {
-        if (! Schema::hasColumn($table, $column)) {
+        if (! TableSchema::hasColumn($table, $column)) {
             return;
         }
 

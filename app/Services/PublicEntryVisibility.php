@@ -4,7 +4,6 @@ namespace App\Services;
 
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * The one rule for which content entries the public may see: on the website, in the
@@ -15,8 +14,6 @@ use Illuminate\Support\Facades\Schema;
  */
 class PublicEntryVisibility
 {
-    /** @var array<string, bool> */
-    private array $columnCache = [];
 
     public function __construct(
         protected UserContentVisibilityService $userContentVisibility,
@@ -65,6 +62,6 @@ class PublicEntryVisibility
 
     private function hasColumn(string $table, string $column): bool
     {
-        return $this->columnCache["{$table}.{$column}"] ??= Schema::hasColumn($table, $column);
+        return TableSchema::hasColumn($table, $column);
     }
 }

@@ -4,13 +4,12 @@ namespace App\Services;
 
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class DynamicContentTableService
 {
     public function tableExists(?string $tableName): bool
     {
-        return (bool) $tableName && Schema::hasTable($tableName);
+        return (bool) $tableName && TableSchema::hasTable($tableName);
     }
 
     /**
@@ -24,7 +23,7 @@ class DynamicContentTableService
 
         $query = DB::table($tableName);
 
-        if ($excludeTrashed && Schema::hasColumn($tableName, 'deleted_at')) {
+        if ($excludeTrashed && TableSchema::hasColumn($tableName, 'deleted_at')) {
             $query->whereNull('deleted_at');
         }
 

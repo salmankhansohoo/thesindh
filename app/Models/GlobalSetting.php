@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Cache;
 use OwenIt\Auditing\Contracts\Auditable;
 
 class GlobalSetting extends Model implements Auditable
@@ -15,6 +17,44 @@ class GlobalSetting extends Model implements Auditable
         'key',
         'value',
     ];
+
+    /** Cache key for the key => value map of every setting. */
+    public const CACHE_KEY = 'global_settings.all';
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => static::flushCache());
+        static::deleted(fn () => static::flushCache());
+    }
+
+    /**
+     * Every setting as key => value. Read from the cache once per request (one query on a
+     * cold cache instead of one per setting); saving a setting or running migrations clears it.
+     *
+     * @return array<string, mixed>
+     */
+    public static function allSettings(): array
+    {
+        if (app()->bound(self::CACHE_KEY)) {
+            return app(self::CACHE_KEY);
+        }
+
+        try {
+            $settings = Cache::rememberForever(self::CACHE_KEY, fn () => static::query()->pluck('value', 'key')->all());
+        } catch (QueryException) {
+            return []; // before the settings table exists (fresh install)
+        }
+
+        app()->instance(self::CACHE_KEY, $settings);
+
+        return $settings;
+    }
+
+    public static function flushCache(): void
+    {
+        Cache::forget(self::CACHE_KEY);
+        app()->forgetInstance(self::CACHE_KEY);
+    }
 
     /**
      * Whether a setting holds a secret (password, token, API key), so its value is never audited.
@@ -52,8 +92,9 @@ class GlobalSetting extends Model implements Auditable
      */
     public static function getSetting(string $key, $default = null)
     {
-        $setting = self::where('key', $key)->first();
-        return $setting ? $setting->value : $default;
+        $settings = static::allSettings();
+
+        return array_key_exists($key, $settings) ? $settings[$key] : $default;
     }
 
     /**

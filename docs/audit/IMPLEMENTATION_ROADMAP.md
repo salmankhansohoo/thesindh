@@ -228,7 +228,12 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
   - home 740 → 231 KB (target was 250 KB or less)
   - blog article 811 → 333 KB
   - checked in the browser: home page and the entry editor both run without errors
-- [ ] 1.6 Settings cache, and no `Schema::has*` checks on every request (M-13)
+- [x] 1.6 Settings cache, and no repeated `Schema::has*` checks per request (M-13):
+  - `GlobalSetting::allSettings()` caches every setting as one map; saving a setting or running migrations clears it
+  - `App\Services\TableSchema` reads a table's columns once per request; used by the public pages, sitemap, visibility checks and dashboard counts
+  - the schema checks in `HandleInertiaRequests` are removed (the columns always exist)
+  - local query counts: home 49 → 29, dashboard 62 → 48
+  - test: `SettingsCacheTest`
 - [ ] 1.6 Presenter batching
 - [ ] 1.6 Blog filters and author name
 - [ ] 1.6 Sitemap cache

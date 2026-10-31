@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\ContentType;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class ContentManagerArticleDiscoveryResolver
@@ -19,7 +18,7 @@ class ContentManagerArticleDiscoveryResolver
      */
     public function resolve(ContentType $contentType, object $entry): array
     {
-        if ($contentType->kind !== 'collection' || ! Schema::hasTable($contentType->table_name)) {
+        if ($contentType->kind !== 'collection' || ! TableSchema::hasTable($contentType->table_name)) {
             return ['recent' => [], 'popular' => [], 'featured' => []];
         }
 
@@ -37,7 +36,7 @@ class ContentManagerArticleDiscoveryResolver
             ->get();
 
         $popular = (clone $publishedBase);
-        if (Schema::hasColumn($table, 'view_count')) {
+        if (TableSchema::hasColumn($table, 'view_count')) {
             $popular->orderByDesc('view_count')->orderByRaw('COALESCE(published_at, created_at) DESC')->orderByDesc('id');
         } else {
             $popular->orderByDesc('updated_at')->orderByDesc('id');
@@ -45,7 +44,7 @@ class ContentManagerArticleDiscoveryResolver
         $popular = $popular->limit(6)->get();
 
         $featured = collect();
-        if (Schema::hasColumn($table, 'is_featured')) {
+        if (TableSchema::hasColumn($table, 'is_featured')) {
             $featured = (clone $publishedBase)
                 ->where('is_featured', true)
                 ->orderByRaw('COALESCE(published_at, created_at) DESC')
