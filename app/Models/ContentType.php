@@ -34,7 +34,7 @@ class ContentType extends Model implements Auditable
      */
     public const SYSTEM_COLUMNS = [
         'id', 'slug', 'status', 'is_featured', 'view_count', 'comments_override', 'seo_settings',
-        'created_by', 'updated_by', 'published_at', 'published_by', 'created_at', 'updated_at', 'deleted_at',
+        'created_by', 'updated_by', 'published_at', 'first_published_at', 'published_by', 'created_at', 'updated_at', 'deleted_at',
     ];
 
     protected $fillable = [
@@ -290,6 +290,7 @@ class ContentType extends Model implements Auditable
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();
             $table->timestamp('published_at')->nullable();
+            $table->timestamp('first_published_at')->nullable();
             $table->unsignedBigInteger('published_by')->nullable();
             $table->timestamps();
             $table->timestamp('deleted_at')->nullable();
@@ -309,7 +310,7 @@ class ContentType extends Model implements Auditable
     }
 
     /**
-     * Add any system column an older table is missing (is_featured, view_count, comments_override).
+     * Add any system column an older table is missing (is_featured, view_count, comments_override, first_published_at).
      */
     public function ensureSystemColumns(): void
     {
@@ -328,6 +329,9 @@ class ContentType extends Model implements Auditable
             }
             if (! Schema::hasColumn($tableName, 'comments_override')) {
                 $table->string('comments_override', 16)->nullable();
+            }
+            if (! Schema::hasColumn($tableName, 'first_published_at')) {
+                $table->timestamp('first_published_at')->nullable();
             }
         });
     }

@@ -14,6 +14,7 @@ use App\Services\ContentManagerArticleDiscoveryResolver;
 use App\Services\ContentManagerFrontendPresenter;
 use App\Services\ContentManagerNeighborResolver;
 use App\Services\ContentManagerPublicChatPolicy;
+use App\Services\EntryPublishing;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -1633,7 +1634,7 @@ class ContentManagerController extends Controller
         $this->authorizeContent('create', $contentType);
 
         $fields = $contentType->contentTypeFields()->with('contentType')->get();
-        $rules = ['status' => 'required|in:draft,published'];
+        $rules = ['status' => 'required|in:draft,published,archived', 'published_at' => 'nullable|date'];
 
         // Build validation rules from fields
         foreach ($fields as $field) {
@@ -1715,10 +1716,15 @@ class ContentManagerController extends Controller
                 }
             }
 
-            if ($status === 'published') {
-                $entryData['published_at'] = now();
-                $entryData['published_by'] = Auth::id();
-            }
+            // Publication dates (EntryPublishing); only publishers may choose the date.
+            unset($entryData['published_at']);
+            $entryData = array_merge($entryData, app(EntryPublishing::class)->columnsFor(
+                null,
+                $status,
+                Gate::allows('content.publish', [$contentType]) ? $request->input('published_at') : null,
+                $contentType->table_name,
+                Auth::id(),
+            ));
 
             // Create the entry
             $entryId = DB::table($contentType->table_name)->insertGetId($entryData);
@@ -1883,7 +1889,8 @@ class ContentManagerController extends Controller
 
         $fields = $contentType->contentTypeFields()->with('contentType')->get();
         $rules = [
-            'status' => 'required|in:draft,published',
+            'status' => 'required|in:draft,published,archived',
+            'published_at' => 'nullable|date',
             'comments_override' => 'nullable|string|in:inherit,show,hide',
         ];
 
@@ -1987,13 +1994,15 @@ class ContentManagerController extends Controller
                 $entryData['comments_override'] = $commentsOverrideInput === 'inherit' ? null : $commentsOverrideInput;
             }
 
-            if ($status === 'published' && $entry->status !== 'published') {
-                $entryData['published_at'] = now();
-                $entryData['published_by'] = Auth::id();
-            } elseif ($status !== 'published') {
-                $entryData['published_at'] = null;
-                $entryData['published_by'] = null;
-            }
+            // Publication dates (EntryPublishing); only publishers may choose the date.
+            unset($entryData['published_at']);
+            $entryData = array_merge($entryData, app(EntryPublishing::class)->columnsFor(
+                $entry,
+                $status,
+                Gate::allows('content.publish', [$contentType]) ? $request->input('published_at') : null,
+                $contentType->table_name,
+                Auth::id(),
+            ));
 
             // Update the entry
             DB::table($contentType->table_name)->where('id', $id)->update($entryData);
@@ -2117,7 +2126,8 @@ class ContentManagerController extends Controller
         $this->authorizeContent('publish', $contentType);
 
         $newStatus = $entry->status === 'published' ? 'draft' : 'published';
-        DB::table($contentType->table_name)->where('id', $id)->update(['status' => $newStatus]);
+        DB::table($contentType->table_name)->where('id', $id)->update(['status' => $newStatus]
+            + app(EntryPublishing::class)->columnsFor($entry, $newStatus, null, $contentType->table_name, Auth::id()));
 
         return redirect()->back()->with('success', 'Status updated successfully.');
     }
@@ -2177,7 +2187,7 @@ class ContentManagerController extends Controller
         $selected = DB::table($contentType->table_name)->whereIn('id', $entryIds)->get();
         match ($action) {
             'delete', 'restore' => $selected->each(fn ($entry) => $this->authorizeContent('delete', $contentType, $entry)),
-            'publish', 'draft' => $this->authorizeContent('publish', $contentType),
+            'publish', 'draft', 'archive' => $this->authorizeContent('publish', $contentType),
             'duplicate' => $this->authorizeContent('create', $contentType),
             'delete_permanently' => $this->authorizeContent('forceDelete', $contentType),
             default => abort(422, 'Unknown bulk action.'),
@@ -2191,18 +2201,14 @@ class ContentManagerController extends Controller
                 DB::table($contentType->table_name)->whereIn('id', $entryIds)->update(['deleted_at' => null]);
                 break;
             case 'publish':
-                DB::table($contentType->table_name)->whereIn('id', $entryIds)->update([
-                    'status' => 'published',
-                    'published_at' => now(),
-                    'published_by' => Auth::id(),
-                ]);
-                break;
             case 'draft':
-                DB::table($contentType->table_name)->whereIn('id', $entryIds)->update([
-                    'status' => 'draft',
-                    'published_at' => null,
-                    'published_by' => null,
-                ]);
+            case 'archive':
+                // Each entry keeps its own publication dates (EntryPublishing).
+                $newStatus = ['publish' => 'published', 'draft' => 'draft', 'archive' => 'archived'][$action];
+                foreach ($selected as $entry) {
+                    DB::table($contentType->table_name)->where('id', $entry->id)->update(['status' => $newStatus]
+                        + app(EntryPublishing::class)->columnsFor($entry, $newStatus, null, $contentType->table_name, Auth::id()));
+                }
                 break;
             case 'duplicate':
                 $entries = DB::table($contentType->table_name)

@@ -98,11 +98,12 @@ class ContentLifecycleTest extends TestCase
         expect(DB::table('content_history')->count())->toBe(0);
     }
 
-    public function test_status_must_be_draft_or_published(): void
+    public function test_status_must_be_draft_published_or_archived(): void
     {
         $editor = $this->userWithRole('editor');
 
-        $this->actingAs($editor)->post($this->collectionUrl('history'), ['status' => 'archived', 'title' => 'X'])
+        // "archived" became valid in milestone 1.3; anything else is still refused.
+        $this->actingAs($editor)->post($this->collectionUrl('history'), ['status' => 'trash', 'title' => 'X'])
             ->assertSessionHasErrors('status');
     }
 

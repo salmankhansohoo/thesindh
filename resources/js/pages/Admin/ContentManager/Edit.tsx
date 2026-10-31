@@ -1338,6 +1338,7 @@ export default function EditContentManager({
                     <SelectContent>
                       <SelectItem value="draft">Draft</SelectItem>
                       <SelectItem value="published">Published</SelectItem>
+                      <SelectItem value="archived">Archived</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1349,7 +1350,7 @@ export default function EditContentManager({
                     Published At
                   </Label>
                   <p className="text-[0.65rem] text-muted-foreground mt-0.5 mb-1.5 leading-snug">
-                    Set once on first publish. Override manually if needed.
+                    Kept when the entry is unpublished and republished. Change it to back-date, or pick a future time to schedule.
                   </p>
                   <input
                     type="datetime-local"
@@ -1360,6 +1361,7 @@ export default function EditContentManager({
                         : ''
                     }
                     onChange={(e) => handleFieldChange('published_at', e.target.value || null)}
+                    disabled={!canPublish}
                   />
                 </div>
 

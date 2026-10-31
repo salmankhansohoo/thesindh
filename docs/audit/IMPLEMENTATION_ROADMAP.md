@@ -203,7 +203,17 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
   - PageBuilderContent Create, Edit and Show (retire in 3.7)
 - [ ] 1.2 Backup creation still calls `backup:run`, which isn't installed (decision F8 / milestone 1.9)
 - [ ] 1.2 Frontend changes reach the browser after the next asset build (not rebuilt here, to avoid mixing in the other session's work)
-- [ ] 1.3 `PublishingService`: first publish date kept, override honoured, Archive status (L-01)
+- [x] 1.3 `App\Services\EntryPublishing` used by create, update, publish toggle and bulk actions:
+  - `first_published_at` is set once
+  - `published_at` is kept through unpublish and republish
+  - saving as draft or archived never erases dates
+- [x] 1.3 The editor's "Published At" date is saved for users who can publish (back-date, or schedule with a future date); other users can't change it, and the field is disabled for them
+- [x] 1.3 Archived status:
+  - status option in the editor
+  - Archive bulk action
+  - archived entries are hidden from the site
+- [x] 1.3 Migration `2026_11_01_170000` adds `first_published_at` to every content table and fills it for published entries; new tables get it too
+- [x] 1.3 Tests: 6 in `PublishingDatesTest`; checked on the running site (a back-dated entry kept its dates through unpublish and republish; temporary entry removed)
 - [ ] 1.4 Scheduler plus Hostinger cron (L-02)
 - [-] 1.5 SEO head, real 404s, sitemap clean-up: delivered by `mdfiles/seo-plan/`
 - [ ] 1.6 Public bundle (editor, charts, drag-and-drop off public pages), settings cache, presenter batching, blog filters

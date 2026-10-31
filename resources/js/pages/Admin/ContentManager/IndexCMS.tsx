@@ -537,6 +537,13 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
           className: 'text-green-600',
         },
         {
+          label: 'Archive',
+          value: 'archive',
+          icon: <FileMinus className="h-4 w-4 mr-2 text-slate-500" />,
+          onClick: (ids: number[]) => router.post(route('admin.content-manager.collection.bulk-action', contentType.api_id), { action: 'archive', entries: ids }, { preserveScroll: true }),
+          className: 'text-slate-600',
+        },
+        {
           label: 'Draft',
           value: 'draft',
           icon: <FileMinus className="h-4 w-4 mr-2 text-yellow-600" />, 
@@ -552,7 +559,7 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
         },
       ];
     }
-  })().filter((action) => (canPublish || !['publish', 'draft'].includes(action.value)) && (canForceDelete || action.value !== 'delete_permanently'));
+  })().filter((action) => (canPublish || !['publish', 'draft', 'archive'].includes(action.value)) && (canForceDelete || action.value !== 'delete_permanently'));
 
   // Handlers
   const handleTabChange = (tab: string) => {
