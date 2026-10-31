@@ -214,7 +214,14 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
   - archived entries are hidden from the site
 - [x] 1.3 Migration `2026_11_01_170000` adds `first_published_at` to every content table and fills it for published entries; new tables get it too
 - [x] 1.3 Tests: 6 in `PublishingDatesTest`; checked on the running site (a back-dated entry kept its dates through unpublish and republish; temporary entry removed)
-- [ ] 1.4 Scheduler plus Hostinger cron (L-02)
+- [x] 1.4 Schedule in `routes/console.php`:
+  - queued jobs run every minute in short batches (`queue:work --stop-when-empty --max-time=50`), because shared hosting has no always-on worker
+  - expired password resets are cleared daily
+  - failed jobs older than 30 days are pruned
+- [x] 1.4 Scheduled publishing needs no task: future-dated entries stay hidden until their time
+- [x] 1.4 Test: `ScheduleTest`
+- [ ] 1.4 **Owner action:** add the cron entry on Hostinger (hPanel › Advanced › Cron Jobs): `* * * * * cd /path/to/site && php artisan schedule:run`. Until then queued work never runs (2 jobs are waiting locally right now).
+- [ ] 1.4 Retention for audit log, login history and AI activity: owner decision (how long to keep), then a pruning task
 - [-] 1.5 SEO head, real 404s, sitemap clean-up: delivered by `mdfiles/seo-plan/`
 - [ ] 1.6 Public bundle (editor, charts, drag-and-drop off public pages), settings cache, presenter batching, blog filters
 - [ ] 1.7 Author UX quick wins (unsaved-changes guard, toasts, plain labels, "New article")

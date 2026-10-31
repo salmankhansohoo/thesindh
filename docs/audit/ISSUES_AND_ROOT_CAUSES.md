@@ -137,7 +137,8 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | S-11 | **Fixed (0.9)** | Icons limit capped; icon file parsed once; API rate limit; sync Super Admin only |
 | S-09 | **Fixed (0.8)** | User secrets excluded from audits; secret settings redacted; existing rows redacted by migration; page size capped |
 | L-01 | **Fixed (1.3)** | `EntryPublishing`: first publish date kept, override honoured for publishers, toggle and bulk consistent |
-| L-02 … L-04 | Open | `routes/console.php` still has no schedules; no revisions or workflow yet (Phase 3) |
+| L-02 | **Fixed in code (1.4)** | Queue runs, reset tokens and failed jobs scheduled; needs the Hostinger cron entry to take effect |
+| L-03, L-04 | Open | No revisions or workflow yet (Phase 3) |
 | U-01 | Open, **Corrected** | Strict recount: **28 unique invalid route names across 31 call sites** today. The same method on the 30 Oct snapshot gives 29 (the earlier "43" counted differently). Only `admin.settings.fonts.update` was resolved, by removing the font-settings page. `Admin/Categories`, `Admin/Tags` and `ContentTypes/Create|Edit` are still missing; the `LanguageFiles/Create.tsx:173` crash is still there. |
 | U-02 | Open | `UploadMediaModal.tsx:8` still imports `ui/Modal`. The `@/Components/Frontend/*` casing imports in the homepage components were fixed in the redesign. |
 | U-03 | Open | No `beforeunload` or navigation guard in `pages/Admin/ContentManager` |
