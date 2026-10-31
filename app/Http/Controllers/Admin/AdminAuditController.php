@@ -26,7 +26,7 @@ class AdminAuditController extends Controller
         $user = Auth::user();
         $query = Audit::with('user')->latest();
 
-        $isSuperAdmin = $user->cmsRoles->contains('name', 'Super Admin');
+        $isSuperAdmin = $user->isSuperAdmin();
         $isAdmin = $user->cmsRoles->contains('name', 'Admin');
 
         if ($isSuperAdmin) {
@@ -34,7 +34,7 @@ class AdminAuditController extends Controller
         } elseif ($isAdmin) {
             // Admin sees all except Super Admin's activities
             $superAdminIds = User::whereHas('cmsRoles', function ($q) {
-                $q->where('name', 'Super Admin');
+                $q->where('slug', 'super-admin');
             })->pluck('id');
 
             $query->where(function ($q) use ($superAdminIds) {

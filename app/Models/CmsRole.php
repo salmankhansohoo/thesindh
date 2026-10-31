@@ -162,7 +162,7 @@ class CmsRole extends Model implements Auditable
             }
 
             // Add default permissions based on role type
-            if ($role->name === 'Super Admin') {
+            if ($role->slug === 'super-admin') {
                 $permissions[$contentType->api_id] = ['view', 'create', 'edit', 'delete', 'publish'];
             } elseif ($role->name === 'Editor') {
                 $permissions[$contentType->api_id] = ['view', 'create', 'edit', 'publish'];

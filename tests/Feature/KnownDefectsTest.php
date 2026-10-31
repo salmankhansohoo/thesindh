@@ -219,7 +219,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s02_admins_cannot_change_a_super_admins_credentials(): void
     {
-        $this->knownDefect('S-02', '0.6');
 
         $superAdmin = $this->userWithRole('super-admin');
         $originalHash = $superAdmin->password;
@@ -239,7 +238,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s05_admins_can_create_a_user_with_a_lower_role(): void
     {
-        $this->knownDefect('S-05', '0.6');
 
         $authorRole = CmsRole::where('slug', 'author')->firstOrFail();
 
@@ -257,7 +255,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s05_admins_cannot_create_a_super_admin(): void
     {
-        $this->knownDefect('S-05', '0.6');
 
         $superAdminRole = CmsRole::where('slug', 'super-admin')->firstOrFail();
 
@@ -275,7 +272,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s06_a_global_role_cannot_be_assigned_twice(): void
     {
-        $this->knownDefect('S-06', '0.6');
 
         $user = User::factory()->create();
         $role = CmsRole::where('slug', 'author')->firstOrFail();
@@ -289,7 +285,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s07_user_number_one_has_no_power_without_the_super_admin_role(): void
     {
-        $this->knownDefect('S-07', '0.6');
 
         $first = User::findOrFail(1);
 

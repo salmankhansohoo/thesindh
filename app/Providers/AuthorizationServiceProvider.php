@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\Permission;
 use App\Models\Team;
 use App\Policies\ContentEntryPolicy;
+use App\Policies\UserPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 
@@ -26,6 +27,11 @@ class AuthorizationServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerPolicies();
+
+        // Super Admins may do everything; this is the one place that decides it.
+        Gate::before(fn (User $user) => $user->isSuperAdmin() ? true : null);
+
+        Gate::policy(User::class, UserPolicy::class);
 
         // Content entries are table rows, not models, so their abilities are named gates.
         foreach (['create', 'update', 'publish', 'delete', 'forceDelete', 'updateSingle', 'manageCollection', 'manageTaxonomy'] as $ability) {
@@ -75,30 +81,8 @@ class AuthorizationServiceProvider extends ServiceProvider
         // Register dynamic gates for all permissions
         $this->registerDynamicPermissionGates();
 
-        // Common admin permissions
-        Gate::define('access-admin', function (User $user) {
-            return $user->hasAnyRole(['admin', 'editor', 'manager']);
-        });
-
-        Gate::define('manage-users', function (User $user, Team $team = null) {
-            return $user->hasPermission('manage-users', $team) ||
-                   $user->hasRole('admin', $team);
-        });
-
-        Gate::define('manage-roles', function (User $user, Team $team = null) {
-            return $user->hasPermission('manage-roles', $team) ||
-                   $user->hasRole('admin', $team);
-        });
-
-        Gate::define('manage-permissions', function (User $user, Team $team = null) {
-            return $user->hasPermission('manage-permissions', $team) ||
-                   $user->hasRole('admin', $team);
-        });
-
-        Gate::define('manage-teams', function (User $user) {
-            return $user->hasPermission('manage-teams') ||
-                   $user->hasRole('admin');
-        });
+        // The access-admin and manage-* gates come from the permissions table above, like every other
+        // permission, so gates and the permission middleware always agree.
     }
 
     /**

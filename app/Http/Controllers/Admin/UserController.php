@@ -14,6 +14,7 @@ use App\Services\UserContentVisibilityService;
 use App\Traits\HasPermissionChecking;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
 use Inertia\Inertia;
@@ -105,12 +106,18 @@ class UserController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'roles' => 'array',
-            'roles.*' => 'integer|exists:roles,id',
+            'roles.*' => 'integer|exists:cms_roles,id',
             'team_roles' => 'array',
             'team_roles.*.team_id' => 'required|integer|exists:teams,id',
             'team_roles.*.role_ids' => 'required|array',
-            'team_roles.*.role_ids.*' => 'integer|exists:roles,id',
+            'team_roles.*.role_ids.*' => 'integer|exists:cms_roles,id',
         ]);
+
+        // A new account can't receive more access than its creator holds.
+        $roleIds = array_merge($validated['roles'] ?? [], ...array_column($validated['team_roles'] ?? [], 'role_ids'));
+        foreach (CmsRole::whereIn('id', $roleIds)->get() as $role) {
+            $this->guardAgainstEscalation($role->slug === 'super-admin', $role->permissions()->pluck('slug')->all());
+        }
 
         $user = User::create([
             'name' => $validated['first_name'] . ' ' . $validated['last_name'],
@@ -210,6 +217,7 @@ class UserController extends Controller
     public function update(Request $request, User $user)
     {
         $this->checkPermission(['edit-users']);
+        Gate::authorize('update', $user);
 
         $validated = $request->validate([
             'first_name' => 'nullable|string|max:255',
@@ -243,32 +251,17 @@ class UserController extends Controller
     {
         $this->checkPermission(['delete-users']);
 
-        $currentUser = Auth::user();
-
-        // Main superadmin (ID 1) can never be deleted
-        if ($user->id === 1) {
-            return redirect()->route('admin.users.index')
-                ->with('error', 'The main superadmin account cannot be deleted.');
-        }
-
         // Prevent deletion of current user
-        if ($user->id === $currentUser->id) {
+        if ($user->is(Auth::user())) {
             return redirect()->route('admin.users.index')
                 ->with('error', 'You cannot delete your own account.');
         }
 
-        // Check if target user has superadmin role
-        $targetHasSuperadminRole = $user->userRoles()
-            ->whereHas('role', function ($query) {
-                $query->where('name', 'like', '%superadmin%')
-                      ->orWhere('name', 'like', '%super admin%');
-            })
-            ->exists();
+        Gate::authorize('manage', $user);
 
-        // If target is a superadmin, only the main superadmin (ID 1) can delete them
-        if ($targetHasSuperadminRole && $currentUser->id !== 1) {
+        if ($user->isLastSuperAdmin()) {
             return redirect()->route('admin.users.index')
-                ->with('error', 'Only the main superadmin can delete other superadmin users.');
+                ->with('error', 'The last super admin account cannot be deleted.');
         }
 
         $user->delete();
@@ -283,22 +276,23 @@ class UserController extends Controller
     public function assignRole(Request $request, User $user)
     {
         $this->checkPermission(['edit-users', 'edit-roles']);
+        Gate::authorize('manage', $user);
 
         $validated = $request->validate([
-            'role_id' => 'required|integer|exists:roles,id',
+            'role_id' => 'required|integer|exists:cms_roles,id',
             'team_id' => 'nullable|integer|exists:teams,id',
             'expires_at' => 'nullable|date|after:now',
         ]);
 
         $role = CmsRole::find($validated['role_id']);
-        $team = $validated['team_id'] ? Team::find($validated['team_id']) : null;
+        $team = isset($validated['team_id']) ? Team::find($validated['team_id']) : null;
 
         $this->guardAgainstEscalation($role->slug === 'super-admin', $role->permissions()->pluck('slug')->all());
 
         // Check if the user already has this role for this team
         $existingAssignment = $user->userRoles()
             ->where('role_id', $validated['role_id'])
-            ->where('team_id', $validated['team_id'])
+            ->where('team_id', $validated['team_id'] ?? null)
             ->first();
 
         if ($existingAssignment) {
@@ -318,6 +312,7 @@ class UserController extends Controller
     public function removeRole(Request $request, User $user)
     {
         $this->checkPermission(['edit-users', 'edit-roles']);
+        Gate::authorize('manage', $user);
 
         $validated = $request->validate([
             'user_role_id' => 'required|integer|exists:user_roles,id',
@@ -329,6 +324,11 @@ class UserController extends Controller
         if (!$userRole) {
             return redirect()->back()
                 ->with('error', 'Role assignment not found.');
+        }
+
+        if ($userRole->role?->slug === 'super-admin' && $user->isLastSuperAdmin()) {
+            return redirect()->back()
+                ->with('error', 'The last super admin must keep the super admin role.');
         }
 
         $userRole->delete();
@@ -343,6 +343,7 @@ class UserController extends Controller
     public function grantPermission(Request $request, User $user)
     {
         $this->checkPermission(['edit-users', 'edit-permissions']);
+        Gate::authorize('manage', $user);
 
         $validated = $request->validate([
             'permission_id' => 'required|integer|exists:permissions,id',
@@ -351,14 +352,14 @@ class UserController extends Controller
         ]);
 
         $permission = Permission::find($validated['permission_id']);
-        $team = $validated['team_id'] ? Team::find($validated['team_id']) : null;
+        $team = isset($validated['team_id']) ? Team::find($validated['team_id']) : null;
 
         $this->guardAgainstEscalation(false, [$permission->slug]);
 
         // Check if the user already has this permission for this team
         $existingAssignment = $user->userPermissions()
             ->where('permission_id', $validated['permission_id'])
-            ->where('team_id', $validated['team_id'])
+            ->where('team_id', $validated['team_id'] ?? null)
             ->first();
 
         if ($existingAssignment) {
@@ -378,6 +379,7 @@ class UserController extends Controller
     public function revokePermission(Request $request, User $user)
     {
         $this->checkPermission(['edit-users', 'edit-permissions']);
+        Gate::authorize('manage', $user);
 
         $validated = $request->validate([
             'user_permission_id' => 'required|integer|exists:user_permissions,id',
@@ -403,6 +405,7 @@ class UserController extends Controller
     public function denyPermission(Request $request, User $user)
     {
         $this->checkPermission(['edit-users', 'edit-permissions']);
+        Gate::authorize('manage', $user);
 
         $validated = $request->validate([
             'permission_id' => 'required|integer|exists:permissions,id',
@@ -411,7 +414,7 @@ class UserController extends Controller
         ]);
 
         $permission = Permission::find($validated['permission_id']);
-        $team = $validated['team_id'] ? Team::find($validated['team_id']) : null;
+        $team = isset($validated['team_id']) ? Team::find($validated['team_id']) : null;
 
         $user->denyPermissionTo($permission, $team, $validated['expires_at'] ?? null);
 
@@ -422,6 +425,7 @@ class UserController extends Controller
     public function approve(User $user)
     {
         $this->checkPermission(['edit-users']);
+        Gate::authorize('manage', $user);
 
         app(UserAccountStatusService::class)->approve($user, Auth::id());
 
@@ -432,10 +436,11 @@ class UserController extends Controller
     public function reject(Request $request, User $user)
     {
         $this->checkPermission(['edit-users']);
+        Gate::authorize('manage', $user);
 
-        if ($user->id === 1) {
+        if ($user->isLastSuperAdmin()) {
             return redirect()->back()
-                ->with('error', 'This user cannot be rejected.');
+                ->with('error', 'The last super admin cannot be rejected.');
         }
 
         $validated = $request->validate([
@@ -459,10 +464,11 @@ class UserController extends Controller
     public function suspend(Request $request, User $user)
     {
         $this->checkPermission(['edit-users']);
+        Gate::authorize('manage', $user);
 
-        if ($user->id === 1) {
+        if ($user->isLastSuperAdmin()) {
             return redirect()->back()
-                ->with('error', 'This user cannot be suspended.');
+                ->with('error', 'The last super admin cannot be suspended.');
         }
 
         $validated = $request->validate([
@@ -486,6 +492,7 @@ class UserController extends Controller
     public function unsuspend(User $user)
     {
         $this->checkPermission(['edit-users']);
+        Gate::authorize('manage', $user);
 
         app(UserAccountStatusService::class)->unsuspend($user, Auth::id());
 
@@ -519,7 +526,7 @@ class UserController extends Controller
     {
         $actor = Auth::user();
 
-        return $actor && ($actor->id === 1 || $actor->hasRole('super-admin'));
+        return $actor && $actor->isSuperAdmin();
     }
 
     /**
@@ -529,7 +536,7 @@ class UserController extends Controller
     {
         $actor = auth()->user();
 
-        if ($actor->id === 1 || $actor->hasRole('super-admin')) {
+        if ($actor->isSuperAdmin()) {
             return;
         }
 

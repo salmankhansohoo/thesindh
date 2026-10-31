@@ -270,6 +270,66 @@ class User extends Authenticatable implements Auditable
     }
 
     /**
+     * Rank of the built-in roles: lower is more powerful.
+     */
+    public const ROLE_RANKS = [
+        'super-admin' => 1,
+        'admin' => 2,
+        'editor' => 3,
+        'author' => 4,
+        'contributor' => 5,
+        'subscriber' => 6,
+    ];
+
+    /**
+     * The one test for Super Admin: holding the active super-admin role.
+     */
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole('super-admin');
+    }
+
+    /**
+     * This user's rank: the most powerful of their active global roles (see ROLE_RANKS).
+     * A custom role ranks as Admin when it can manage users or roles, otherwise as Author.
+     * Users without a role rank last.
+     */
+    public function rank(): int
+    {
+        $ranks = $this->roles()->where('cms_roles.is_active', true)->with('permissions')->get()
+            ->map(function (CmsRole $role) {
+                if (isset(self::ROLE_RANKS[$role->slug])) {
+                    return self::ROLE_RANKS[$role->slug];
+                }
+
+                $managesPeople = $role->permissions->pluck('slug')
+                    ->intersect(['manage-users', 'edit-users', 'manage-roles', 'edit-roles'])
+                    ->isNotEmpty();
+
+                return $managesPeople ? self::ROLE_RANKS['admin'] : self::ROLE_RANKS['author'];
+            });
+
+        return $ranks->min() ?? 99;
+    }
+
+    /**
+     * Whether this user is the only approved Super Admin left (who must never be removed or locked out).
+     */
+    public function isLastSuperAdmin(): bool
+    {
+        if (! $this->isSuperAdmin()) {
+            return false;
+        }
+
+        return ! static::query()
+            ->whereKeyNot($this->id)
+            ->where('account_status', AccountStatus::Approved->value)
+            ->whereHas('userRoles', fn ($query) => $query->whereNull('team_id')->active()
+                ->whereHas('role', fn ($role) => $role->where('slug', 'super-admin')->where('is_active', true)))
+            ->exists();
+    }
+
+    /**
      * Check if the user has a specific role.
      */
     public function hasRole(string|CmsRole $role, ?Team $team = null): bool
@@ -333,7 +393,7 @@ class User extends Authenticatable implements Auditable
         }
 
         // Super Admin has all permissions (slug is super-admin, not the display name).
-        if ($this->id === 1 || $this->hasRole('super-admin', $team)) {
+        if ($this->hasRole('super-admin', $team)) {
             return true;
         }
 

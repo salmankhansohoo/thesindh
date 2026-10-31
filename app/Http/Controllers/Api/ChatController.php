@@ -211,7 +211,7 @@ class ChatController extends Controller
         // Check if any admin user has been active in the last 5 minutes
         // This is a simple check - you can enhance this with presence channels or session tracking
         $recentAdmins = User::whereHas('roles', function ($query) {
-            $query->where('slug', 'Super Admin')
+            $query->where('slug', 'super-admin')
                 ->orWhere('slug', 'Admin');
         })
         ->where('updated_at', '>=', now()->subMinutes(5))

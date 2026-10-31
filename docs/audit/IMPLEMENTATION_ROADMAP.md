@@ -114,12 +114,18 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
 - [ ] List screen still shows Move to Trash on other people's entries for authors (the server refuses it); per-row abilities come with Phase 2
 
 **0.6 User and role safety**
-- [ ] S-07: one `isSuperAdmin()` plus `Gate::before`; remove `id === 1` checks (including `SystemUpdateController`, `DashboardController`)
-- [ ] S-07: remove the redefined `access-admin` and `manage-*` gates
-- [ ] S-02: user policy by rank (edit, suspend, delete)
-- [ ] S-05: validate roles against `cms_roles`; escalation guard in `store`, `update`, `suspend`, `removeUser`
-- [ ] S-06: idempotent `assignRole`; de-duplicate `user_roles`; generated unique key
-- [ ] Tests: S-02, S-05, S-06, S-07 known-defect tests enabled; 2 older `RolePermissionSystemTest` tests pass
+- [x] S-07: one `User::isSuperAdmin()` (role slug) plus `Gate::before`; the hidden `id === 1` bypass is removed from `hasPermission`, users, roles and dashboard
+- [x] S-07: migration `2026_11_01_130000_make_primary_super_admin_explicit` gives user #1 the Super Admin role, so their access is unchanged but visible on the Roles screen
+- [x] S-07: role-name and `LIKE '%superadmin%'` checks replaced (dashboard, audit log, login history, chat admin lookup, content-type permissions)
+- [x] S-07: the redefined `access-admin` and `manage-*` gates removed (gates now match the permission middleware)
+- [ ] S-07: `SystemUpdateController` still checks `id === 1 ||` itself (the other session has uncommitted changes in that file); harmless now that user #1 holds the role, switch it to `isSuperAdmin()` when that work lands
+- [x] S-02: `App\Policies\UserPolicy`: edit yourself or lower-ranked users only; delete, suspend, reject, approve, role and permission changes only on lower-ranked users (rank from the role: Super Admin 1 … Subscriber 6)
+- [x] S-02: the last approved Super Admin can't be deleted, suspended, rejected, lose the role (user screen, role screen, role member list) or delete their own profile
+- [x] S-05: role validation uses `cms_roles` (users and teams); creating a user and adding a team member can't grant more than the actor holds; removing a member from a role needs rank over them
+- [x] S-05: assigning a role or permission without choosing a team no longer crashes ("Undefined array key team_id", an older bug)
+- [x] S-06: generated `team_key` with a unique key, so the same global role can't be stored twice (migration `2026_11_01_140000`). **Correction:** the rows the audit counted as duplicates are the same role in different teams, which is valid; no rows needed removing
+- [x] Tests: S-02, S-05, S-06, S-07 known-defect tests enabled; 13 new tests in `UserRoleSafetyTest`; 6 older tests that were failing now pass (12 old failures remain, all outdated tests for 1.1)
+- [x] Checked on local MySQL and the running app: both migrations applied, a duplicate global role is refused by the database, Super Admin still opens users, roles, audit log, dashboard and content types
 
 **0.7 Chat**
 - [ ] S-03: conversation token cookie required for every read, write, typing, end and review call
@@ -284,7 +290,8 @@ Phase 1  Reliability & quick UX/SEO wins (corrective) ─┤──▶ Phase 2  R
 | 0.3 | Done (31 Oct, not committed) | S-04 fixed; see the progress checklist |
 | 0.4 | Done (31 Oct) | B-01 and S-08 fixed; see the progress checklist |
 | 0.5 | Done (31 Oct) | S-01 and N-01 fixed; see the progress checklist |
-| 0.6 – 0.9 | Not started | |
+| 0.6 | Done (31 Oct) | S-02, S-05, S-06, S-07 fixed; see the progress checklist |
+| 0.7 – 0.9 | Not started | |
 
 **Milestone 0.2 details:**
 - **One system-column list.** `ContentType::SYSTEM_COLUMNS` now includes `is_featured`, `view_count` and `comments_override`. Every new content table gets them, with indexes.

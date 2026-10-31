@@ -30,7 +30,7 @@ class DashboardController extends Controller
     {
         $this->checkPermission(['view-dashboard']);
         $user = \Auth::user();
-        $isSuperAdmin = $user->cmsRoles->contains('name', 'Super Admin');
+        $isSuperAdmin = $user->isSuperAdmin();
         $isAdmin = $user->cmsRoles->contains('name', 'Admin');
 
         // Recent Audits
@@ -38,7 +38,7 @@ class DashboardController extends Controller
         if ($isSuperAdmin) {
             // all
         } elseif ($isAdmin) {
-            $superAdminIds = \App\Models\User::whereHas('cmsRoles', function ($q) { $q->where('name', 'Super Admin'); })->pluck('id');
+            $superAdminIds = \App\Models\User::whereHas('cmsRoles', function ($q) { $q->where('slug', 'super-admin'); })->pluck('id');
             $auditQuery->where(function ($q) use ($superAdminIds) {
                 $q->where('user_type', '!=', \App\Models\User::class)
                   ->orWhereNotIn('user_id', $superAdminIds);
@@ -53,7 +53,7 @@ class DashboardController extends Controller
         if ($isSuperAdmin) {
             // all
         } elseif ($isAdmin) {
-            $superAdminIds = \App\Models\User::whereHas('cmsRoles', function ($q) { $q->where('name', 'Super Admin'); })->pluck('id');
+            $superAdminIds = \App\Models\User::whereHas('cmsRoles', function ($q) { $q->where('slug', 'super-admin'); })->pluck('id');
             $loginQuery->where(function ($q) use ($superAdminIds) {
                 $q->where('user_type', '!=', \App\Models\User::class)
                   ->orWhereNotIn('user_id', $superAdminIds);
@@ -120,7 +120,7 @@ class DashboardController extends Controller
 
         return Inertia::render('Admin/Dashboard/Index', [
             // Super admins see a notice when an uploaded release has database updates waiting.
-            'pendingUpdates' => ($user->id === 1 || $user->hasRole('super-admin'))
+            'pendingUpdates' => $isSuperAdmin
                 ? app(\App\Services\SystemUpdateService::class)->pendingCount()
                 : 0,
             'stats' => $stats,

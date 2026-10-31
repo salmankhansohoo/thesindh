@@ -118,7 +118,7 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 |---|---|---|
 | S-01 | **Fixed (0.5)** | `ContentEntryPolicy` enforced on every content action; non-publishers can't publish, unpublish or touch others' entries; permanent delete is admin-only |
 | N-01 | **Fixed (0.5)** | Seeder defaults match the policy; a seeder-matrix test guards the Database Updates role reset |
-| S-02 | Open | `UserController::update` unchanged |
+| S-02 | **Fixed (0.6)** | `UserPolicy` by rank on every user action; the last Super Admin is protected |
 | S-03 | Open | `ChatController` unchanged |
 | S-04 | **Fixed (0.3)** | One shared rule (`PublicEntryVisibility`) on every public path: pages, home, links, sitemaps, API. The public API returns public columns only. Two unreachable API routes fixed. |
 | M-07 | Partly fixed (0.3) | Paging bounds and the `is_api_enabled` check done; other API input validation remains (Phase 1) |
@@ -129,9 +129,9 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | D-05 | **Fixed (0.2)** | System-column keys rejected for new fields; type creation is atomic; the Posts table was created by the repair migration |
 | D-06 | **Fixed (0.2)** | New tables get every system column; the repair migration backfills existing ones; `ContentTypeService` removed |
 | B-01 | **Fixed (0.4)** | Only single media URLs are re-signed; embedded URLs in text are re-signed in place; external URLs untouched |
-| S-05 | Open | `exists:roles,id` still in `UserController` (3) and `TeamController` (1) |
-| S-06 | Open | Still 5 duplicate `(user_id, role_id)` groups in `user_roles` |
-| S-07 | **Worse** | `->id === 1` checks rose to **9**. New ones are in `SystemUpdateController::authorizeSuperAdmin` and `DashboardController` (`pendingUpdates`). |
+| S-05 | **Fixed (0.6)** | Roles validated against `cms_roles`; escalation guards on user create, team members and role removal |
+| S-06 | **Fixed (0.6), corrected** | The NULL gap in the unique key is closed (`team_key`). Correction: the 5 groups counted earlier are the same role in different teams, not duplicates. |
+| S-07 | **Fixed (0.6)** except one file | `isSuperAdmin()` plus `Gate::before`; user #1 now holds the role explicitly. One `id === 1` check remains in `SystemUpdateController` (other session's uncommitted file). |
 | S-08 | **Fixed (0.4)** | Upload contents must match the extension; empty allow-list means no uploads; media served with the extension's type and `nosniff` |
 | S-10, S-11 | Open | Files unchanged |
 | S-09 | Open, **now Confirmed** | `KnownDefectsTest::test_s09_*` (milestone 0.1) shows the password hash written to `audits.new_values` when a user is created or updated with auditing on |

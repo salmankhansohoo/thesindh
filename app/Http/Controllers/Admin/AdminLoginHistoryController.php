@@ -26,7 +26,7 @@ class AdminLoginHistoryController extends Controller
 
         $query = LoginHistory::with('user');
 
-        $isSuperAdmin = $user->cmsRoles->contains('name', 'Super Admin');
+        $isSuperAdmin = $user->isSuperAdmin();
         $isAdmin = $user->cmsRoles->contains('name', 'Admin');
 
         if ($isSuperAdmin) {
@@ -34,7 +34,7 @@ class AdminLoginHistoryController extends Controller
         } elseif ($isAdmin) {
             // Admin sees all login history except for Super Admins.
             $superAdminIds = User::whereHas('cmsRoles', function ($q) {
-                $q->where('name', 'Super Admin');
+                $q->where('slug', 'super-admin');
             })->pluck('id');
 
             $query->where(function ($q) use ($superAdminIds) {

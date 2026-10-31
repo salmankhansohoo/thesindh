@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -257,6 +258,15 @@ class CmsRoleController extends Controller
 
         $this->guardAgainstEscalation($cmsRole->permissions()->pluck('slug')->all(), $cmsRole, allowHeldRole: true);
 
+        // The user list replaces the role's members, so check everyone who would lose the role.
+        $removed = $cmsRole->users()->whereNotIn('users.id', $validated['user_ids'])->get();
+        foreach ($removed as $member) {
+            Gate::authorize('manage', $member);
+        }
+        if ($cmsRole->slug === 'super-admin' && ! User::whereIn('id', $validated['user_ids'])->where('account_status', 'approved')->exists()) {
+            return redirect()->back()->with('error', 'At least one approved user must keep the super admin role.');
+        }
+
         $cmsRole->users()->sync($validated['user_ids']);
 
         return redirect()->back()
@@ -268,6 +278,12 @@ class CmsRoleController extends Controller
      */
     public function removeUser(CmsRole $cmsRole, User $user): RedirectResponse
     {
+        Gate::authorize('manage', $user);
+
+        if ($cmsRole->slug === 'super-admin' && $user->isLastSuperAdmin()) {
+            return redirect()->back()->with('error', 'The last super admin must keep the super admin role.');
+        }
+
         $cmsRole->users()->detach($user->id);
 
         return redirect()->back()
@@ -282,7 +298,7 @@ class CmsRoleController extends Controller
     {
         $actor = Auth::user();
 
-        if ($actor->id === 1 || $actor->hasRole('super-admin')) {
+        if ($actor->isSuperAdmin()) {
             return;
         }
 

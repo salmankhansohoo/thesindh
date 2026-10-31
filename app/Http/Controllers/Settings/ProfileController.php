@@ -58,6 +58,10 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        if ($user->isLastSuperAdmin()) {
+            return back()->withErrors(['password' => 'The last super admin account cannot be deleted.']);
+        }
+
         Auth::logout();
 
         $user->delete();

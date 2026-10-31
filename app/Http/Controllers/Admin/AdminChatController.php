@@ -206,7 +206,7 @@ class AdminChatController extends Controller
             // Update active admins count
             $activeAdmins = Cache::remember('active_admins', now()->addMinutes(5), function () {
                 return User::whereHas('roles', function ($query) {
-                    $query->where('slug', 'Super Admin')
+                    $query->where('slug', 'super-admin')
                         ->orWhere('slug', 'Admin');
                 })
                 ->where('updated_at', '>=', now()->subMinutes(5))

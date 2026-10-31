@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\CmsRole;
 use App\Traits\HasPermissionChecking;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 
@@ -186,12 +187,21 @@ class TeamController extends Controller
 
         $validated = $request->validate([
             'user_id' => 'required|integer|exists:users,id',
-            'role_id' => 'required|integer|exists:roles,id',
+            'role_id' => 'required|integer|exists:cms_roles,id',
             'expires_at' => 'nullable|date|after:now',
         ]);
 
         $user = User::find($validated['user_id']);
         $role = CmsRole::find($validated['role_id']);
+
+        // Team roles can't hand out more access than the person adding the member holds.
+        $actor = Auth::user();
+        if (! $actor->isSuperAdmin()) {
+            abort_if($role->slug === 'super-admin', 403, 'Only a super admin can assign the super admin role.');
+            foreach ($role->permissions()->pluck('slug') as $slug) {
+                abort_unless($actor->hasPermission($slug), 403, "You cannot grant the \"{$slug}\" permission because you do not hold it.");
+            }
+        }
 
         $team->addMember($user, $role, $validated['expires_at'] ?? null);
 
