@@ -50,7 +50,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Item | State |
 |---|---|
-| Branch | `phase-0-hardening`, 14 commits ahead of `main` |
+| Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
 | Test suite | 221 passed, 0 failed |
