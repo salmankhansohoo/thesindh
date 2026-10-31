@@ -1,14 +1,16 @@
 import { usePage, Head } from '@inertiajs/react';
-import { ReactNode, useMemo } from 'react';
+import { lazy, ReactNode, Suspense, useMemo } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { LanguageUpdater } from '@/contexts/InertiaLanguageProvider';
 import Header from '@/components/Public/Header';
 import Footer from '@/components/Public/Footer';
-import ChatWidget from '@/components/Chat/ChatWidget';
 import FloatingEditButton from '@/components/Staff/FloatingEditButton';
 import type { PageSeoProps, SharedData } from '@/types';
 import { Toaster } from 'sonner';
 import { MotionConfig } from 'framer-motion';
+
+// Loaded only when chat is switched on, so pages without chat don't download it (or axios).
+const ChatWidget = lazy(() => import('@/components/Chat/ChatWidget'));
 
 interface PublicLayoutProps {
     children: ReactNode;
@@ -150,7 +152,9 @@ export default function PublicLayout({ children, seo: localSeo, chatWidgetSuppre
             <FloatingEditButton />
 
             {chatEnabled && !chatWidgetSuppressed && (
-                <ChatWidget frontendTranslations={translations?.frontend as Record<string, unknown> | undefined} />
+                <Suspense fallback={null}>
+                    <ChatWidget frontendTranslations={translations?.frontend as Record<string, unknown> | undefined} />
+                </Suspense>
             )}
 
             <Toaster richColors position={direction === 'rtl' ? 'top-left' : 'top-right'} />

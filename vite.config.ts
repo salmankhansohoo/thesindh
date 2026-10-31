@@ -92,37 +92,11 @@ export default defineConfig({
     build: {
         rollupOptions: {
             output: {
-                manualChunks(id) {
-                    if (!id.includes('node_modules')) {
-                        return undefined;
-                    }
-
-                    if (id.includes('@mdxeditor/editor')) {
-                        return 'mdx-editor';
-                    }
-                    if (id.includes('filepond') || id.includes('react-filepond')) {
-                        return 'filepond';
-                    }
-                    if (id.includes('recharts')) {
-                        return 'recharts';
-                    }
-                    if (id.includes('framer-motion')) {
-                        return 'framer-motion';
-                    }
-                    if (id.includes('@hello-pangea/dnd')) {
-                        return 'dnd';
-                    }
-                    if (id.includes('@radix-ui')) {
-                        return 'radix-ui';
-                    }
-                    if (
-                        id.includes('node_modules/react-dom/') ||
-                        /node_modules\/react\//.test(id)
-                    ) {
-                        return 'react-vendor';
-                    }
-
-                    return undefined;
+                // Only React gets a named chunk. Naming big admin libraries (editor, charts, drag and drop) also
+                // pulled their shared dependencies, React and Vite's preload helper into those chunks, so every
+                // public page downloaded them; left alone, the bundler splits them by the pages that use them.
+                codeSplitting: {
+                    groups: [{ name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
                 },
             },
         },

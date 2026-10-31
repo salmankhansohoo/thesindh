@@ -223,7 +223,15 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
 - [ ] 1.4 **Owner action:** add the cron entry on Hostinger (hPanel › Advanced › Cron Jobs): `* * * * * cd /path/to/site && php artisan schedule:run`. Until then queued work never runs (2 jobs are waiting locally right now).
 - [ ] 1.4 Retention for audit log, login history and AI activity: owner decision (how long to keep), then a pruning task
 - [-] 1.5 SEO head, real 404s, sitemap clean-up: delivered by `mdfiles/seo-plan/`
-- [ ] 1.6 Public bundle (editor, charts, drag-and-drop off public pages), settings cache, presenter batching, blog filters
+- [x] 1.6 Public bundle: editor, charts and drag-and-drop no longer load on public pages (`vite.config.ts` names only the React chunk; the chat widget loads lazily). Gzipped JS on a scratch build:
+  - entry 657 → 120 KB
+  - home 740 → 231 KB (target was 250 KB or less)
+  - blog article 811 → 333 KB
+  - checked in the browser: home page and the entry editor both run without errors
+- [ ] 1.6 Settings cache, and no `Schema::has*` checks on every request (M-13)
+- [ ] 1.6 Presenter batching
+- [ ] 1.6 Blog filters and author name
+- [ ] 1.6 Sitemap cache
 - [ ] 1.7 Author UX quick wins (unsaved-changes guard, toasts, plain labels, "New article")
 - [ ] 1.8 Remaining validation and security (M-05, M-06, M-07 rest, M-11, M-12, M-24, M-25, M-29)
 - [ ] 1.9 Backup decision implemented
