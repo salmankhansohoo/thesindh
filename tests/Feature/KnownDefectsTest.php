@@ -296,7 +296,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s03_a_chat_cannot_be_read_by_knowing_the_visitors_email(): void
     {
-        $this->knownDefect('S-03', '0.7');
 
         $conversation = ChatConversation::create(['name' => 'Visitor', 'email' => 'visitor@example.com', 'status' => 'open']);
         ChatMessage::create(['conversation_id' => $conversation->id, 'message' => 'my private question', 'sender_type' => 'user']);

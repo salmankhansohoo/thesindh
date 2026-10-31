@@ -32,7 +32,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        // chat_token is a random secret checked against a stored hash, so it needs no encryption
+        // (and must read the same on stateful and plain API requests).
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'chat_token']);
 
         // Same-origin admin/Inertia + axios can use session auth on /api routes (Sanctum SPA).
         $middleware->statefulApi();

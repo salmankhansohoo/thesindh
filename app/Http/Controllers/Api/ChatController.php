@@ -14,10 +14,17 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Cookie;
 
 class ChatController extends Controller
 {
     use ValidatesApiRequests;
+
+    /**
+     * httpOnly cookie holding the visitor's chat token (see ownsConversation).
+     */
+    private const TOKEN_COOKIE = 'chat_token';
 
     /**
      * Send a message from frontend
@@ -38,20 +45,20 @@ class ChatController extends Controller
         try {
             DB::beginTransaction();
 
-            // Find or create conversation by email
-            // Only find open conversations - if previous conversation is closed, create a new one
-            $conversation = ChatConversation::where('email', $validated['email'])
-                ->where('status', '!=', 'closed')
-                ->first();
-            
+            // Continue this browser's open conversation (proven by its token), or start a new one.
+            // An email alone never joins an existing conversation.
+            $conversation = $this->ownedOpenConversation($request);
+            $newToken = null;
+
             if (!$conversation) {
-                // No open conversation exists, create a new one
+                $newToken = Str::random(48);
                 $conversation = ChatConversation::create([
                     'email' => $validated['email'],
                     'name' => $validated['name'],
                     'status' => 'open',
                     'last_message_at' => now(),
                 ]);
+                $conversation->forceFill(['access_token_hash' => hash('sha256', $newToken)])->save();
             } else {
                 // Update name if it has changed
                 if ($conversation->name !== $validated['name']) {
@@ -76,10 +83,15 @@ class ChatController extends Controller
             // Check if any admin is available (online in last 5 minutes)
             $adminAvailable = $this->checkAdminAvailability();
 
-            // Broadcast the message event (include sender so user sees their own message)
-            broadcast(new MessageSent($chatMessage));
+            // Broadcast the message event (include sender so user sees their own message).
+            // The message is already saved, so a real-time server outage must not fail the request.
+            try {
+                broadcast(new MessageSent($chatMessage));
+            } catch (\Throwable $e) {
+                report($e);
+            }
 
-            return response()->json([
+            $response = response()->json([
                 'success' => true,
                 'message' => 'Message sent successfully',
                 'data' => [
@@ -88,12 +100,15 @@ class ChatController extends Controller
                     'admin_available' => $adminAvailable,
                 ],
             ]);
+
+            return $newToken ? $response->withCookie($this->tokenCookie($request, $newToken)) : $response;
         } catch (\Exception $e) {
             DB::rollBack();
+            report($e);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to send message',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -130,7 +145,7 @@ class ChatController extends Controller
                 ], 404);
             }
 
-            if ($denied = $this->denyUnlessConversationOwner($conversation, $validated['email'])) {
+            if ($denied = $this->denyUnlessConversationOwner($request, $conversation)) {
                 return $denied;
             }
 
@@ -154,27 +169,11 @@ class ChatController extends Controller
             ]);
         }
 
-        // Otherwise, check for email in query string (for initial chat lookup)
-        $validated = $this->validateApiRequest(
-            $request,
-            ChatRuleSet::lookupByEmail(),
-            [],
-            ChatRuleSet::attributes(),
-        );
-
-        if ($validated instanceof JsonResponse) {
-            return $validated;
-        }
-
-        // Only return open conversations (not closed ones) when checking by email
-        // This allows users to start a new conversation if their previous one was ended
-        $conversation = ChatConversation::where('email', $validated['email'])
-            ->where('status', '!=', 'closed') // Only get open/pending conversations
-            ->with(['messages' => function ($query) {
-                $query->orderBy('created_at', 'asc');
-            }])
-            ->orderBy('created_at', 'desc') // Get the most recent open conversation
-            ->first();
+        // Otherwise return this browser's open conversation (its token cookie), if any.
+        // Any email in the query string is ignored: it proves nothing.
+        $conversation = $this->ownedOpenConversation($request)?->load(['messages' => function ($query) {
+            $query->orderBy('created_at', 'asc');
+        }]);
 
         if (!$conversation) {
             return response()->json([
@@ -237,26 +236,36 @@ class ChatController extends Controller
             return $validated;
         }
 
-        if ($validated['sender_type'] === 'user') {
-            $conversation = ChatConversation::find($validated['conversation_id']);
-            if (! $conversation) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Conversation not found',
-                ], 404);
-            }
-
-            if ($denied = $this->denyUnlessConversationOwner($conversation, $validated['email'] ?? null)) {
-                return $denied;
-            }
+        // Admins type from the admin inbox; the public endpoint only speaks for visitors.
+        if ($validated['sender_type'] !== 'user') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized',
+            ], 403);
         }
 
-        // Broadcast typing indicator
-        broadcast(new UserTyping(
-            $validated['conversation_id'],
-            $validated['sender_type'],
-            $validated['is_typing']
-        ))->toOthers();
+        $conversation = ChatConversation::find($validated['conversation_id']);
+        if (! $conversation) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Conversation not found',
+            ], 404);
+        }
+
+        if ($denied = $this->denyUnlessConversationOwner($request, $conversation)) {
+            return $denied;
+        }
+
+        // Broadcast typing indicator (best effort)
+        try {
+            broadcast(new UserTyping(
+                $validated['conversation_id'],
+                $validated['sender_type'],
+                $validated['is_typing']
+            ))->toOthers();
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'success' => true,
@@ -281,7 +290,7 @@ class ChatController extends Controller
 
         $conversation = ChatConversation::findOrFail($conversationId);
 
-        if ($denied = $this->denyUnlessConversationOwner($conversation, $validated['email'])) {
+        if ($denied = $this->denyUnlessConversationOwner($request, $conversation)) {
             return $denied;
         }
         
@@ -313,7 +322,7 @@ class ChatController extends Controller
 
         $conversation = ChatConversation::findOrFail($conversationId);
 
-        if ($denied = $this->denyUnlessConversationOwner($conversation, $validated['email'])) {
+        if ($denied = $this->denyUnlessConversationOwner($request, $conversation)) {
             return $denied;
         }
         
@@ -329,11 +338,11 @@ class ChatController extends Controller
     }
 
     /**
-     * Ensure the requester owns the conversation (matched by email).
+     * Ensure the requester owns the conversation: their browser holds its token.
      */
-    private function denyUnlessConversationOwner(ChatConversation $conversation, ?string $email): ?JsonResponse
+    private function denyUnlessConversationOwner(Request $request, ChatConversation $conversation): ?JsonResponse
     {
-        if (! $email || strcasecmp($conversation->email, $email) !== 0) {
+        if (! $this->ownsConversation($request, $conversation)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unauthorized',
@@ -341,5 +350,32 @@ class ChatController extends Controller
         }
 
         return null;
+    }
+
+    private function ownsConversation(Request $request, ChatConversation $conversation): bool
+    {
+        $token = $request->cookie(self::TOKEN_COOKIE);
+
+        return is_string($token) && $token !== '' && $conversation->access_token_hash
+            && hash_equals($conversation->access_token_hash, hash('sha256', $token));
+    }
+
+    private function ownedOpenConversation(Request $request): ?ChatConversation
+    {
+        $token = $request->cookie(self::TOKEN_COOKIE);
+
+        if (! is_string($token) || $token === '') {
+            return null;
+        }
+
+        return ChatConversation::where('access_token_hash', hash('sha256', $token))
+            ->where('status', '!=', 'closed')
+            ->latest()
+            ->first();
+    }
+
+    private function tokenCookie(Request $request, string $token): Cookie
+    {
+        return cookie(self::TOKEN_COOKIE, $token, 60 * 24 * 30, '/', null, $request->isSecure(), true, false, 'lax');
     }
 }

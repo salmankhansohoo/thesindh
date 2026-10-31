@@ -119,7 +119,7 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | S-01 | **Fixed (0.5)** | `ContentEntryPolicy` enforced on every content action; non-publishers can't publish, unpublish or touch others' entries; permanent delete is admin-only |
 | N-01 | **Fixed (0.5)** | Seeder defaults match the policy; a seeder-matrix test guards the Database Updates role reset |
 | S-02 | **Fixed (0.6)** | `UserPolicy` by rank on every user action; the last Super Admin is protected |
-| S-03 | Open | `ChatController` unchanged |
+| S-03 | **Fixed (0.7)** | Conversation token in an httpOnly cookie (hash stored); email alone gives no access; public API can't pose as an admin |
 | S-04 | **Fixed (0.3)** | One shared rule (`PublicEntryVisibility`) on every public path: pages, home, links, sitemaps, API. The public API returns public columns only. Two unreachable API routes fixed. |
 | M-07 | Partly fixed (0.3) | Paging bounds and the `is_api_enabled` check done; other API input validation remains (Phase 1) |
 | D-01 | **Fixed (0.2)** | Shared `ContentType::SYSTEM_COLUMNS`; field saves never drop columns |

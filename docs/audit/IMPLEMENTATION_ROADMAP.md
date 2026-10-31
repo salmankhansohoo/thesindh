@@ -128,9 +128,13 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
 - [x] Checked on local MySQL and the running app: both migrations applied, a duplicate global role is refused by the database, Super Admin still opens users, roles, audit log, dashboard and content types
 
 **0.7 Chat**
-- [ ] S-03: conversation token cookie required for every read, write, typing, end and review call
-- [ ] S-03: public API rejects `sender_type=admin`; generic errors
-- [ ] Tests: S-03 known-defect test enabled
+- [x] S-03: each conversation gets a random token, kept by the visitor's browser in an httpOnly cookie (`chat_token`, 30 days, SameSite=Lax); only its SHA-256 hash is stored (migration `2026_11_01_150000`)
+- [x] S-03: reading, continuing, typing, ending and reviewing a conversation all require the token; an email alone gives nothing, and a stranger using someone's email starts a separate conversation
+- [x] S-03: the widgets needed no change (same-site requests send the cookie); conversations from before the change can't be resumed from the public widget (admins still see them)
+- [x] S-03: public API rejects `sender_type=admin`; errors no longer echo exception text
+- [x] Extra fix: a real-time server (Reverb) outage no longer turns a saved message into an error for the visitor
+- [x] Tests: S-03 known-defect test enabled; 5 new tests in `ChatOwnershipTest`
+- [x] Checked on the running local site: owner reads their chat; a stranger with the same email gets nothing / 403 (test conversation removed)
 
 **0.8 Secrets hygiene**
 - [ ] S-09: exclude passwords, tokens and secrets from auditing; purge existing rows (owner picks delete or redact)
@@ -291,7 +295,8 @@ Phase 1  Reliability & quick UX/SEO wins (corrective) ─┤──▶ Phase 2  R
 | 0.4 | Done (31 Oct) | B-01 and S-08 fixed; see the progress checklist |
 | 0.5 | Done (31 Oct) | S-01 and N-01 fixed; see the progress checklist |
 | 0.6 | Done (31 Oct) | S-02, S-05, S-06, S-07 fixed; see the progress checklist |
-| 0.7 – 0.9 | Not started | |
+| 0.7 | Done (31 Oct) | S-03 fixed; see the progress checklist |
+| 0.8 – 0.9 | Not started | |
 
 **Milestone 0.2 details:**
 - **One system-column list.** `ContentType::SYSTEM_COLUMNS` now includes `is_featured`, `view_count` and `comments_override`. Every new content table gets them, with indexes.
