@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Plus, Minus, Save, FileText, Code, Info } from 'lucide-react';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Language, type User as AuthUser } from '@/types';
@@ -170,7 +170,8 @@ export default function LanguageFilesCreate({ language, type, auth }: Props) {
                         <SelectValue placeholder="Select language" />
                       </SelectTrigger>
                       <SelectContent className="cursor-pointer">
-                        {languages.map((language) => (
+                        {/* The file is created for the language chosen on the previous screen. */}
+                        {[language].map((language) => (
                           <SelectItem key={language.id} value={language.id.toString()} className="cursor-pointer">
                             <span className="flex items-center gap-2">
                               <span>{language.flag_emoji || '🌐'}</span>

@@ -120,7 +120,7 @@ export default function LanguageFilesIndex({ languageFiles, languages, auth }: P
     const language = languages.find(lang => lang.code === languageCode);
     if (!language) return;
 
-    router.get(route('language-files.create'), {
+    router.get(route('admin.language-files.create'), {
       language_id: language.id,
       type: type,
     });
@@ -128,10 +128,10 @@ export default function LanguageFilesIndex({ languageFiles, languages, auth }: P
 
   const handleEditFile = (language: Language, file: LanguageFile) => {
     if (file.type === 'json') {
-      router.get(route('language-files.edit', [language.code, file.type]));
+      router.get(route('admin.language-files.edit', [language.code, file.type]));
     } else {
       const filename = file.name.replace('.php', '');
-      router.get(route('language-files.edit', [language.code, file.type, filename]));
+      router.get(route('admin.language-files.edit', [language.code, file.type, filename]));
     }
   };
 
@@ -142,7 +142,7 @@ export default function LanguageFilesIndex({ languageFiles, languages, auth }: P
     const language = deleteDialog.language;
 
     if (file.type === 'json') {
-      router.delete(route('language-files.destroy', [language.code, file.type]), {
+      router.delete(route('admin.language-files.destroy', [language.code, file.type]), {
         onSuccess: () => {
           setDeleteDialog({ open: false, file: null, language: null });
           toast.success('Language file deleted successfully');
@@ -155,7 +155,7 @@ export default function LanguageFilesIndex({ languageFiles, languages, auth }: P
       });
     } else {
       const filename = file.name.replace('.php', '');
-      router.delete(route('language-files.destroy', [language.code, file.type, filename]), {
+      router.delete(route('admin.language-files.destroy', [language.code, file.type, filename]), {
         onSuccess: () => {
           setDeleteDialog({ open: false, file: null, language: null });
           toast.success('Language file deleted successfully');

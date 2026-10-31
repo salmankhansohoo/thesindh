@@ -13,7 +13,6 @@ import {
   Upload,
   Image,
   Zap,
-  RotateCcw,
   Camera,
   Gauge
 } from 'lucide-react';
@@ -61,20 +60,6 @@ export default function MediaSettings({ uploadSettings, optimizationSettings, au
         setErrors(errors);
       },
     });
-  };
-
-  const handleReset = () => {
-    if (confirm('Are you sure you want to reset all media settings to defaults?')) {
-      setProcessing(true);
-      router.post(route('admin.media-settings.reset'), {}, {
-        onSuccess: () => {
-          setProcessing(false);
-        },
-        onError: () => {
-          setProcessing(false);
-        },
-      });
-    }
   };
 
   const addFileType = () => {
@@ -128,12 +113,6 @@ export default function MediaSettings({ uploadSettings, optimizationSettings, au
             <p className="text-muted-foreground mt-1">
               Configure media library upload and optimization settings
             </p>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={handleReset} disabled={processing}>
-              <RotateCcw className="h-4 w-4 mr-2" />
-              Reset to Defaults
-            </Button>
           </div>
         </div>
 

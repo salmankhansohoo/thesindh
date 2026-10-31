@@ -28,9 +28,13 @@ class CheckRouteNames extends Command
 
             preg_match_all('/\broute\(\s*[\'"]([A-Za-z0-9_.\-]+)[\'"]/', $file->getContents(), $matches, PREG_OFFSET_CAPTURE);
 
+            $lines = explode("\n", $file->getContents());
+
             foreach ($matches[1] as [$name, $offset]) {
-                if (! $known->has($name)) {
-                    $line = substr_count($file->getContents(), "\n", 0, $offset) + 1;
+                $line = substr_count($file->getContents(), "\n", 0, $offset) + 1;
+                $isComment = preg_match('#^\s*(//|\*|/\*)#', $lines[$line - 1] ?? '');
+
+                if (! $known->has($name) && ! $isComment) {
                     $unknown[] = [$name, $file->getRelativePathname().':'.$line];
                 }
             }

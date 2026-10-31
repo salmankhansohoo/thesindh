@@ -228,12 +228,12 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
                                 )}
                                 {hasPermission('view-categories') && (
                                     <DropdownMenuItem asChild>
-                                        <Link href={route('admin.categories.index')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.add_category', 'Add Category')}</Link>
+                                        <Link href={route('admin.content-manager.index')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.add_category', 'Add Category')}</Link>
                                     </DropdownMenuItem>
                                 )}
                                 {hasPermission('manage-content-types') && (
                                     <DropdownMenuItem asChild>
-                                        <Link href={route('admin.content-types.create')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.add_content_type', 'Add Content Type')}</Link>
+                                        <Link href={route('admin.content-types.index')} className="flex items-center gap-2"><Plus className="h-4 w-4" /> {t('dashboard.add_content_type', 'Add Content Type')}</Link>
                                     </DropdownMenuItem>
                                 )}
                             </DropdownMenuContent>

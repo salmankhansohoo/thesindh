@@ -180,7 +180,29 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
 - [x] 1.1 The 12 outdated tests updated (admin URLs, profile fields, an existing route, rank-based hierarchy): **full suite 206 passed, 0 failed**
 - [x] 1.1 The 54 scratch scripts moved from `tests/` to `scripts/legacy-tests/`, and 3 stale `.bak` tests removed (on the `phase-0-hardening` branch; the shared folder keeps its copies until that branch is merged)
 - [ ] 1.1 The `.github/workflows` files are left in place (they don't run on GitLab); delete them if GitHub isn't used
-- [ ] 1.2 Broken screens (missing pages, 28 invalid route names, LanguageFiles crash, dashboard links)
+- [x] 1.2 Invalid route names fixed:
+  - LanguageFiles index: create, edit and delete
+  - Content Manager types table: create, delete and save fields
+  - Backup delete
+  - Font conversion status
+- [x] 1.2 `LanguageFiles/Create` crash fixed (it listed an undefined `languages`; `router` wasn't imported)
+- [x] 1.2 "Edit content type" links and dashboard quick links ("Add Category", "Add Content Type") now open working screens instead of missing pages
+- [x] 1.2 Media Settings "Reset to Defaults" button removed (there was no server action behind it)
+- [x] 1.2 Unreachable code removed on the branch:
+  - the UserAccount pages, their Vue copies and `UserAccountController` (no routes; 2FA and sessions depended on packages that aren't installed)
+  - the Navigation page and its unrouted controller method
+  - the Appearance/Templates stub
+- [x] 1.2 `app:check-route-names` skips commented-out code. With the other session's sidebar and Settings fixes, no unknown route names remain.
+- [ ] 1.2 Still rendering missing pages, each needing a new screen or a route change in `routes/web.php` (which the other session is editing):
+  - global Categories and Tags
+  - ContentTypes Create, Edit and LayoutEdit (direct URLs only; the builder screen covers create and edit)
+  - Languages Create, Edit and Show
+  - Translations Edit and Show
+  - ContentManager Categories and Tags Create and Edit
+  - `Auth/ChangePassword`
+  - PageBuilderContent Create, Edit and Show (retire in 3.7)
+- [ ] 1.2 Backup creation still calls `backup:run`, which isn't installed (decision F8 / milestone 1.9)
+- [ ] 1.2 Frontend changes reach the browser after the next asset build (not rebuilt here, to avoid mixing in the other session's work)
 - [ ] 1.3 `PublishingService`: first publish date kept, override honoured, Archive status (L-01)
 - [ ] 1.4 Scheduler plus Hostinger cron (L-02)
 - [-] 1.5 SEO head, real 404s, sitemap clean-up: delivered by `mdfiles/seo-plan/`

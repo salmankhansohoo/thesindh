@@ -232,7 +232,7 @@ export default function ContentTypesIndex({
     if (e) e.preventDefault();
     setProcessing(true);
     setFormErrors({});
-    router.post(route('admin.content-manager.store'), form, {
+    router.post(route('admin.content-types.store'), form, {
           preserveScroll: true,
       onSuccess: () => {
         setProcessing(false);
@@ -264,7 +264,7 @@ export default function ContentTypesIndex({
   const confirmDelete = () => {
     if (!deletingType) return;
     setProcessing(true);
-    router.delete(route('admin.content-manager.destroy', deletingType.id), {
+    router.delete(route('admin.content-types.destroy', deletingType.id), {
       preserveScroll: true,
       onSuccess: () => {
         setProcessing(false);
@@ -321,7 +321,7 @@ export default function ContentTypesIndex({
     setSaving(true);
     try {
       await router.patch(
-        route('admin.content-manager.update-fields', selectedType.id),
+        route('admin.content-types.update-fields', selectedType.id),
         { fields: fieldsToSave },
         {
           preserveScroll: true,

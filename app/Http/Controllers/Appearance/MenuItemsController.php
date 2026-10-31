@@ -29,24 +29,6 @@ class MenuItemsController extends Controller
             return $next($request);
         });
     }
-    public function index()
-    {
-        // Eager load items and their linkable polymorphic relationship
-        $menus = NavigationMenu::with(['items' => function ($query) {
-            $query->orderBy('order', 'asc')->with('category');
-        }, 'items.linkable'])->get();
-
-        // Fetch all content types and their published dynamic content entries
-        $contentTypes = \App\Models\ContentType::with(['ContentManagers' => function($q) {
-            $q->where('status', 'published')->orderBy('created_at', 'desc');
-        }])->get();
-
-        return Inertia::render('Admin/Navigation/Index', [
-            'menus' => $menus,
-            'contentTypes' => $contentTypes,
-        ]);
-    }
-
     public function store(StoreMenuRequest $request)
     {
         $data = $request->validated();

@@ -109,7 +109,7 @@ export default function FontsShow({ font, auth }: Props) {
 
             const interval = setInterval(async () => {
                 try {
-                    const response = await fetch(route('admin.fonts.conversionStatus', font.id));
+                    const response = await fetch(route('admin.fonts.conversion-status', font.id));
 
                     if (!response.ok) {
                         throw new Error(`HTTP error! status: ${response.status}`);

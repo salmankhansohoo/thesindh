@@ -243,7 +243,7 @@ export default function ContentTypesShow({ contentType, auth }: Props) {
               <div className="text-center py-8">
                 <p className="text-muted-foreground mb-4">No fields defined yet.</p>
                 <Button asChild>
-                  <Link href={route('admin.content-types.edit', contentType.id)}>
+                  <Link href={route('admin.content-types.api', contentType.api_id)}>
                     <Plus className="h-4 w-4 mr-2" />
                     Add Fields
                   </Link>

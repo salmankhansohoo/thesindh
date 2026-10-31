@@ -78,7 +78,7 @@ export default function BackupIndex({ backupInfo, auth }: Props) {
     if (!selectedBackup?.path) return;
 
     const encodedPath = encodeURIComponent(selectedBackup.path.trim());
-    destroy(route('admin.backup.destroy', { path: encodedPath }), {
+    destroy(route('admin.backup.delete', { file: encodedPath }), {
       preserveScroll: true,
       onSuccess: () => {
         closeDeleteModal();
