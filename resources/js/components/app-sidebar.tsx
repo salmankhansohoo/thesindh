@@ -35,7 +35,7 @@ import ContentTypeService, { refreshContentTypeNavigation } from '@/services/con
 import { motion } from 'framer-motion';
 
 export function AppSidebar() {
-    const { hasPermission, canAccess } = usePermissions();
+    const { hasPermission, canAccess, isSuperAdmin } = usePermissions();
     const { t } = useTranslation();
     const page = usePage();
     const [dynamicContentTypes, setContentManagerTypes] = React.useState<Array<{
@@ -328,6 +328,12 @@ export function AppSidebar() {
                 href: route('admin.settings.audit-logs'),
                 icon: FileText,
                 isVisible: hasPermission('view-settings'),
+            },
+            {
+                title: 'Database Updates',
+                href: route('admin.system.updates'),
+                icon: Database,
+                isVisible: isSuperAdmin,
             },
             {
                 title: t('navigation.security', 'Security Settings'),

@@ -119,6 +119,10 @@ class DashboardController extends Controller
         }
 
         return Inertia::render('Admin/Dashboard/Index', [
+            // Super admins see a notice when an uploaded release has database updates waiting.
+            'pendingUpdates' => ($user->id === 1 || $user->hasRole('super-admin'))
+                ? app(\App\Services\SystemUpdateService::class)->pendingCount()
+                : 0,
             'stats' => $stats,
             'recentAudits' => $recentAudits,
             'recentLogins' => $recentLogins,

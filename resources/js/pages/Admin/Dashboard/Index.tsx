@@ -25,6 +25,7 @@ interface DashboardProps {
     recentContentManagers: any[];
     recentMedia: any[];
     auth: { user: { name: string } };
+    pendingUpdates?: number;
 }
 
 const statCards = [
@@ -133,7 +134,7 @@ const statKeyToLabel = (key: string) => {
     return found ? found.label : key;
 };
 
-export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMore, recentContentTypes, recentContentManagers, recentMedia, auth }: DashboardProps) {
+export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMore, recentContentTypes, recentContentManagers, recentMedia, auth, pendingUpdates = 0 }: DashboardProps) {
     const { t } = useTranslation();
     const { hasPermission, isAdmin } = usePermissions();
     const allowedStatCards = statCards.filter(c => hasPermission(c.permission));
@@ -188,6 +189,17 @@ export default function Dashboard({ stats, recentAudits, recentLogins, canSeeMor
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('dashboard.title', 'Dashboard')} />
             <div className="flex h-full flex-1 flex-col gap-8 rounded-xl p-4 md:p-6">
+                {pendingUpdates > 0 && (
+                    <div role="status" className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200">
+                        <span className="text-sm">
+                            <strong>{pendingUpdates} database update{pendingUpdates === 1 ? '' : 's'}</strong> waiting from the latest upload.
+                        </span>
+                        <Button asChild size="sm">
+                            <Link href={route('admin.system.updates')}>Review &amp; apply</Link>
+                        </Button>
+                    </div>
+                )}
+
                 {/* Personalized Welcome Message */}
                 <div className="flex items-center justify-between mb-2">
                     <div>

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { toast } from 'sonner';
 import { Settings, Type } from 'lucide-react';
 import { type Language } from '@/types';
+import { useTranslation } from '@/contexts/LanguageContext';
 
 /** A font from the library, as sent by FontService::assignableFonts(). */
 interface LibraryFont {
@@ -29,26 +30,6 @@ type FontRole = 'body_font_id' | 'heading_font_id' | 'ui_font_id';
 
 const DEFAULT = 'default';
 
-const roles: { key: FontRole; label: string; description: string; defaultLabel: string }[] = [
-    {
-        key: 'body_font_id',
-        label: 'Body',
-        description: 'Paragraphs and all running text. Everything else falls back to this.',
-        defaultLabel: 'Default font for this script',
-    },
-    {
-        key: 'heading_font_id',
-        label: 'Headings',
-        description: 'Page titles and section headings (h1–h6).',
-        defaultLabel: 'Same as body',
-    },
-    {
-        key: 'ui_font_id',
-        label: 'Links & buttons',
-        description: 'Navigation, links and buttons.',
-        defaultLabel: 'Same as body',
-    },
-];
 
 const previewTexts: Record<string, string> = {
     sd: 'سنڌ جي تهذيب پنج هزار سال پراڻي آهي',
@@ -57,14 +38,14 @@ const previewTexts: Record<string, string> = {
     en: 'The Land of Seven Rivers',
 };
 
-function FontPreview({ font, text, isRtl }: { font: LibraryFont; text: string; isRtl: boolean }) {
+function FontPreview({ font, text, isRtl, label }: { font: LibraryFont; text: string; isRtl: boolean; label: string }) {
     // The @font-face rule and the rule that uses it ship together, so the preview never flashes.
     const id = `font-preview-${useId().replace(/:/g, '')}`;
 
     return (
         <div className="space-y-1 rounded-md border bg-muted/30 px-4 py-3">
             <style>{`${font.css_rule ?? ''}\n#${id}{font-family:${JSON.stringify(font.family_name)},serif}`}</style>
-            <p className="text-[10px] tracking-wide text-muted-foreground uppercase">Preview</p>
+            <p className="text-[10px] tracking-wide text-muted-foreground uppercase">{label}</p>
             <p id={id} dir={isRtl ? 'rtl' : 'ltr'} className="text-2xl leading-[2]">
                 {text}
             </p>
@@ -73,6 +54,27 @@ function FontPreview({ font, text, isRtl }: { font: LibraryFont; text: string; i
 }
 
 export default function FontSettingsModal({ languages, availableFonts = [] }: Props) {
+    const { t } = useTranslation();
+    const roles: { key: FontRole; label: string; description: string; defaultLabel: string }[] = [
+        {
+            key: 'body_font_id',
+            label: t('fonts.roles.body', 'Body'),
+            description: t('fonts.roles.body_help', 'Paragraphs and all running text. Everything else falls back to this.'),
+            defaultLabel: t('fonts.roles.body_default', 'Default font for this script'),
+        },
+        {
+            key: 'heading_font_id',
+            label: t('fonts.roles.heading', 'Headings'),
+            description: t('fonts.roles.heading_help', 'Page titles and section headings (h1–h6).'),
+            defaultLabel: t('fonts.roles.same_as_body', 'Same as body'),
+        },
+        {
+            key: 'ui_font_id',
+            label: t('fonts.roles.ui', 'Links & buttons'),
+            description: t('fonts.roles.ui_help', 'Navigation, links and buttons.'),
+            defaultLabel: t('fonts.roles.same_as_body', 'Same as body'),
+        },
+    ];
     const [isOpen, setIsOpen] = useState(false);
     const frontendLanguages = languages.filter((language) => language.is_frontend_active);
 
@@ -120,10 +122,10 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
         put(route('admin.languages.font-settings.update', language.id), {
             preserveScroll: true,
             onSuccess: () => {
-                toast.success(`Fonts saved for ${language.name}`);
+                toast.success(t('fonts.saved', 'Fonts saved for :language').replace(':language', language.name));
                 setIsOpen(false);
             },
-            onError: () => toast.error('Could not save the font settings'),
+            onError: () => toast.error(t('fonts.save_failed', 'Could not save the font settings')),
         });
     };
 
@@ -132,7 +134,7 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8 w-8 p-0" title="Frontend font settings" aria-label="Frontend font settings">
+                <Button variant="outline" size="sm" className="h-8 w-8 p-0" title={t('fonts.settings', 'Frontend font settings')} aria-label={t('fonts.settings', 'Frontend font settings')}>
                     <Settings className="h-4 w-4" />
                 </Button>
             </DialogTrigger>
@@ -140,20 +142,22 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <Type className="h-5 w-5" />
-                        Frontend fonts
+                        {t('fonts.title', 'Frontend fonts')}
                     </DialogTitle>
                     <DialogDescription>
-                        Choose up to three fonts per language. Anything left on its default follows the body font, and the body
-                        font falls back to a good default for the language's script.
+                        {t(
+                            'fonts.description',
+                            "Choose up to three fonts per language. Anything left on its default follows the body font, and the body font falls back to a good default for the language's script.",
+                        )}
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-6">
                     <div className="space-y-2">
-                        <Label htmlFor="font-language">Language</Label>
+                        <Label htmlFor="font-language">{t('fonts.language', 'Language')}</Label>
                         <Select value={languageId ? String(languageId) : ''} onValueChange={(value) => setLanguageId(Number(value))}>
                             <SelectTrigger id="font-language">
-                                <SelectValue placeholder="Choose a language" />
+                                <SelectValue placeholder={t('fonts.choose_language', 'Choose a language')} />
                             </SelectTrigger>
                             <SelectContent>
                                 {frontendLanguages.map((l) => (
@@ -162,7 +166,7 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
                                             <span>{l.flag_emoji}</span>
                                             <span>{l.name}</span>
                                             {l.is_rtl && <Badge variant="outline" className="text-xs">RTL</Badge>}
-                                            {l.is_frontend_default && <Badge variant="secondary" className="text-xs">Default</Badge>}
+                                            {l.is_frontend_default && <Badge variant="secondary" className="text-xs">{t('fonts.default_language', 'Default')}</Badge>}
                                         </span>
                                     </SelectItem>
                                 ))}
@@ -174,7 +178,7 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
                         <form onSubmit={submit} className="space-y-6">
                             {fonts.length === 0 && (
                                 <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                                    No fonts in the library yet. Add one under Appearance › Fonts.
+                                    {t('fonts.empty_library', 'No fonts in the library yet. Add one under Appearance › Fonts.')}
                                 </p>
                             )}
 
@@ -201,17 +205,17 @@ export default function FontSettingsModal({ languages, availableFonts = [] }: Pr
                                                 ))}
                                             </SelectContent>
                                         </Select>
-                                        {selected && <FontPreview font={selected} text={previewText} isRtl={isRtl} />}
+                                        {selected && <FontPreview font={selected} text={previewText} isRtl={isRtl} label={t('fonts.preview', 'Preview')} />}
                                     </div>
                                 );
                             })}
 
                             <div className="flex justify-end gap-2">
                                 <Button type="button" variant="outline" onClick={() => setIsOpen(false)}>
-                                    Cancel
+                                    {t('common.cancel', 'Cancel')}
                                 </Button>
                                 <Button type="submit" disabled={processing}>
-                                    {processing ? 'Saving…' : 'Save fonts'}
+                                    {processing ? t('common.saving', 'Saving…') : t('fonts.save', 'Save fonts')}
                                 </Button>
                             </div>
                         </form>

@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\MediaSettingsController;
 use App\Http\Controllers\Admin\PageBuilderContentController;
 use App\Http\Controllers\Admin\PermissionController;
+use App\Http\Controllers\Admin\SystemUpdateController;
 use App\Http\Controllers\Admin\TeamController;
 use App\Http\Controllers\Admin\TemplateController;
 use App\Http\Controllers\Admin\TranslationController;
@@ -320,6 +321,11 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         Route::patch('fonts/update-order', [FontController::class, 'updateOrder'])->name('fonts.update-order');
     }
     );
+
+    // Database updates (super admins only; checked in the controller)
+    Route::get('system/updates', [SystemUpdateController::class, 'index'])->name('system.updates')->middleware('password.confirm');
+    Route::post('system/updates/migrate', [SystemUpdateController::class, 'migrate'])->name('system.updates.migrate')->middleware('throttle:6,1');
+    Route::post('system/updates/seed', [SystemUpdateController::class, 'seed'])->name('system.updates.seed')->middleware('throttle:6,1');
 
     // Moved routes for auth protection
     Route::get('dashboard/monthly-stats', [DashboardController::class, 'getMonthlyStats'])->name('dashboard.monthly-stats')->middleware('permission:access-admin');
