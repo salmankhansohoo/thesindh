@@ -137,13 +137,16 @@ class RolePermissionSystemTest extends TestCase
 
     public function test_role_hierarchy()
     {
-        // Super Admin should have highest level
-        $superAdmin = CmsRole::where('name', 'Super Admin')->first();
-        $admin = CmsRole::where('name', 'Admin')->first();
-        $editor = CmsRole::where('name', 'Editor')->first();
+        // Rank decides who may manage whom (User::ROLE_RANKS, lower is more powerful).
+        $rankOf = function (string $slug) {
+            $user = User::factory()->create();
+            $user->assignRole($slug);
 
-        $this->assertEquals(1, $superAdmin->level);
-        $this->assertEquals(2, $admin->level);
-        $this->assertEquals(3, $editor->level);
+            return $user->rank();
+        };
+
+        $this->assertLessThan($rankOf('admin'), $rankOf('super-admin'));
+        $this->assertLessThan($rankOf('editor'), $rankOf('admin'));
+        $this->assertLessThan($rankOf('author'), $rankOf('editor'));
     }
 }

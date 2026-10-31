@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label'; // Assuming Label component exist
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"; // Assuming Shadcn UI Select
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { router } from '@inertiajs/react';
-import Modal from '@/components/ui/Modal'; // Corrected import casing
+import Modal from '@/components/ui/modal';
 import FileUploader from '@/components/ui/file-uploader';
 import { MediaFolder } from '@/types'; // Import MediaFolder type
 

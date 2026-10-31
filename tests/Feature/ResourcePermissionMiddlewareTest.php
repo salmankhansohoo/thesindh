@@ -87,7 +87,7 @@ class ResourcePermissionMiddlewareTest extends TestCase
 
         // Should be able to access create action
         $this->actingAs($user)
-            ->get(route('admin.content-manager.create', 'posts'))
+            ->get(route('admin.content-manager.collection.create', 'history'))
             ->assertStatus(200);
     }
 

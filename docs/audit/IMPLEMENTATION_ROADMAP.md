@@ -171,7 +171,15 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
 
 ### Phase 1: Reliability
 
-- [ ] 1.1 GitLab CI pipeline, route-name checker, casing setting, update the 16 outdated tests
+- [x] 1.1 `.gitlab-ci.yml`:
+  - blocking jobs: Pest tests and the production build
+  - report-only jobs: route names, TypeScript, ESLint (no `--fix`) and Pint, until the existing backlog is cleared
+  - not yet run on GitLab: no runner was available here, so the first pipeline will confirm the image setup
+- [x] 1.1 `php artisan app:check-route-names` lists every unknown `route()` name with file and line (31 call sites, fixed in 1.2)
+- [x] 1.1 Casing: `UploadMediaModal` imports `ui/modal` (0 casing errors; `forceConsistentCasingInFileNames` was already on)
+- [x] 1.1 The 12 outdated tests updated (admin URLs, profile fields, an existing route, rank-based hierarchy): **full suite 206 passed, 0 failed**
+- [x] 1.1 The 54 scratch scripts moved from `tests/` to `scripts/legacy-tests/`, and 3 stale `.bak` tests removed (on the `phase-0-hardening` branch; the shared folder keeps its copies until that branch is merged)
+- [ ] 1.1 The `.github/workflows` files are left in place (they don't run on GitLab); delete them if GitHub isn't used
 - [ ] 1.2 Broken screens (missing pages, 28 invalid route names, LanguageFiles crash, dashboard links)
 - [ ] 1.3 `PublishingService`: first publish date kept, override honoured, Archive status (L-01)
 - [ ] 1.4 Scheduler plus Hostinger cron (L-02)

@@ -1,0 +1,81 @@
+# CI for TheSindh.com: tests, build and code checks on every push and merge request.
+#
+# Blocking: PHP tests and the production build.
+# Reporting only (allow_failure) until the existing backlog is cleared: route names
+# (Phase 1.2), TypeScript and ESLint errors, and Pint style on files not yet touched.
+
+stages:
+  - test
+  - build
+
+variables:
+  COMPOSER_ALLOW_SUPERUSER: "1"
+  COMPOSER_NO_INTERACTION: "1"
+
+.php:
+  image: composer:2
+  before_script:
+    - apk add --no-cache libpng-dev libjpeg-turbo-dev freetype-dev libzip-dev icu-dev > /dev/null
+    - docker-php-ext-configure gd --with-jpeg --with-freetype > /dev/null
+    - docker-php-ext-install gd zip intl > /dev/null
+    - composer install --prefer-dist --no-progress
+    - cp .env.example .env
+    - php artisan key:generate
+  cache:
+    key: composer-$CI_COMMIT_REF_SLUG
+    paths:
+      - vendor/
+
+php-tests:
+  extends: .php
+  stage: test
+  script:
+    - ./vendor/bin/pest
+
+route-names:
+  extends: .php
+  stage: test
+  allow_failure: true
+  script:
+    - php artisan app:check-route-names
+
+pint:
+  extends: .php
+  stage: test
+  allow_failure: true
+  script:
+    - ./vendor/bin/pint --test
+
+.node:
+  image: node:22
+  before_script:
+    - npm ci --no-audit --no-fund
+  cache:
+    key: npm-$CI_COMMIT_REF_SLUG
+    paths:
+      - .npm/
+
+typescript:
+  extends: .node
+  stage: test
+  allow_failure: true
+  script:
+    - npx tsc --noEmit
+
+eslint:
+  extends: .node
+  stage: test
+  allow_failure: true
+  script:
+    # Report only: the repository's "lint" script would rewrite files with --fix.
+    - npx eslint resources/js
+
+build:
+  extends: .node
+  stage: build
+  script:
+    - npm run build
+  artifacts:
+    paths:
+      - public/build/
+    expire_in: 1 week
