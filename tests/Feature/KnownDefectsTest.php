@@ -158,7 +158,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s01_contributors_cannot_publish_when_creating(): void
     {
-        $this->knownDefect('S-01', '0.5');
 
         $this->actingAs($this->userWithRole('contributor'))
             ->post($this->collectionUrl('history'), ['status' => 'published', 'title' => 'Unreviewed']);
@@ -168,7 +167,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s01_contributors_cannot_publish_with_toggle_or_bulk_actions(): void
     {
-        $this->knownDefect('S-01', '0.5');
 
         $contributor = $this->userWithRole('contributor');
         $id = $this->createEntry('history', ['status' => 'draft', 'published_at' => null, 'created_by' => $contributor->id]);
@@ -181,7 +179,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s01_authors_cannot_edit_other_peoples_entries(): void
     {
-        $this->knownDefect('S-01', '0.5');
 
         $owner = $this->userWithRole('author');
         $id = $this->createEntry('history', ['title' => 'Original', 'created_by' => $owner->id]);
@@ -195,7 +192,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s01_authors_cannot_delete_other_peoples_entries(): void
     {
-        $this->knownDefect('S-01', '0.5');
 
         $id = $this->createEntry('history', ['created_by' => $this->userWithRole('author')->id]);
         $other = $this->userWithRole('author');
@@ -209,7 +205,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_n01_resetting_roles_to_defaults_keeps_contributors_from_publishing(): void
     {
-        $this->knownDefect('N-01', '0.5');
 
         // Admin › Database updates › "Roles & permissions" runs this same seeder.
         $this->artisan('db:seed', ['--class' => 'RolePermissionSeeder']);

@@ -194,6 +194,8 @@ interface Props {
   entryTranslations?: Record<string, Record<string, string>>;
   collection_allow_comments?: boolean;
   entry_supports_comments_override?: boolean;
+  /** What the current user may do with this entry (checked again on the server). */
+  abilities?: { create: boolean; publish: boolean; update: boolean; delete: boolean; forceDelete: boolean };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   auth: any;
 }
@@ -231,7 +233,11 @@ export default function EditContentManager({
   entryTranslations = {},
   collection_allow_comments = true,
   entry_supports_comments_override = false,
+  abilities,
 }: Props) {
+  // Without publish rights the entry keeps its status: one Save button, no Publish/Unpublish.
+  const canPublish = abilities?.publish ?? true;
+  const canDelete = abilities?.delete ?? true;
   const initialFeaturedUrl = pickEntryFeaturedImageUrl(entry);
   const [formData, setFormData] = useState<Record<string, unknown>>({
     ...entry,
@@ -431,7 +437,8 @@ export default function EditContentManager({
     setManualSlug(slug);
   };
 
-  const handleSubmit = (status: 'draft' | 'published') => {
+  const handleSubmit = (requestedStatus: 'draft' | 'published') => {
+    const status = canPublish ? requestedStatus : (entry.status as 'draft' | 'published');
     setIsSubmitting(true);
 
     const submitData = {
@@ -457,7 +464,7 @@ export default function EditContentManager({
         let message = 'Saved successfully!';
         if (isPublishing) message = 'Published successfully!';
         if (isUpdating) message = 'Updated successfully!';
-        if (status === 'draft') message = 'Draft saved successfully!';
+        if (status === 'draft') message = canPublish ? 'Draft saved successfully!' : 'Draft saved. An editor will review and publish it.';
 
         toast.success(message);
       },
@@ -1234,56 +1241,73 @@ export default function EditContentManager({
               </div>
               
               <div className="flex items-center gap-2">
-                {entry.status === 'published' ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleSubmit('draft')}
-                    disabled={isSubmitting}
-                    className="flex-1 h-8 text-xs font-medium bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200"
-                  >
-                    <Save className="h-3 w-3 mr-1" />
-                    <span className="hidden sm:inline">Draft</span>
-                    <span className="sm:hidden">Draft</span>
-                  </Button>
+                {canPublish ? (
+                  <>
+                    {entry.status === 'published' ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleSubmit('draft')}
+                        disabled={isSubmitting}
+                        className="flex-1 h-8 text-xs font-medium bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200"
+                      >
+                        <Save className="h-3 w-3 mr-1" />
+                        <span className="hidden sm:inline">Draft</span>
+                        <span className="sm:hidden">Draft</span>
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleSubmit('draft')}
+                        disabled={isSubmitting}
+                        className="flex-1 h-8 text-xs font-medium bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200"
+                      >
+                        <Save className="h-3 w-3 mr-1" />
+                        <span className="hidden sm:inline">Save Draft</span>
+                        <span className="sm:hidden">Save</span>
+                      </Button>
+                    )}
+                    
+                    {entry.status === 'draft' ? (
+                      <Button
+                        size="sm"
+                        onClick={() => handleSubmit('published')}
+                        disabled={isSubmitting}
+                        className="flex-1 h-8 text-xs font-medium transition-all duration-200"
+                      >
+                        <Eye className="h-3 w-3 mr-1" />
+                        <span className="hidden sm:inline">Publish</span>
+                        <span className="sm:hidden">Publish</span>
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        onClick={() => handleSubmit('published')}
+                        disabled={isSubmitting}
+                        className="flex-1 h-8 text-xs font-medium transition-all duration-200"
+                      >
+                        <Save className="h-3 w-3 mr-1" />
+                        <span className="hidden sm:inline">Update</span>
+                        <span className="sm:hidden">Update</span>
+                      </Button>
+                    )}
+                  </>
                 ) : (
                   <Button
-                    variant="outline"
                     size="sm"
-                    onClick={() => handleSubmit('draft')}
-                    disabled={isSubmitting}
-                    className="flex-1 h-8 text-xs font-medium bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-200"
-                  >
-                    <Save className="h-3 w-3 mr-1" />
-                    <span className="hidden sm:inline">Save Draft</span>
-                    <span className="sm:hidden">Save</span>
-                  </Button>
-                )}
-                
-                {entry.status === 'draft' ? (
-                  <Button
-                    size="sm"
-                    onClick={() => handleSubmit('published')}
+                    onClick={() => handleSubmit(entry.status as 'draft' | 'published')}
                     disabled={isSubmitting}
                     className="flex-1 h-8 text-xs font-medium transition-all duration-200"
                   >
-                    <Eye className="h-3 w-3 mr-1" />
-                    <span className="hidden sm:inline">Publish</span>
-                    <span className="sm:hidden">Publish</span>
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    onClick={() => handleSubmit('published')}
-                    disabled={isSubmitting}
-                    className="flex-1 h-8 text-xs font-medium transition-all duration-200"
-                  >
                     <Save className="h-3 w-3 mr-1" />
-                    <span className="hidden sm:inline">Update</span>
-                    <span className="sm:hidden">Update</span>
+                    Save
                   </Button>
                 )}
               </div>
+              {!canPublish && entry.status === 'draft' && (
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">An editor will review and publish this entry.</p>
+              )}
             </div>
 
             {/* Information Card - Modern */}
@@ -1306,6 +1330,7 @@ export default function EditContentManager({
                   <Select
                     value={formData.status as string}
                     onValueChange={(value) => handleFieldChange('status', value)}
+                    disabled={!canPublish}
                   >
                     <SelectTrigger className="mt-1 h-7 text-xs border-slate-200 dark:border-slate-600">
                       <SelectValue />
@@ -1485,22 +1510,24 @@ export default function EditContentManager({
             </div>
 
             {/* Delete Action - Modern */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-              <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 uppercase tracking-wide">Danger Zone</h3>
+            {canDelete && (
+              <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 uppercase tracking-wide">Danger Zone</h3>
+                </div>
+                <div className="p-3 sm:p-4">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setShowDeleteDialog(true)}
+                    className="w-full h-8 text-xs font-medium"
+                  >
+                    <Trash2 className="h-3 w-3 mr-1" />
+                    Delete Entry
+                  </Button>
+                </div>
               </div>
-              <div className="p-3 sm:p-4">
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setShowDeleteDialog(true)}
-                  className="w-full h-8 text-xs font-medium"
-                >
-                  <Trash2 className="h-3 w-3 mr-1" />
-                  Delete Entry
-                </Button>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Main Content - Modern */}
@@ -1663,14 +1690,16 @@ export default function EditContentManager({
         {/* Mobile Floating Action Button */}
         <div className="lg:hidden fixed bottom-6 right-6 z-50">
           <div className="flex flex-col gap-3">
-            <Button
-              size="lg"
-              onClick={() => handleSubmit('published')}
-              disabled={isSubmitting}
-              className="h-14 w-14 rounded-full shadow-lg bg-purple-600 hover:bg-purple-700"
-            >
-              <Eye className="h-6 w-6" />
-            </Button>
+            {canPublish && (
+              <Button
+                size="lg"
+                onClick={() => handleSubmit('published')}
+                disabled={isSubmitting}
+                className="h-14 w-14 rounded-full shadow-lg bg-purple-600 hover:bg-purple-700"
+              >
+                <Eye className="h-6 w-6" />
+              </Button>
+            )}
             <Button
               variant="outline"
               size="lg"
@@ -1698,49 +1727,63 @@ export default function EditContentManager({
         {/* Mobile Action Sheet */}
         <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 p-4">
           <div className="flex items-center gap-3">
-            {entry.status === 'published' ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleSubmit('draft')}
-                disabled={isSubmitting}
-                className="flex-1 h-11 font-medium"
-              >
-                <Save className="h-4 w-4 mr-2" />
-                Draft
-              </Button>
+            {canPublish ? (
+              <>
+                {entry.status === 'published' ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleSubmit('draft')}
+                    disabled={isSubmitting}
+                    className="flex-1 h-11 font-medium"
+                  >
+                    <Save className="h-4 w-4 mr-2" />
+                    Draft
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleSubmit('draft')}
+                    disabled={isSubmitting}
+                    className="flex-1 h-11 font-medium"
+                  >
+                    <Save className="h-4 w-4 mr-2" />
+                    Save Draft
+                  </Button>
+                )}
+                
+                {entry.status === 'draft' ? (
+                  <Button
+                    size="sm"
+                    onClick={() => handleSubmit('published')}
+                    disabled={isSubmitting}
+                    className="flex-1 h-11 font-medium"
+                  >
+                    <Eye className="h-4 w-4 mr-2" />
+                    Publish
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    onClick={() => handleSubmit('published')}
+                    disabled={isSubmitting}
+                    className="flex-1 h-11 font-medium"
+                  >
+                    <Save className="h-4 w-4 mr-2" />
+                    Update
+                  </Button>
+                )}
+              </>
             ) : (
               <Button
-                variant="outline"
                 size="sm"
-                onClick={() => handleSubmit('draft')}
+                onClick={() => handleSubmit(entry.status as 'draft' | 'published')}
                 disabled={isSubmitting}
                 className="flex-1 h-11 font-medium"
               >
                 <Save className="h-4 w-4 mr-2" />
-                Save Draft
-              </Button>
-            )}
-            
-            {entry.status === 'draft' ? (
-              <Button
-                size="sm"
-                onClick={() => handleSubmit('published')}
-                disabled={isSubmitting}
-                className="flex-1 h-11 font-medium"
-              >
-                <Eye className="h-4 w-4 mr-2" />
-                Publish
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                onClick={() => handleSubmit('published')}
-                disabled={isSubmitting}
-                className="flex-1 h-11 font-medium"
-              >
-                <Save className="h-4 w-4 mr-2" />
-                Update
+                Save
               </Button>
             )}
             {contentType.pagebuilder_enabled && (

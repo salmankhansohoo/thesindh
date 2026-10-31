@@ -87,6 +87,8 @@ interface Props {
   per_page?: number;
   tabCounts: TabCounts;
   contentTypes: any; // Add this for sidebar
+  /** What the current user may do in this collection (checked again on the server). */
+  abilities?: { create: boolean; publish: boolean; forceDelete: boolean };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   auth: any;
 }
@@ -151,7 +153,9 @@ type BulkAction = {
   icon?: React.ReactNode;
 };
 
-export default function ContentManagerIndex({ contentType, entries, pagination, search, category, tag, per_page = 10, tabCounts, contentTypes, auth }: Props) {
+export default function ContentManagerIndex({ contentType, entries, pagination, search, category, tag, per_page = 10, tabCounts, contentTypes, abilities, auth }: Props) {
+  const canPublish = abilities?.publish ?? true;
+  const canForceDelete = abilities?.forceDelete ?? true;
   const getInitialTab = () => {
     if (typeof window !== 'undefined') {
       const urlTab = new URLSearchParams(window.location.search).get('tab');
@@ -263,6 +267,7 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
       label: 'Featured',
       render: (row: any) => (
         <button
+          disabled={!canPublish}
           onClick={(e) => {
             e.stopPropagation();
             router.patch(route('admin.content-manager.collection.toggle-featured', [contentType.api_id, row.id]), {}, { preserveScroll: true });
@@ -445,14 +450,14 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
         },
         className: 'text-blue-600',
       });
-      actions.push({
+      if (canPublish) actions.push({
         label: row.status === 'published' ? 'Draft' : 'Publish',
         icon: row.status === 'published'
           ? <FileMinus className="h-4 w-4 mr-2 text-yellow-600" />
           : <FileCheck className="h-4 w-4 mr-2 text-green-600" />, 
         onClick: () => router.patch(route('admin.content-manager.collection.toggle-published', [contentType.api_id, row.id]), {}, { preserveScroll: true }),
       });
-      actions.push({
+      if (canPublish) actions.push({
         label: row.is_featured ? 'Unfeature' : 'Feature',
         icon: <Star className={`h-4 w-4 mr-2 ${row.is_featured ? 'text-yellow-500 fill-current' : 'text-gray-400'}`} />, 
         onClick: () => router.patch(route('admin.content-manager.collection.toggle-featured', [contentType.api_id, row.id]), {}, { preserveScroll: true }),
@@ -477,7 +482,7 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
         icon: <RotateCcw className="h-4 w-4 mr-2 text-blue-600" />, 
         onClick: () => router.post(route('admin.content-manager.collection.restore', [contentType.api_id, row.id]), { tab: filters.tab }, { preserveScroll: true }),
       });
-      actions.push({
+      if (canForceDelete) actions.push({
         label: 'Delete Permanently',
         icon: <Trash2 className="h-4 w-4 mr-2 text-red-600" />, 
         onClick: () => router.delete(route('admin.content-manager.collection.destroy', [contentType.api_id, row.id]), { preserveScroll: true }),
@@ -487,7 +492,7 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
     return actions;
   };
 
-  // Bulk actions (show Delete Permanently only in Trash tab)
+  // Bulk actions (show Delete Permanently only in Trash tab), limited to what the user may do
   const bulkActions = (() => {
     if (filters.tab === 'trash') {
       return [
@@ -547,7 +552,7 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
         },
       ];
     }
-  })();
+  })().filter((action) => (canPublish || !['publish', 'draft'].includes(action.value)) && (canForceDelete || action.value !== 'delete_permanently'));
 
   // Handlers
   const handleTabChange = (tab: string) => {

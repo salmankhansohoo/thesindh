@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\User;
 use App\Models\Permission;
 use App\Models\Team;
+use App\Policies\ContentEntryPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 
@@ -25,6 +26,11 @@ class AuthorizationServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerPolicies();
+
+        // Content entries are table rows, not models, so their abilities are named gates.
+        foreach (['create', 'update', 'publish', 'delete', 'forceDelete', 'updateSingle', 'manageCollection', 'manageTaxonomy'] as $ability) {
+            Gate::define("content.{$ability}", [ContentEntryPolicy::class, $ability]);
+        }
 
         // Define a gate for checking permissions
         Gate::define('permission', function (User $user, string $permission, Team $team = null) {

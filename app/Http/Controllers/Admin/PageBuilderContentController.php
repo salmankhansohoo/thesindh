@@ -16,6 +16,14 @@ use Inertia\Response;
 class PageBuilderContentController extends Controller
 {
     /**
+     * Page-builder layouts are edited by people who can publish (editors and above).
+     */
+    public function __construct()
+    {
+        $this->middleware('permission:publish-posts')->except(['index', 'show']);
+    }
+
+    /**
      * Display a listing of page builder content entries.
      */
     public function index(Request $request, ContentType $contentType): Response

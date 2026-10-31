@@ -9,6 +9,14 @@ use Inertia\Inertia;
 
 class PageBuilderController extends Controller
 {
+    /**
+     * Page-builder layouts are edited by people who can publish (editors and above).
+     */
+    public function __construct()
+    {
+        $this->middleware('permission:publish-posts')->except(['index', 'show']);
+    }
+
     public function index()
     {
         return PageBuilderData::all();

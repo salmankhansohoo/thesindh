@@ -209,10 +209,11 @@ class ContentLifecycleTest extends TestCase
 
     public function test_deleting_a_trashed_entry_removes_it_permanently(): void
     {
-        $editor = $this->userWithRole('editor');
         $id = $this->createEntry('history', ['deleted_at' => now()]);
 
-        $this->actingAs($editor)->delete($this->collectionUrl('history', "/{$id}"));
+        // Since milestone 0.5 only admins (manage-content-types) may delete permanently.
+        $this->actingAs($this->userWithRole('editor'))->delete($this->collectionUrl('history', "/{$id}"))->assertForbidden();
+        $this->actingAs($this->userWithRole('admin'))->delete($this->collectionUrl('history', "/{$id}"));
 
         expect($this->entry('history', $id))->toBeNull();
     }

@@ -116,7 +116,8 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 
 | ID | Status | Re-check evidence (31 Oct) |
 |---|---|---|
-| S-01 | Open | 0 authorization calls in `ContentManagerController`; DB unchanged |
+| S-01 | **Fixed (0.5)** | `ContentEntryPolicy` enforced on every content action; non-publishers can't publish, unpublish or touch others' entries; permanent delete is admin-only |
+| N-01 | **Fixed (0.5)** | Seeder defaults match the policy; a seeder-matrix test guards the Database Updates role reset |
 | S-02 | Open | `UserController::update` unchanged |
 | S-03 | Open | `ChatController` unchanged |
 | S-04 | **Fixed (0.3)** | One shared rule (`PublicEntryVisibility`) on every public path: pages, home, links, sitemaps, API. The public API returns public columns only. Two unreachable API routes fixed. |

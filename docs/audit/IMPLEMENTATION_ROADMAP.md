@@ -96,12 +96,22 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
 - [ ] Note: the local Herd server serves files under `storage/app/public` directly, bypassing the app (local only; production routes everything through the app via the root `.htaccess`)
 
 **0.5 Content authorization**
-- [ ] S-01: content policy (create, edit own or all, publish, delete, restore, permanent delete)
-- [ ] S-01: enforced on every collection, single, bulk and page-builder action
-- [ ] S-01: drafts forced for users without publish rights
-- [ ] N-01: `RolePermissionSeeder` defaults match the policy, with a seeder-matrix test
-- [ ] Interim role-to-action matrix approved by the owner
-- [ ] Tests: S-01, N-01 known-defect tests enabled
+- [x] S-01: content policy `App\Policies\ContentEntryPolicy` (create, edit own or all, publish, delete/restore, permanent delete, single pages, collection settings, categories and tags), registered as `content.*` gates
+- [x] S-01: enforced on every routed content action: create, quick create, store, edit, update, delete, restore, publish toggle, feature toggle, comments default, bulk actions (every selected entry checked), duplicate, single pages, categories, tags
+- [x] S-01: page-builder write actions need `publish-posts`
+- [x] S-01: without publish rights, new entries are saved as drafts and edits keep the entry's status and publish date; the user is told why
+- [x] S-01: duplicates (single and bulk) are drafts owned by whoever copied them; unknown bulk actions are rejected
+- [x] S-01: editor and list screens receive `abilities` and hide Publish/Unpublish, Feature, Delete and Delete permanently when not allowed
+- [x] N-01: `RolePermissionSeeder` defaults already match the policy; a seeder-matrix test now guards it
+- [x] Interim role-to-action matrix applied (documented in `ContentEntryPolicy`); owner may adjust it in Phase 2:
+  - Editor: edit/publish any entry, no permanent delete
+  - Author: own entries
+  - Contributor: own drafts only
+- [x] Tests: S-01, N-01 known-defect tests enabled; 13 new tests in `ContentAuthorizationTest`; the permanent-delete characterisation test updated (editors now get 403)
+- [x] Checked in the running app as Super Admin: create and publish still work, invalid bulk action refused (temporary entries removed)
+- [ ] Rebuild frontend assets so the hidden buttons reach the browser (left for the next normal build, to avoid mixing in the other session's unfinished frontend work)
+- [ ] Not visually checked as a Contributor (no Contributor sign-in available; behaviour covered by HTTP tests)
+- [ ] List screen still shows Move to Trash on other people's entries for authors (the server refuses it); per-row abilities come with Phase 2
 
 **0.6 User and role safety**
 - [ ] S-07: one `isSuperAdmin()` plus `Gate::before`; remove `id === 1` checks (including `SystemUpdateController`, `DashboardController`)
@@ -273,7 +283,8 @@ Phase 1  Reliability & quick UX/SEO wins (corrective) ─┤──▶ Phase 2  R
 | 0.2 | Done (31 Oct, not committed) | D-01, D-02, D-03, D-05, D-06 fixed; see the details below. D-04 (MySQL `MODIFY` on every save) is still open. |
 | 0.3 | Done (31 Oct, not committed) | S-04 fixed; see the progress checklist |
 | 0.4 | Done (31 Oct) | B-01 and S-08 fixed; see the progress checklist |
-| 0.5 – 0.9 | Not started | |
+| 0.5 | Done (31 Oct) | S-01 and N-01 fixed; see the progress checklist |
+| 0.6 – 0.9 | Not started | |
 
 **Milestone 0.2 details:**
 - **One system-column list.** `ContentType::SYSTEM_COLUMNS` now includes `is_featured`, `view_count` and `comments_override`. Every new content table gets them, with indexes.

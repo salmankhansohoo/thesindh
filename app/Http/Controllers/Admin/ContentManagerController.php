@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -27,6 +28,30 @@ use Inertia\Response;
 
 class ContentManagerController extends Controller
 {
+    /**
+     * Stop with 403 unless the current user may do this (rules in ContentEntryPolicy).
+     */
+    private function authorizeContent(string $ability, ContentType $contentType, mixed ...$arguments): void
+    {
+        Gate::authorize("content.{$ability}", [$contentType, ...$arguments]);
+    }
+
+    /**
+     * What the current user may do in this collection, for showing or hiding actions in the UI.
+     *
+     * @return array<string, bool>
+     */
+    private function contentAbilities(ContentType $contentType, ?object $entry = null): array
+    {
+        return [
+            'create' => Gate::allows('content.create', [$contentType]),
+            'publish' => Gate::allows('content.publish', [$contentType]),
+            'update' => $entry ? Gate::allows('content.update', [$contentType, $entry]) : false,
+            'delete' => $entry ? Gate::allows('content.delete', [$contentType, $entry]) : false,
+            'forceDelete' => Gate::allows('content.forceDelete', [$contentType]),
+        ];
+    }
+
     /**
      * Show the Content Manager main page (all content types, not per content type)
      */
@@ -820,6 +845,8 @@ class ContentManagerController extends Controller
      */
     public function categories(ContentType $contentType): Response
     {
+        $this->authorizeContent('manageTaxonomy', $contentType, 'view', 'categories');
+
         if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
@@ -889,6 +916,8 @@ class ContentManagerController extends Controller
      */
     public function createCategory(ContentType $contentType): Response
     {
+        $this->authorizeContent('manageTaxonomy', $contentType, 'create', 'categories');
+
         if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
@@ -916,6 +945,8 @@ class ContentManagerController extends Controller
      */
     public function storeCategory(Request $request, ContentType $contentType)
     {
+        $this->authorizeContent('manageTaxonomy', $contentType, 'create', 'categories');
+
         if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
@@ -950,6 +981,8 @@ class ContentManagerController extends Controller
      */
     public function editCategory(ContentType $contentType, Category $category): Response
     {
+        $this->authorizeContent('manageTaxonomy', $contentType, 'edit', 'categories');
+
         if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
@@ -988,6 +1021,8 @@ class ContentManagerController extends Controller
      */
     public function updateCategory(Request $request, ContentType $contentType, Category $category)
     {
+        $this->authorizeContent('manageTaxonomy', $contentType, 'edit', 'categories');
+
         if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
@@ -1021,6 +1056,8 @@ class ContentManagerController extends Controller
      */
     public function destroyCategory(ContentType $contentType, Category $category)
     {
+        $this->authorizeContent('manageTaxonomy', $contentType, 'delete', 'categories');
+
         if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
@@ -1038,6 +1075,8 @@ class ContentManagerController extends Controller
      */
     public function tags(ContentType $contentType): Response
     {
+        $this->authorizeContent('manageTaxonomy', $contentType, 'view', 'tags');
+
         if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
@@ -1107,6 +1146,8 @@ class ContentManagerController extends Controller
      */
     public function createTag(ContentType $contentType): Response
     {
+        $this->authorizeContent('manageTaxonomy', $contentType, 'create', 'tags');
+
         if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
@@ -1134,6 +1175,8 @@ class ContentManagerController extends Controller
      */
     public function storeTag(Request $request, ContentType $contentType)
     {
+        $this->authorizeContent('manageTaxonomy', $contentType, 'create', 'tags');
+
         if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
@@ -1168,6 +1211,8 @@ class ContentManagerController extends Controller
      */
     public function editTag(ContentType $contentType, Tag $tag): Response
     {
+        $this->authorizeContent('manageTaxonomy', $contentType, 'edit', 'tags');
+
         if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
@@ -1206,6 +1251,8 @@ class ContentManagerController extends Controller
      */
     public function updateTag(Request $request, ContentType $contentType, Tag $tag)
     {
+        $this->authorizeContent('manageTaxonomy', $contentType, 'edit', 'tags');
+
         if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
@@ -1239,6 +1286,8 @@ class ContentManagerController extends Controller
      */
     public function destroyTag(ContentType $contentType, Tag $tag)
     {
+        $this->authorizeContent('manageTaxonomy', $contentType, 'delete', 'tags');
+
         if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
@@ -1368,6 +1417,7 @@ class ContentManagerController extends Controller
         $trashCount = DB::table($contentType->table_name)->whereNotNull('deleted_at')->count();
 
         return Inertia::render('Admin/ContentManager/IndexCMS', [
+            'abilities' => $this->contentAbilities($contentType),
             'contentType' => [
                 'id' => $contentType->id,
                 'name' => $contentType->name,
@@ -1418,6 +1468,7 @@ class ContentManagerController extends Controller
     public function collectionCreate(Request $request, $api_id): Response
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        $this->authorizeContent('create', $contentType);
         $fields = $contentType->contentTypeFields()->orderBy('order')->get();
 
         $categories = [];
@@ -1444,6 +1495,7 @@ class ContentManagerController extends Controller
     public function collectionQuickStore(Request $request, string $api_id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        $this->authorizeContent('create', $contentType);
 
         if (! Schema::hasTable($contentType->table_name)) {
             return back()->withErrors(['error' => 'Content table does not exist yet for this type.']);
@@ -1578,6 +1630,7 @@ class ContentManagerController extends Controller
     public function collectionStore(Request $request, $api_id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        $this->authorizeContent('create', $contentType);
 
         $fields = $contentType->contentTypeFields()->with('contentType')->get();
         $rules = ['status' => 'required|in:draft,published'];
@@ -1605,6 +1658,12 @@ class ContentManagerController extends Controller
 
         $data = $validator->validated();
         $status = $data['status'];
+
+        // Without publish rights, a new entry is always saved as a draft for an editor to publish.
+        $savedAsDraft = $status === 'published' && Gate::denies('content.publish', [$contentType]);
+        if ($savedAsDraft) {
+            $status = 'draft';
+        }
         unset($data['status']);
 
         // Handle slug generation if not provided
@@ -1695,7 +1754,9 @@ class ContentManagerController extends Controller
             DB::commit();
 
             return redirect()->route('admin.content-manager.collection.index', $api_id)
-                ->with('success', ucfirst($contentType->singular_name).' created successfully!');
+                ->with('success', ucfirst($contentType->singular_name).($savedAsDraft
+                    ? ' saved as a draft. An editor needs to publish it.'
+                    : ' created successfully!'));
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -1789,9 +1850,12 @@ class ContentManagerController extends Controller
             abort(404);
         }
 
+        $this->authorizeContent('update', $contentType, $entry);
+
         return Inertia::render('Admin/ContentManager/Edit', array_merge([
             'contentType' => $contentType,
             'entry' => (array) $entry,
+            'abilities' => $this->contentAbilities($contentType, $entry),
             'fields' => $fields,
             'container_settings' => $contentType->container_settings ?? [],
             'categories' => $categories,
@@ -1814,6 +1878,8 @@ class ContentManagerController extends Controller
         if (! $entry) {
             abort(404, 'Entry not found');
         }
+
+        $this->authorizeContent('update', $contentType, $entry);
 
         $fields = $contentType->contentTypeFields()->with('contentType')->get();
         $rules = [
@@ -1860,6 +1926,12 @@ class ContentManagerController extends Controller
         $data = $validator->validated();
         $status = $data['status'];
         unset($data['status']);
+
+        // Without publish rights the entry keeps its current status (and publish date).
+        $statusKept = $status !== $entry->status && Gate::denies('content.publish', [$contentType]);
+        if ($statusKept) {
+            $status = $entry->status;
+        }
 
         $commentsOverrideInput = $data['comments_override'] ?? 'inherit';
         unset($data['comments_override']);
@@ -1978,7 +2050,9 @@ class ContentManagerController extends Controller
 
             return redirect()
                 ->route('admin.content-manager.collection.edit', [$api_id, $id])
-                ->with('success', ucfirst($contentType->singular_name).' updated successfully!');
+                ->with('success', ucfirst($contentType->singular_name).($statusKept
+                    ? ' saved. Its status was left as '.$entry->status.' because only editors can publish or unpublish.'
+                    : ' updated successfully!'));
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -2000,6 +2074,12 @@ class ContentManagerController extends Controller
         if (! $entry) {
             abort(404, 'Entry not found');
         }
+
+        // A trashed entry is deleted for good on the second delete.
+        $isTrashed = isset($entry->deleted_at) && $entry->deleted_at;
+        $isTrashed
+            ? $this->authorizeContent('forceDelete', $contentType)
+            : $this->authorizeContent('delete', $contentType, $entry);
 
         try {
             if (isset($entry->deleted_at) && $entry->deleted_at) {
@@ -2034,6 +2114,8 @@ class ContentManagerController extends Controller
             abort(404);
         }
 
+        $this->authorizeContent('publish', $contentType);
+
         $newStatus = $entry->status === 'published' ? 'draft' : 'published';
         DB::table($contentType->table_name)->where('id', $id)->update(['status' => $newStatus]);
 
@@ -2052,6 +2134,8 @@ class ContentManagerController extends Controller
             abort(404);
         }
 
+        $this->authorizeContent('publish', $contentType);
+
         $newStatus = ! $entry->is_featured;
         DB::table($contentType->table_name)->where('id', $id)->update(['is_featured' => $newStatus]);
 
@@ -2064,6 +2148,7 @@ class ContentManagerController extends Controller
     public function collectionPatchAllowComments(Request $request, string $api_id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        $this->authorizeContent('manageCollection', $contentType);
         $validated = $request->validate([
             'allow_comments' => 'required|boolean',
         ]);
@@ -2082,11 +2167,21 @@ class ContentManagerController extends Controller
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
         $action = $request->input('action');
-        $entryIds = $request->input('entries', []);
+        $entryIds = array_values(array_filter((array) $request->input('entries', []), 'is_numeric'));
 
         if (empty($entryIds)) {
             return redirect()->back()->with('error', 'No entries selected.');
         }
+
+        // Every selected entry must be allowed, or nothing happens.
+        $selected = DB::table($contentType->table_name)->whereIn('id', $entryIds)->get();
+        match ($action) {
+            'delete', 'restore' => $selected->each(fn ($entry) => $this->authorizeContent('delete', $contentType, $entry)),
+            'publish', 'draft' => $this->authorizeContent('publish', $contentType),
+            'duplicate' => $this->authorizeContent('create', $contentType),
+            'delete_permanently' => $this->authorizeContent('forceDelete', $contentType),
+            default => abort(422, 'Unknown bulk action.'),
+        };
 
         switch ($action) {
             case 'delete':
@@ -2116,7 +2211,7 @@ class ContentManagerController extends Controller
 
                 foreach ($entries as $entry) {
                     $data = (array) $entry;
-                    unset($data['id']); // Remove the primary key
+                    unset($data['id'], $data['deleted_at']); // Remove the primary key
 
                     // Optionally, modify fields to indicate duplication
                     if (isset($data['title'])) {
@@ -2125,6 +2220,17 @@ class ContentManagerController extends Controller
                     if (isset($data['slug'])) {
                         $data['slug'] .= '-copy-'.uniqid();
                     }
+
+                    // A copy is a new draft owned by whoever made it.
+                    $data = array_merge($data, array_intersect_key([
+                        'status' => 'draft',
+                        'published_at' => null,
+                        'published_by' => null,
+                        'is_featured' => false,
+                        'view_count' => 0,
+                        'created_by' => Auth::id(),
+                        'updated_by' => Auth::id(),
+                    ], $data));
 
                     $data['created_at'] = now();
                     $data['updated_at'] = now();
@@ -2147,6 +2253,9 @@ class ContentManagerController extends Controller
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
 
+        $entry = DB::table($contentType->table_name)->find($id) ?? abort(404, 'Entry not found');
+        $this->authorizeContent('delete', $contentType, $entry);
+
         DB::table($contentType->table_name)->where('id', $id)->update(['deleted_at' => null]);
 
         return redirect()->back()->with('success', 'Entry restored successfully.');
@@ -2163,6 +2272,8 @@ class ContentManagerController extends Controller
         if (! $entry) {
             abort(404, 'Entry not found');
         }
+
+        $this->authorizeContent('create', $contentType);
 
         try {
             // Duplicate logic here
@@ -2257,6 +2368,7 @@ class ContentManagerController extends Controller
     public function singleUpdate(Request $request, $api_id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'single')->firstOrFail();
+        $this->authorizeContent('updateSingle', $contentType);
 
         // Get fields for validation
         $fields = $contentType->contentTypeFields()->orderBy('order')->get();
