@@ -322,7 +322,15 @@ Translations follow the same states independently, per language (`translations.t
 | 6 | Frontend: `can` map in shared props; sidebar and buttons from `can`; matrix and preview UI | — |
 | 7 | Tests: an **access matrix test** generated from the role table × every admin route; escalation tests | — |
 
+**Keep the seeder in step (added 31 Oct, N-01):**
+- `RolePermissionSeeder` defines the "default" permissions for built-in roles.
+- Admins can now re-run it from **Database Updates → Roles & permissions (reset)**.
+- Every RBAC change (the Phase 0 interim matrix, and Phase 2 steps 1, 3 and 5) must update this seeder in the same change. Otherwise a reset silently restores the old defaults, including `access-content-manager` for Contributor and Author.
+- Add a test that runs the seeder and then checks the generated access matrix.
+- Also replace the `id === 1` checks in `SystemUpdateController` and `DashboardController` with `isSuperAdmin()`.
+
 **Acceptance criteria:**
+- Running the role reset seeder produces exactly the approved default matrix.
 - Every admin route returns 403 for a role lacking the permission, including by direct URL, API, bulk endpoints and Inertia partial reloads.
 - Changing a role takes effect on the next request (cache version bump).
 - The effective-permission preview matches the server's decision for 100% of the matrix test cases.

@@ -190,6 +190,8 @@ Every row is checked against the code. "Missing" means the implementation was se
 
 | Capability | Status | Evidence / note | Value | Effort | Priority |
 |---|---|---|---|---|---|
+| Apply database updates without SSH | ✅ (new 31 Oct) | Admin › Database Updates and `app:update`; follow-ups N-01 and N-02 (backup first, audit entry, role-seeder sync) | M | S | P0/P1 (follow-ups) |
+| Font management per language | ✅ (reworked 31 Oct) | Font IDs per language role, duplicate report, cached stylesheet | — | — | — |
 | Scheduler | ❌ | L-02 | H | S | P1 |
 | Backups | ⚠️ | UI exists; `backup:run` not installed | H | S | P1 (decide: install or host-level backups) |
 | Search | ⚠️ | `LIKE` only (M-19) | H | M | P2 |

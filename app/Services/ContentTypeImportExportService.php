@@ -96,6 +96,12 @@ class ContentTypeImportExportService
             ]);
         }
 
+        if ($fieldErrors = ContentType::fieldKeyErrors($data['fields'])) {
+            throw ValidationException::withMessages([
+                'file' => 'This file can\'t be imported: '.implode(' ', $fieldErrors),
+            ]);
+        }
+
         $kind = $data['kind'] ?? 'collection';
         $tableName = $kind === 'single'
             ? 'content_single_'.$apiId
@@ -159,28 +165,7 @@ class ContentTypeImportExportService
             return $contentType;
         });
 
-        $contentType->load(['contentTypeFields' => function ($query) {
-            $query->orderBy('order');
-        }]);
-
-        $orderedFields = $contentType->contentTypeFields->map(function ($field) {
-            return [
-                'id' => (string) $field->id,
-                'name' => $field->name,
-                'api_id' => $field->api_id,
-                'type' => $field->type,
-                'options' => $field->options,
-                'validations' => $field->validations,
-                'order' => $field->order,
-                'is_required' => $field->is_required,
-                'is_unique' => $field->is_unique,
-                'is_translatable' => $field->is_translatable,
-                'is_default' => $field->is_default,
-            ];
-        })->toArray();
-
-        $contentType->update(['fields' => $orderedFields]);
-        $contentType->createDynamicTable();
+        $contentType->createTableOrDiscard();
 
         return $contentType;
     }

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -140,6 +141,19 @@ class ContentTypeController extends Controller
             return back()->withErrors($validator)->withInput();
         }
         $data = $validator->validated();
+
+        // Extra fields are added after the four default fields every type gets.
+        $defaultKeys = ['title', 'excerpt', 'description', 'featured_image'];
+        $fieldErrors = ContentType::fieldKeyErrors($data['fields'] ?? []);
+        foreach (array_values($data['fields'] ?? []) as $index => $field) {
+            if (in_array($field['api_id'], $defaultKeys, true)) {
+                $fieldErrors["fields.{$index}.api_id"] ??= "“{$field['api_id']}” is already one of the default fields.";
+            }
+        }
+        if ($fieldErrors) {
+            return back()->withErrors($fieldErrors)->withInput();
+        }
+
         try {
             $contentType = null;
 
@@ -283,34 +297,9 @@ class ContentTypeController extends Controller
                 }
             });
 
-            // After transaction is committed, update fields JSON and create table
+            // After the transaction commits: fields JSON and the entries table (DDL can't be rolled back)
             if ($contentType) {
-                // Reload the content type to get the fields from database
-                $contentType->load(['contentTypeFields' => function ($query) {
-                    $query->orderBy('order');
-                }]);
-
-                // Update the fields JSON column with the correct data from database
-                $orderedFields = $contentType->contentTypeFields->map(function ($field) {
-                    return [
-                        'id' => (string) $field->id,
-                        'name' => $field->name,
-                        'api_id' => $field->api_id,
-                        'type' => $field->type,
-                        'options' => $field->options,
-                        'validations' => $field->validations,
-                        'order' => $field->order,
-                        'is_required' => $field->is_required,
-                        'is_unique' => $field->is_unique,
-                        'is_translatable' => $field->is_translatable,
-                        'is_default' => $field->is_default,
-                    ];
-                })->toArray();
-
-                $contentType->update(['fields' => $orderedFields]);
-
-                // Create dynamic table
-                $contentType->createDynamicTable();
+                $contentType->createTableOrDiscard();
             }
 
             return redirect()->route('admin.content-types.index', ['api_id' => $contentType->api_id])
@@ -465,6 +454,11 @@ class ContentTypeController extends Controller
             'fields.*.order' => 'integer|min:0',
             'fields.*.layout' => 'nullable|array',
         ]);
+
+        if ($fieldErrors = ContentType::fieldKeyErrors($request->fields, $contentType)) {
+            throw ValidationException::withMessages($fieldErrors);
+        }
+
         DB::transaction(function () use ($request, $contentType) {
             $contentType->update([
                 'name' => $request->name,
@@ -534,6 +528,10 @@ class ContentTypeController extends Controller
      */
     public function destroy(ContentType $contentType)
     {
+        if ($contentType->is_system) {
+            return back()->with('error', "“{$contentType->name}” is a built-in content type and can't be deleted.");
+        }
+
         $contentType->forceDelete();
 
         return redirect()->route('admin.content-types.index')->with('success', 'Content type permanently deleted.');
@@ -609,8 +607,12 @@ class ContentTypeController extends Controller
         switch ($action) {
             case 'delete':
                 $contentTypes = ContentType::whereIn('id', $ids)->get();
-                foreach ($contentTypes as $contentType) {
+                $builtIn = $contentTypes->filter(fn (ContentType $contentType) => $contentType->is_system);
+                foreach ($contentTypes->reject(fn (ContentType $contentType) => $contentType->is_system) as $contentType) {
                     $contentType->forceDelete();
+                }
+                if ($builtIn->isNotEmpty()) {
+                    return back()->with('error', 'Built-in content types can\'t be deleted: '.$builtIn->pluck('name')->join(', ').'. Any others selected were deleted.');
                 }
                 $message = 'Content types permanently deleted.';
                 break;
@@ -650,8 +652,8 @@ class ContentTypeController extends Controller
                             'kind' => $original->kind,
                             'description' => $original->description,
                             'icon' => $original->icon,
-                            'fields' => $original->fields,
-                            'table_name' => 'content_' + $apiId,
+                            'fields' => [],
+                            'table_name' => ($original->kind === 'single' ? 'content_single_' : 'content_').$apiId,
                             'is_translatable' => $original->is_translatable,
                             'frontend_slug' => $original->frontend_slug,
                             'url_pattern' => $original->url_pattern,
@@ -667,6 +669,7 @@ class ContentTypeController extends Controller
                             $fieldCopy->content_type_id = $contentType->id;
                             $fieldCopy->save();
                         }
+                        $contentType->createTableOrDiscard();
                     }
                 }
                 $message = 'Content types duplicated.';
@@ -792,28 +795,7 @@ class ContentTypeController extends Controller
             return $contentType;
         });
 
-        $contentType->load(['contentTypeFields' => function ($query) {
-            $query->orderBy('order');
-        }]);
-
-        $orderedFields = $contentType->contentTypeFields->map(function ($field) {
-            return [
-                'id' => (string) $field->id,
-                'name' => $field->name,
-                'api_id' => $field->api_id,
-                'type' => $field->type,
-                'options' => $field->options,
-                'validations' => $field->validations,
-                'order' => $field->order,
-                'is_required' => $field->is_required,
-                'is_unique' => $field->is_unique,
-                'is_translatable' => $field->is_translatable,
-                'is_default' => $field->is_default,
-            ];
-        })->toArray();
-
-        $contentType->update(['fields' => $orderedFields]);
-        $contentType->createDynamicTable();
+        $contentType->createTableOrDiscard();
 
         return redirect()->route('admin.content-types.index', ['api_id' => $contentType->api_id])
             ->with('success', 'Content type duplicated successfully.');
@@ -1016,6 +998,10 @@ class ContentTypeController extends Controller
             'fields.*.validations' => 'nullable|array',
             'fields.*.order' => 'integer|min:0',
         ]);
+
+        if ($fieldErrors = ContentType::fieldKeyErrors($request->fields, $contentType)) {
+            throw ValidationException::withMessages($fieldErrors);
+        }
 
         $fields = $request->fields;
 

@@ -234,6 +234,13 @@ Take a full database and storage backup and verify that it restores on staging.
 | 4 | Switch reads/writes behind a feature flag (`cms.storage = entries`); old controllers remain for rollback during a soak period | Yes (flip flag) |
 | 5 | After sign-off and a soak of ≥2 weeks: archive old `content_*` tables (rename `legacy_content_*`), drop the old code paths. Final drop after a further retention period (owner decision) | Rename is reversible; drop is not |
 
+**How migrations run (added 31 Oct):** the new **Database Updates** page and `php artisan app:update` run `migrate --force` from the browser or a deploy script.
+- **Schema migrations** for Phases 0–3 (steps 1 and 5 above) can use that path.
+- **Data migration and verification** (steps 2 and 3) must run as dedicated CLI or queued commands, with progress, dry-run and a report. They must never run inside the web button's single HTTP request: there is a risk of timeouts on shared hosting.
+- **Before any update,** the Database Updates page should require (or take) a fresh backup (N-02).
+
+**Recent schema work fits the plan:** the 31 Oct language-font migration (font foreign keys with `nullOnDelete`, reversible) follows the conventions recommended here: real foreign keys and reversible data moves.
+
 **URL preservation:** generate a 301 map from old URLs (`/history/{slug}`, `/{collection}/{id}`, `?lang=` variants) to the new canonical URLs.
 
 **Data preservation guarantees:**

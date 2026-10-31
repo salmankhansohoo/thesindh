@@ -14,6 +14,7 @@ use App\Traits\Translatable;
 use OwenIt\Auditing\Contracts\Auditable;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class ContentType extends Model implements Auditable
@@ -25,6 +26,15 @@ class ContentType extends Model implements Auditable
         'singular_name',
         'plural_name',
         'description',
+    ];
+
+    /**
+     * Columns every content table has besides its fields. They are never dropped
+     * and can't be used as field keys.
+     */
+    public const SYSTEM_COLUMNS = [
+        'id', 'slug', 'status', 'is_featured', 'view_count', 'comments_override', 'seo_settings',
+        'created_by', 'updated_by', 'published_at', 'published_by', 'created_at', 'updated_at', 'deleted_at',
     ];
 
     protected $fillable = [
@@ -117,8 +127,19 @@ class ContentType extends Model implements Auditable
         });
 
         static::deleting(function ($contentType) {
-            $contentType->dropDynamicTable();
+            // Built-in types (History, Culture, Geography) hold the site's core content.
+            if ($contentType->is_system) {
+                return false;
+            }
+        });
+
+        static::deleted(function ($contentType) {
             $contentType->clearRouteCache();
+        });
+
+        // Only a permanent delete removes the entries table; a soft delete keeps every entry.
+        static::forceDeleted(function ($contentType) {
+            $contentType->dropDynamicTable();
         });
     }
 
@@ -253,8 +274,7 @@ class ContentType extends Model implements Auditable
             $table->id();
 
             // Add fields based on content type definition from JSON column
-            $fields = $this->fields ?? [];
-            foreach ($fields as $fieldData) {
+            foreach ($this->fieldsWithoutSystemColumns() as $fieldData) {
                 $this->addFieldToTableFromArray($table, $fieldData);
             }
 
@@ -263,6 +283,9 @@ class ContentType extends Model implements Auditable
 
             // Standard tracking fields
             $table->enum('status', ['draft', 'trash', 'published', 'archived'])->default('draft');
+            $table->boolean('is_featured')->default(false);
+            $table->unsignedBigInteger('view_count')->default(0);
+            $table->string('comments_override', 16)->nullable();
             $table->json('seo_settings')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();
@@ -278,9 +301,140 @@ class ContentType extends Model implements Auditable
 
             // Indexes
             $table->index('status');
+            $table->index('is_featured');
+            $table->index('view_count');
             $table->index('published_at');
             $table->index('slug');
         });
+    }
+
+    /**
+     * Add any system column an older table is missing (is_featured, view_count, comments_override).
+     */
+    public function ensureSystemColumns(): void
+    {
+        if (! Schema::hasTable($this->table_name)) {
+            return;
+        }
+
+        $tableName = $this->table_name;
+
+        Schema::table($tableName, function ($table) use ($tableName) {
+            if (! Schema::hasColumn($tableName, 'is_featured')) {
+                $table->boolean('is_featured')->default(false)->index();
+            }
+            if (! Schema::hasColumn($tableName, 'view_count')) {
+                $table->unsignedBigInteger('view_count')->default(0)->index();
+            }
+            if (! Schema::hasColumn($tableName, 'comments_override')) {
+                $table->string('comments_override', 16)->nullable();
+            }
+        });
+    }
+
+    /**
+     * Finish creating a new type: copy its field rows into the fields JSON and create the
+     * entries table. If the table can't be created, the new type is removed again, so no
+     * type is ever left without a table.
+     */
+    public function createTableOrDiscard(): void
+    {
+        try {
+            $this->syncFieldsJsonFromRows();
+            $this->createDynamicTable();
+        } catch (\Throwable $e) {
+            if (! $this->is_system) {
+                $this->contentTypeFields()->delete();
+                $this->forceDelete();
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Rewrite the fields JSON from the content_type_fields rows, in field order.
+     */
+    public function syncFieldsJsonFromRows(): void
+    {
+        $this->load(['contentTypeFields' => fn ($query) => $query->orderBy('order')]);
+
+        $this->update([
+            'fields' => $this->contentTypeFields->map(fn (ContentTypeField $field) => [
+                'id' => (string) $field->id,
+                'name' => $field->name,
+                'api_id' => $field->api_id,
+                'type' => $field->type,
+                'options' => $field->options,
+                'validations' => $field->validations,
+                'order' => $field->order,
+                'is_required' => $field->is_required,
+                'is_unique' => $field->is_unique,
+                'is_translatable' => $field->is_translatable,
+                'is_default' => $field->is_default,
+            ])->toArray(),
+        ]);
+    }
+
+    public static function isSystemColumn(string $column): bool
+    {
+        return in_array($column, self::SYSTEM_COLUMNS, true);
+    }
+
+    /**
+     * Field definitions that get their own column. A field whose key matches a system
+     * column (older types defined "slug" or "published_at" as fields) uses that column instead.
+     */
+    private function fieldsWithoutSystemColumns(): array
+    {
+        return array_values(array_filter(
+            $this->fields ?? [],
+            fn (array $field) => ! self::isSystemColumn($field['api_id'] ?? ''),
+        ));
+    }
+
+    public function hasEntries(): bool
+    {
+        return Schema::hasTable($this->table_name) && DB::table($this->table_name)->exists();
+    }
+
+    /**
+     * Problems with a submitted field list, as messages keyed like validation errors ("fields.2.api_id").
+     *
+     * Rejects new fields named after system columns, duplicate keys and, once entries exist,
+     * renaming an existing field's key (its column holds that field's content).
+     *
+     * @param  array<int, array<string, mixed>>  $fields
+     * @return array<string, string>
+     */
+    public static function fieldKeyErrors(array $fields, ?self $contentType = null): array
+    {
+        $errors = [];
+        $seen = [];
+
+        // Current keys by field id, as the field editor sends ids back with each field.
+        $currentKeys = $contentType
+            ? $contentType->contentTypeFields()->pluck('api_id', 'id')->mapWithKeys(fn ($key, $id) => [(string) $id => $key])->all()
+            : [];
+        $lockKeys = $contentType && $contentType->hasEntries();
+
+        foreach (array_values($fields) as $index => $field) {
+            $key = (string) ($field['api_id'] ?? '');
+            $previous = $currentKeys[(string) ($field['id'] ?? '')] ?? null;
+            $errorKey = "fields.{$index}.api_id";
+
+            if (self::isSystemColumn($key) && $previous !== $key) {
+                $errors[$errorKey] = "“{$key}” is used by the system for every entry. Choose a different field key.";
+            } elseif (isset($seen[$key])) {
+                $errors[$errorKey] = "The field key “{$key}” is used more than once.";
+            } elseif ($lockKeys && $previous !== null && $previous !== $key) {
+                $errors[$errorKey] = "“{$previous}” can't be renamed to “{$key}” because entries already store content under it. Keep the key and change only the display name, or add a new field.";
+            }
+
+            $seen[$key] = true;
+        }
+
+        return $errors;
     }
 
     /**
@@ -293,19 +447,16 @@ class ContentType extends Model implements Auditable
             return;
         }
 
-        $fields = $this->fields ?? [];
+        $fields = $this->fieldsWithoutSystemColumns();
         $fieldApiIds = array_column($fields, 'api_id');
 
-        // 1. Drop columns that are no longer in the fields array
-        $existingColumns = Schema::getColumnListing($this->table_name);
-        $systemColumns = [
-            'id', 'slug', 'status', 'seo_settings', 'created_by', 'updated_by', 'published_at', 'published_by', 'created_at', 'updated_at', 'deleted_at'
-        ];
-        foreach ($existingColumns as $col) {
-            if (!in_array($col, $fieldApiIds) && !in_array($col, $systemColumns)) {
-                Schema::table($this->table_name, function ($table) use ($col) {
-                    $table->dropColumn($col);
-                });
+        // 1. Columns of removed or renamed fields are kept, so their content is never lost.
+        //    They only become optional, so new entries can still be saved without them.
+        foreach (Schema::getColumns($this->table_name) as $column) {
+            $isOrphaned = ! in_array($column['name'], $fieldApiIds, true) && ! self::isSystemColumn($column['name']);
+
+            if ($isOrphaned && ! $column['nullable'] && $column['default'] === null) {
+                $this->makeColumnNullable($column);
             }
         }
 
@@ -341,6 +492,47 @@ class ContentType extends Model implements Auditable
             }
             $lastColumn = $api_id;
         }
+    }
+
+    /**
+     * Let a kept column of a removed required field accept NULL, keeping its type and length.
+     *
+     * @param  array{name: string, type_name: string, type: string}  $column
+     */
+    private function makeColumnNullable(array $column): void
+    {
+        $typeName = strtolower($column['type_name']);
+        $fullType = strtolower($column['type']);
+        $unsigned = str_contains($fullType, 'unsigned');
+        preg_match('/\((\d+)(?:\s*,\s*(\d+))?\)/', $fullType, $size);
+
+        $definition = match (true) {
+            in_array($typeName, ['varchar', 'char', 'enum', 'set'], true) => ['string', (int) ($size[1] ?? 255)],
+            in_array($typeName, ['text', 'tinytext', 'mediumtext'], true) => ['text'],
+            $typeName === 'longtext' => ['longText'],
+            $typeName === 'bigint' => [$unsigned ? 'unsignedBigInteger' : 'bigInteger'],
+            in_array($typeName, ['int', 'integer', 'mediumint', 'smallint'], true) => [$unsigned ? 'unsignedInteger' : 'integer'],
+            in_array($typeName, ['tinyint', 'boolean', 'bool'], true) => ['boolean'],
+            in_array($typeName, ['decimal', 'numeric'], true) => ['decimal', (int) ($size[1] ?? 8), (int) ($size[2] ?? 2)],
+            in_array($typeName, ['float', 'double', 'real'], true) => ['double'],
+            in_array($typeName, ['date', 'datetime', 'timestamp', 'time', 'json'], true) => [match ($typeName) {
+                'datetime' => 'dateTime',
+                default => $typeName,
+            }],
+            default => null,
+        };
+
+        if ($definition === null) {
+            Log::warning("Content table {$this->table_name}: column {$column['name']} ({$column['type']}) kept as NOT NULL; type not recognised.");
+
+            return;
+        }
+
+        $method = array_shift($definition);
+
+        Schema::table($this->table_name, function ($table) use ($method, $definition, $column) {
+            $table->{$method}($column['name'], ...$definition)->nullable()->change();
+        });
     }
 
     // Helper to get MySQL column type string for reordering

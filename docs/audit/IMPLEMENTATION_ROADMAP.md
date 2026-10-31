@@ -8,6 +8,178 @@ Each phase needs explicit approval. Inside a phase, work proceeds **one mileston
 
 ---
 
+## Re-evaluation (31 October 2026): what changes in the plan
+
+Compared at commit `c8349302`. Full per-issue status is in [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md#re-evaluation-31-october-2026).
+
+**Unchanged:** all Phase 0 items are still open. None of the Critical or High backend files changed, so Phase 0 stays as planned and is still the recommended next step.
+
+| Plan change | Where | Why |
+|---|---|---|
+| Add "update `RolePermissionSeeder` and add a seeder-matrix test" to milestones 0.5 and 0.6, and to Phase 2 | Phase 0, Phase 2 | N-01: the new Database Updates page can reset built-in roles to seeder defaults, which would undo the permission fixes |
+| Add `SystemUpdateController` and `DashboardController` to the `isSuperAdmin()` clean-up | Milestone 0.6 | S-07 grew to 9 `id === 1` checks |
+| New milestone 1.10: Database Updates hardening (backup required or taken first, audit entry, generic error text) | Phase 1 | N-02 |
+| SEO milestones (1.5, Phase 5) now follow `mdfiles/seo-plan/` (its Phase 1 and Phase 5). This roadmap keeps only the dependency links. | Phase 1, Phase 5 | Avoid two parallel SEO plans; that plan is more detailed and already has a readiness gate |
+| Milestone 1.6 reduced: the icon chunk is already split; what remains is keeping the editor, charts and drag-and-drop out of public pages, plus the settings cache | Phase 1 | P-01 and M-13 partly addressed |
+| Font consolidation removed from Phase 4 (milestone 4.6 font work) | Phase 4 | Done in the 31 Oct font rework (2 places remain, by design) |
+| Phase 3 data migrations must run as CLI or queued commands, not through the Database Updates button | Phase 3 | Shared-hosting HTTP timeouts; DATABASE_AND_ARCHITECTURE_PLAN §6 |
+| Hosting facts updated in decision F9 | Decision log | Document root is the project root (root `.htaccess`); the Database Updates page was built "without shell access", which suggests SSH is limited. Cron and queue capability are still unconfirmed. |
+
+**Effort impact:**
+- Phase 0 becomes 8.5–12.5 days (+0.5 day for the seeder sync and the extra `id === 1` sites).
+- Phase 1 becomes about 8–12 days (+1 day for milestone 1.10, −1 day from 1.6 because of the icon work).
+- Total roughly unchanged.
+
+---
+
+## Progress checklist
+
+This is the single list of every planned item. It is updated as each item lands.
+
+| Mark | Meaning |
+|---|---|
+| `[x]` | Done |
+| `[~]` | In progress |
+| `[ ]` | Not started |
+| `[-]` | Moved elsewhere |
+
+Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing below is committed yet unless it says so.
+
+### Phase 0: Stabilise and secure
+
+**0.1 Safety net**
+- [x] Shared test helper `tests/Concerns/InteractsWithCms.php` (role fixtures, entries, `knownDefect()` switch)
+- [x] Content lifecycle characterisation tests (18)
+- [x] Public visibility characterisation tests (8)
+- [x] Known-defect tests for every Phase 0 issue (25), each confirmed failing for its documented reason
+- [ ] Update the 16 outdated older tests (moved to 1.1)
+
+**0.2 Content-type data safety**
+- [x] D-01: one system-column list; field saves never drop columns
+- [x] D-02: field key changes refused once entries exist; removed fields keep their content
+- [x] D-03: built-in types can't be deleted (model, single delete, bulk delete); soft delete keeps the table
+- [x] D-05: system-column keys rejected for new fields; duplicate keys rejected
+- [x] D-05: type creation is atomic (create, duplicate, bulk duplicate, import)
+- [x] D-05: bulk-duplicate crash fixed
+- [x] D-06: new tables get all system columns
+- [x] D-06: repair migration for existing tables and the missing Posts table
+- [x] D-06: unused `ContentTypeService` removed
+- [x] Tests: `ContentTypeSafetyTest` (11); D-01, D-02, D-03, D-05, D-06 known-defect tests enabled
+- [x] Checked on local MySQL and in the running app
+- [ ] D-04: avoid `MODIFY` on every column (not part of 0.2; still open)
+
+**0.3 Public visibility**
+- [x] S-04: one shared rule `App\Services\PublicEntryVisibility` (published, not trashed, publish date reached, author not hidden)
+- [x] S-04: public collection pages and blog pages use it (the two older copies of the rule removed)
+- [x] S-04: dynamic entry pages and their listings use it; content-type lookup now always requires the frontend to be enabled
+- [x] S-04: home page counts and recent items use it
+- [x] S-04: next/previous and related-article links use it (scheduled entries no longer leak as links)
+- [x] S-04: sitemap and news sitemap use it
+- [x] S-04: public API (list, single, by slug, single type, search) uses it
+- [x] Public API returns a fixed list of columns (no author or editor IDs, view counts, internal settings)
+- [x] Public API checks `is_api_enabled` for search and single types; sorting limited to public columns
+- [x] M-07 (part): API paging bounds (`per_page` 1–100, invalid `page` treated as 1)
+- [x] Extra fix: `/api/content/search/global` and `/api/content/single/{apiId}` were unreachable (captured by `{apiId}/{id}`); fixed paths now come first and `{id}` must be numeric
+- [x] Extra fix: lookup by slug falls back to the built-in `slug` column (it used to always 404 for History, Culture and Geography)
+- [x] Tests: S-04 known-defect tests enabled; 11 new tests in `PublicVisibilityTest`
+- [x] Checked in the running app: temporary live, trashed and scheduled entries on local MySQL; only the live one appeared on pages, API, search, sitemap and home; temporary entries removed afterwards
+- [ ] Note: admin relation pickers use the same rule, so they no longer offer trashed or scheduled entries (review if scheduled entries must be linkable)
+
+**0.4 Media**
+- [ ] B-01: sign only media fields; never replace a whole article body
+- [ ] S-08: check real file type on upload; re-encode images; deny when the allow-list is empty
+- [ ] S-08: serve media with a fixed Content-Type, `nosniff` and sandbox CSP
+- [ ] Tests: B-01, S-08 known-defect tests enabled
+
+**0.5 Content authorization**
+- [ ] S-01: content policy (create, edit own or all, publish, delete, restore, permanent delete)
+- [ ] S-01: enforced on every collection, single, bulk and page-builder action
+- [ ] S-01: drafts forced for users without publish rights
+- [ ] N-01: `RolePermissionSeeder` defaults match the policy, with a seeder-matrix test
+- [ ] Interim role-to-action matrix approved by the owner
+- [ ] Tests: S-01, N-01 known-defect tests enabled
+
+**0.6 User and role safety**
+- [ ] S-07: one `isSuperAdmin()` plus `Gate::before`; remove `id === 1` checks (including `SystemUpdateController`, `DashboardController`)
+- [ ] S-07: remove the redefined `access-admin` and `manage-*` gates
+- [ ] S-02: user policy by rank (edit, suspend, delete)
+- [ ] S-05: validate roles against `cms_roles`; escalation guard in `store`, `update`, `suspend`, `removeUser`
+- [ ] S-06: idempotent `assignRole`; de-duplicate `user_roles`; generated unique key
+- [ ] Tests: S-02, S-05, S-06, S-07 known-defect tests enabled; 2 older `RolePermissionSystemTest` tests pass
+
+**0.7 Chat**
+- [ ] S-03: conversation token cookie required for every read, write, typing, end and review call
+- [ ] S-03: public API rejects `sender_type=admin`; generic errors
+- [ ] Tests: S-03 known-defect test enabled
+
+**0.8 Secrets hygiene**
+- [ ] S-09: exclude passwords, tokens and secrets from auditing; purge existing rows (owner picks delete or redact)
+- [ ] S-10: hide 2FA columns; mask AI keys; `/api/user` requires an approved account
+- [ ] Tests: S-09, S-10 known-defect tests enabled
+
+**0.9 Abuse limits and headers**
+- [ ] S-11: cap icons `limit`; parse the icon file once; API rate limit; restrict icon sync
+- [ ] M-03: security headers middleware
+- [ ] M-04: guests receive public route names only
+- [ ] Remove `public/.DS_Store`
+- [ ] Tests: S-11, M-03, M-04 known-defect tests enabled
+
+### Phase 1: Reliability
+
+- [ ] 1.1 GitLab CI pipeline, route-name checker, casing setting, update the 16 outdated tests
+- [ ] 1.2 Broken screens (missing pages, 28 invalid route names, LanguageFiles crash, dashboard links)
+- [ ] 1.3 `PublishingService`: first publish date kept, override honoured, Archive status (L-01)
+- [ ] 1.4 Scheduler plus Hostinger cron (L-02)
+- [-] 1.5 SEO head, real 404s, sitemap clean-up: delivered by `mdfiles/seo-plan/`
+- [ ] 1.6 Public bundle (editor, charts, drag-and-drop off public pages), settings cache, presenter batching, blog filters
+- [ ] 1.7 Author UX quick wins (unsaved-changes guard, toasts, plain labels, "New article")
+- [ ] 1.8 Remaining validation and security (M-05, M-06, M-07 rest, M-11, M-12, M-24, M-25, M-29)
+- [ ] 1.9 Backup decision implemented
+- [ ] 1.10 Database Updates hardening (N-02)
+
+### Phase 2: Roles and permissions 2.0
+
+- [ ] 2.1 Permission registry and cached `AccessService`
+- [ ] 2.2 Policies for entries, media, users, roles, taxonomy, comments, settings
+- [ ] 2.3 Module allocation (role and user)
+- [ ] 2.4 Legacy-to-new permission migration
+- [ ] 2.5 Permission matrix, allocation and effective-permission preview UI
+- [ ] 2.6 Access-matrix and escalation tests
+
+### Phase 3: Content model, revisions and workflow
+
+- [ ] 3.1 New tables and models
+- [ ] 3.2 Entry, publishing, revision, localisation and schema services
+- [ ] 3.3 Migration command and 301 map
+- [ ] 3.4 Admin adapter, workflow actions, revisions panel
+- [ ] 3.5 Public adapter (unified resolver, presenter)
+- [ ] 3.6 Soak period and legacy table archive
+- [ ] 3.7 Retire dead modules (after approval)
+
+### Phase 4: Editor, author experience and media
+
+- [ ] 4.1 Tiptap editor core
+- [ ] 4.2 Footnotes, citations, callouts, internal links
+- [ ] 4.3 Autosave, locking, preview, word count, templates
+- [ ] 4.4 Media library upgrade
+- [ ] 4.5 DataTable, role dashboards, command palette
+- [ ] 4.6 RTL logical properties, single direction provider, accessibility pass
+- [ ] 4.7 Library clean-up
+
+### Phase 5: Multilingual, SEO and search
+
+- [ ] 5.1 Locale-prefixed routing and per-language slugs
+- [ ] 5.2 Translation status, review and fallback policy
+- [ ] 5.3 Localised SEO, hreflang, structured data, redirect manager
+- [ ] 5.4 Search across languages
+- [ ] 5.5 Guest page caching
+
+### Phase 6: Research, analytics and AI
+
+- [ ] To be scoped after Phase 3
+
+---
+
 ## 0. Overview
 
 ```
@@ -27,7 +199,7 @@ Phase 1  Reliability & quick UX/SEO wins (corrective) ─┤──▶ Phase 2  R
 
 | Phase | Type | Priority | Effort | Uncertainty | Depends on |
 |---|---|---|---|---|---|
-| 0: Stabilise and secure | Corrective maintenance | P0 | 8–12 d | ±30% | — |
+| 0: Stabilise and secure | Corrective maintenance | P0 | 8.5–12.5 d | ±30% | — |
 | 1: Reliability and quick wins | Corrective maintenance | P1 | 8–12 d | ±30% | 0 |
 | 2: RBAC 2.0 and module allocation | Feature (security-critical) | P1 | 10–15 d | ±35% | 0 (decision F2) |
 | 3: Content model, revisions, workflow | Feature / re-architecture | P1–P2 | 20–30 d | ±40% | 2 (decision F1) |
@@ -83,11 +255,51 @@ Phase 1  Reliability & quick UX/SEO wins (corrective) ─┤──▶ Phase 2  R
 | 0.2 | Content-type data safety: `SYSTEM_COLUMNS`, block `api_id` rename, block system-type delete, reserved names, atomic type creation, repair missing columns, delete `ContentTypeService` | D-01, D-02, D-03, D-05, D-06 | `app/Models/ContentType.php`, `ContentTypeController.php`, `app/Services/ContentTypeService.php` | Repair migration (adds columns if missing; reversible) | 1.5 d |
 | 0.3 | Public visibility: `PublicEntryQuery` used by detail, listing, home, API and sitemap; fix the `orWhere` grouping; API column allow-list | S-04, M-07 (partial) | `FrontendController.php`, `ContentApiController.php`, `SitemapController.php`, new `app/Support/PublicEntryQuery.php` | — | 1 d |
 | 0.4 | Media signing fix (sign media fields only) and upload hardening (MIME validation, re-encode, Content-Type map, sandbox CSP, deny on empty allow-list) | B-01, S-08 | `ContentManagerFrontendPresenter.php`, `Media.php`, `MediaController.php`, `ProtectedStorageService.php` | — | 1.5 d |
-| 0.5 | Interim content authorization: `ContentEntryPolicy` (create, update own or all, publish, delete, restore, force-delete) from existing slugs plus `created_by`; enforce on every `collection*`, `single*`, bulk and page-builder action; force drafts for non-publishers | S-01 | `ContentManagerController.php`, `PageBuilderContentController.php`, new `app/Policies/ContentEntryPolicy.php` | — | 2 d |
-| 0.6 | User and role safety: `isSuperAdmin()` plus `Gate::before`; remove the gate redefinitions; `UserPolicy` (rank); guard `store`, `update`, `suspend`, `removeUser`; `exists:cms_roles`; idempotent `assignRole`; de-duplicate `user_roles` | S-02, S-05, S-06, S-07 | `User.php`, `UserController.php`, `CmsRoleController.php`, `TeamController.php`, `AuthorizationServiceProvider.php` | De-dup plus generated `team_key` unique (reversible) | 1.5 d |
+| 0.5 | Interim content authorization: `ContentEntryPolicy` (create, update own or all, publish, delete, restore, force-delete) from existing slugs plus `created_by`; enforce on every `collection*`, `single*`, bulk and page-builder action; force drafts for non-publishers; **update `RolePermissionSeeder` defaults to match, with a seeder-matrix test** (N-01) | S-01, N-01 | `ContentManagerController.php`, `PageBuilderContentController.php`, new `app/Policies/ContentEntryPolicy.php`, `database/seeders/RolePermissionSeeder.php` | — | 2.5 d |
+| 0.6 | User and role safety: `isSuperAdmin()` plus `Gate::before` (**including `SystemUpdateController` and `DashboardController`**); remove the gate redefinitions; `UserPolicy` (rank); guard `store`, `update`, `suspend`, `removeUser`; `exists:cms_roles`; idempotent `assignRole`; de-duplicate `user_roles` | S-02, S-05, S-06, S-07 | `User.php`, `UserController.php`, `CmsRoleController.php`, `TeamController.php`, `AuthorizationServiceProvider.php`, `SystemUpdateController.php`, `DashboardController.php` | De-dup plus generated `team_key` unique (reversible) | 1.5 d |
 | 0.7 | Chat token ownership; reject `sender_type=admin` on the public API; generic errors | S-03 | `Api/ChatController.php`, `ChatWidget` | Add `conversation_token_hash` column | 1 d |
 | 0.8 | Secrets hygiene: audit exclusions plus purge, `$hidden` 2FA columns, masked AI keys, `/api/user` approval check | S-09, S-10 | `config/audit.php`, `User.php`, `GlobalSetting.php`, `AIProviderSettingsController.php`, `routes/api.php` | Data purge of audit rows (backup first) | 0.5 d |
 | 0.9 | Abuse limits and headers: icons cap and cache, `throttleApi`, security headers middleware, Ziggy guest filter, remove `public/.DS_Store` | S-11, M-03, M-04 | `IconController.php`, `IconRenderService.php`, `bootstrap/app.php`, new middleware, `config/ziggy.php` | — | 1 d |
+
+**Progress:**
+
+| Milestone | Status | Notes |
+|---|---|---|
+| 0.1 | Done (31 Oct, not committed) | See the details below |
+| 0.2 | Done (31 Oct, not committed) | D-01, D-02, D-03, D-05, D-06 fixed; see the details below. D-04 (MySQL `MODIFY` on every save) is still open. |
+| 0.3 | Done (31 Oct, not committed) | S-04 fixed; see the progress checklist |
+| 0.4 – 0.9 | Not started | |
+
+**Milestone 0.2 details:**
+- **One system-column list.** `ContentType::SYSTEM_COLUMNS` now includes `is_featured`, `view_count` and `comments_override`. Every new content table gets them, with indexes.
+- **Removing or renaming a field never drops its column.** The column and its content stay hidden in the table. If the field was required, the column becomes optional, keeping its type and length (checked on MySQL), so new entries still save. Enum columns become plain text in that case.
+- **Field key rules** (`ContentType::fieldKeyErrors`, used by create, update, field save and import):
+  - Keys named after system columns are rejected for new fields. Existing ones, such as Posts' `slug` and `published_at`, are allowed to stay.
+  - Duplicate keys are rejected.
+  - Once entries exist, changing a field's key is refused with a message suggesting a display-name change instead.
+- **Built-in types can't be deleted.** The model refuses (`deleting` returns false), and single and bulk delete show a message. A soft delete no longer drops the table; only a permanent delete does.
+- **No type without a table.** Create, duplicate, bulk duplicate and import all use `createTableOrDiscard()`, which removes the new type again if its table can't be created. The bulk-duplicate `TypeError` is fixed.
+- **Repair migration** `2026_11_01_120000_repair_content_type_tables`:
+  - adds the missing system columns to existing tables;
+  - creates the table for any type that never had one (the old Posts type);
+  - is non-destructive and safe to run again.
+- **Removed:** the unused `App\Services\ContentTypeService`.
+- **Tests:**
+  - `tests/Feature/Content/ContentTypeSafetyTest.php`: 11 new tests.
+  - Five known-defect tests (D-01, D-02, D-03, D-05, D-06) are now enabled and passing.
+- **Local MySQL check:** the repair migration was applied locally. A protected delete and a reserved field key were refused by the running app through your signed-in session.
+
+**Milestone 0.1 details:**
+- **Shared helper** `tests/Concerns/InteractsWithCms.php`: role fixtures, content entries, and the `knownDefect()` switch.
+- **Characterisation tests (all passing):**
+  - `tests/Feature/Content/ContentLifecycleTest.php`: 18 tests.
+  - `tests/Feature/Content/PublicVisibilityTest.php`: 8 tests.
+- **Known-defect tests** in `tests/Feature/KnownDefectsTest.php`: 25 tests, one or more per Phase 0 issue, skipped by default.
+  - With `RUN_KNOWN_DEFECTS=1`, each was confirmed to fail for its documented reason.
+  - Each milestone removes the `knownDefect()` calls for the issues it fixes.
+- **Existing suite:** 18 tests that were already failing (from June 2025) remain:
+  - **Stale:** 16, mostly outdated URLs such as `/settings/profile` and `/dashboard`, login redirect targets, and a removed `level` attribute.
+  - **Caused by S-07:** 2 in `RolePermissionSystemTest`, where the first user created gets the `id === 1` bypass. These should pass after milestone 0.6.
 
 **Dependencies:** none external. 0.1 comes first. 0.6 should precede 0.5's final tests, because both use the Super Admin check.
 
@@ -164,11 +376,12 @@ These are listed because they remove the largest risks, not merely because they 
 | 1.2 | Broken screens: implement or remove the missing pages (Categories, Tags, ContentTypes Create/Edit, Languages, Translations, PageBuilderContent, ChangePassword); fix the 43 route names; fix the `LanguageFiles/Create` crash; dashboard quick links | 3 d |
 | 1.3 | `PublishingService`: `first_published_at`, effective `published_at`, honour the override (permission-gated), toggle/bulk consistency; Archive status | 1.5 d |
 | 1.4 | Scheduler: publish-scheduled command, pruning, sitemap warm-up; Hostinger cron for `schedule:run` and the queue (verify the hosting capability) | 1 d |
-| 1.5 | Server-rendered SEO head in `app.blade.php` from the `seo` prop; real 404s; sitemap rebuilt (entries only, cached, test pages excluded); valid hreflang codes (`sd`, `en`, `ur`) | 2 d |
-| 1.6 | Performance: remove or narrow `manualChunks`; keep the editor and charts out of public pages; settings cache; remove `Schema::has*` from requests; batch the presenter; fix the blog filters and author name; cache the sitemap | 2 d |
+| 1.5 | **Delivered by `mdfiles/seo-plan/` Phase 1** (readiness gate, then: server-rendered head, real 404s, sitemap clean-up, hreflang codes). This roadmap only depends on it: Phase 5 multilingual needs it first. | (see SEO plan) |
+| 1.6 | Performance: narrow `manualChunks` so the editor, charts and drag-and-drop stay out of public pages (the icon chunk is already split); settings cache; remove `Schema::has*` from requests; batch the presenter; fix the blog filters and author name; cache the sitemap | 1.5 d |
 | 1.7 | Author UX quick wins: unsaved-changes guard; global flash/toast; replace `alert()`/`confirm()`; plain-language sidebar; hide technical controls from non-admins; "New article" | 1.5 d |
 | 1.8 | Remaining validation and security: comments target validation, API bounds, translations on create, private chat channels, coming-soon hash, queued magic-link mail, ffmpeg protocol whitelist, AI SSRF per-request checks | 2 d |
 | 1.9 | Backup decision implemented: install `spatie/laravel-backup` (with an off-site target), or remove the module and rely on Hostinger backups (documented) | 0.5–1 d |
+| 1.10 | Database Updates hardening (N-02): require a backup newer than N minutes, or take one, before "Run updates" and reset seeders; write an audit entry (actor, migrations or seeder, result); show generic error text with details in the log; mark reset seeders "Super Admin only, after backup" | 1 d |
 
 **Database migrations:** `first_published_at` (backfilled from `published_at`), Archive status usage. All reversible.
 
@@ -383,8 +596,9 @@ To be scoped after Phase 3, once the model is in place:
 | F6 | Self-registration | Keep (default role?) / invitation-only | Invitation-only, or keep with no role until approval | Phase 0/1 | |
 | F7 | Retire modules | Page builder, Templates, Teams, Chat, Dev/Docs pages | Retire page builder, templates and dev pages; decide Teams and Chat | Phase 3 | |
 | F8 | Backups | spatie/laravel-backup / host backups | Install, with an off-site target | Phase 1 | |
-| F9 | Hosting capabilities | Confirm cron, queue worker, Node, SSH on Hostinger | — | Phase 1 | |
+| F9 | Hosting capabilities | Confirm cron, queue worker, Node, SSH on Hostinger. Known (31 Oct): the document root is the project root (root `.htaccess` routes into `public/`); updates are designed to run without shell access. | — | Phase 1 | |
 | F10 | Audit purge method | Delete / redact | Redact | Phase 0 | |
+| F11 | SEO plan ownership | `mdfiles/seo-plan/` is authoritative for SEO / or merge it into this roadmap | `mdfiles/seo-plan/` is authoritative; this roadmap references it | Phase 1 | |
 
 ---
 

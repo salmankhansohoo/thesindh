@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\ContentType;
 use App\Http\Controllers\Controller;
-use App\Services\UserContentVisibilityService;
+use App\Services\PublicEntryVisibility;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,27 +12,43 @@ use Illuminate\Http\JsonResponse;
 
 class ContentApiController extends Controller
 {
+    /**
+     * System columns the public API may return, besides the type's own fields.
+     * Author and editor ids, view counts and internal settings stay private.
+     */
+    private const PUBLIC_SYSTEM_COLUMNS = ['id', 'slug', 'is_featured', 'seo_settings', 'published_at', 'created_at', 'updated_at'];
+
     public function __construct(
-        protected UserContentVisibilityService $userContentVisibility,
+        protected PublicEntryVisibility $publicEntries,
     ) {}
 
     protected function applyPublicEntryFilters(Builder $query, string $tableName): Builder
     {
-        $query->where('status', 'published');
-        $this->userContentVisibility->applyPublicAuthorFilter($query, $tableName);
-
-        return $query;
+        return $this->publicEntries->apply($query, $tableName);
     }
 
-    protected function entryIsPubliclyVisible(object $entry): bool
+    /**
+     * Columns of this type's table that the public API returns.
+     *
+     * @return list<string>
+     */
+    protected function publicColumns(ContentType $contentType): array
     {
-        if (($entry->status ?? null) !== 'published') {
-            return false;
-        }
+        $allowed = array_merge(self::PUBLIC_SYSTEM_COLUMNS, $contentType->contentTypeFields()->pluck('api_id')->all());
+        $existing = DB::getSchemaBuilder()->getColumnListing($contentType->table_name);
 
-        $createdBy = isset($entry->created_by) ? (int) $entry->created_by : null;
+        return array_values(array_intersect($existing, $allowed));
+    }
 
-        return ! $this->userContentVisibility->shouldHideAuthorContent($createdBy);
+    /**
+     * Publicly visible entries of a type, limited to its public columns.
+     */
+    protected function publicEntryQuery(ContentType $contentType): Builder
+    {
+        $table = $contentType->table_name;
+
+        return $this->applyPublicEntryFilters(DB::table($table), $table)
+            ->select(array_map(fn (string $column) => "{$table}.{$column}", $this->publicColumns($contentType)));
     }
     /**
      * Get all content types.
@@ -91,14 +107,11 @@ class ContentApiController extends Controller
             ]);
         }
 
-        $query = $this->applyPublicEntryFilters(
-            DB::table($contentType->table_name),
-            $contentType->table_name
-        );
+        $query = $this->publicEntryQuery($contentType);
 
         // Add search functionality
-        if ($request->has('search')) {
-            $search = $request->get('search');
+        if ($request->filled('search')) {
+            $search = (string) $request->string('search');
             $fields = $contentType->contentTypeFields()
                 ->whereIn('type', ['text', 'textarea', 'richtext', 'markdown'])
                 ->pluck('api_id');
@@ -110,17 +123,17 @@ class ContentApiController extends Controller
             });
         }
 
-        // Add sorting
-        $sortBy = $request->get('sort_by', 'created_at');
+        // Add sorting (public columns only)
+        $sortBy = (string) $request->string('sort_by', 'created_at');
         $sortOrder = strtolower((string) $request->get('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
 
-        if (DB::getSchemaBuilder()->hasColumn($contentType->table_name, $sortBy)) {
+        if (in_array($sortBy, $this->publicColumns($contentType), true)) {
             $query->orderBy($sortBy, $sortOrder);
         }
 
-        // Add pagination
-        $perPage = min($request->get('per_page', 15), 100); // Max 100 items per page
-        $page = $request->get('page', 1);
+        // Add pagination: 1–100 per page, page 1 or later
+        $perPage = max(1, min($request->integer('per_page', 15), 100));
+        $page = max(1, $request->integer('page', 1));
 
         $total = $query->count();
         $entries = $query
@@ -156,12 +169,11 @@ class ContentApiController extends Controller
             abort(404, 'Content not found');
         }
 
-        $entry = DB::table($contentType->table_name)
-            ->where('id', $id)
-            ->where('status', 'published')
+        $entry = $this->publicEntryQuery($contentType)
+            ->where("{$contentType->table_name}.id", $id)
             ->first();
 
-        if (! $entry || ! $this->entryIsPubliclyVisible($entry)) {
+        if (! $entry) {
             abort(404, 'Content not found');
         }
 
@@ -189,18 +201,14 @@ class ContentApiController extends Controller
             abort(404, 'Content not found');
         }
 
-        // Check if slug field exists
-        $slugField = $contentType->contentTypeFields()->where('type', 'slug')->first();
-        if (!$slugField) {
-            abort(404, 'Slug field not found for this content type');
-        }
+        // A field of type "slug" if the type has one, otherwise the built-in slug column.
+        $slugColumn = $contentType->contentTypeFields()->where('type', 'slug')->value('api_id') ?? 'slug';
 
-        $entry = DB::table($contentType->table_name)
-            ->where($slugField->api_id, $slug)
-            ->where('status', 'published')
+        $entry = $this->publicEntryQuery($contentType)
+            ->where("{$contentType->table_name}.{$slugColumn}", $slug)
             ->first();
 
-        if (! $entry || ! $this->entryIsPubliclyVisible($entry)) {
+        if (! $entry) {
             abort(404, 'Content not found');
         }
 
@@ -222,6 +230,7 @@ class ContentApiController extends Controller
         $contentType = ContentType::where('api_id', $apiId)
             ->where('kind', 'single')
             ->where('is_published', true)
+            ->where('is_api_enabled', true)
             ->firstOrFail();
 
         if (!DB::getSchemaBuilder()->hasTable($contentType->table_name)) {
@@ -236,13 +245,7 @@ class ContentApiController extends Controller
         }
 
         // For single types, get the first (and ideally only) entry
-        $entry = DB::table($contentType->table_name)
-            ->where('status', 'published')
-            ->first();
-
-        if ($entry && ! $this->entryIsPubliclyVisible($entry)) {
-            $entry = null;
-        }
+        $entry = $this->publicEntryQuery($contentType)->first();
 
         return response()->json([
             'data' => $entry,
@@ -259,8 +262,8 @@ class ContentApiController extends Controller
      */
     public function search(Request $request)
     {
-        $query = $request->get('q');
-        $contentTypeIds = $request->get('content_types', []);
+        $query = (string) $request->string('q');
+        $contentTypeIds = array_filter((array) $request->input('content_types', []), 'is_string');
 
         if (!$query) {
             return response()->json([
@@ -272,7 +275,7 @@ class ContentApiController extends Controller
             ]);
         }
 
-        $contentTypesQuery = ContentType::where('is_published', true);
+        $contentTypesQuery = ContentType::where('is_published', true)->where('is_api_enabled', true);
 
         if (!empty($contentTypeIds)) {
             $contentTypesQuery->whereIn('api_id', $contentTypeIds);
@@ -294,10 +297,7 @@ class ContentApiController extends Controller
                 continue;
             }
 
-            $dbQuery = $this->applyPublicEntryFilters(
-                DB::table($contentType->table_name),
-                $contentType->table_name
-            );
+            $dbQuery = $this->publicEntryQuery($contentType);
 
             $dbQuery->where(function ($q) use ($searchableFields, $query) {
                 foreach ($searchableFields as $field) {

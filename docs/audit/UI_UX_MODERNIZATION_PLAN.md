@@ -39,6 +39,30 @@ That is at least 4 clicks across 3 screens. The alternative "full Create form" h
 
 ---
 
+### 1.3 Re-evaluation (31 October 2026)
+
+**Improved since the audit:**
+- **Fonts:** configured in 2 places instead of 4 (the font library, plus per-language roles: body, headings, UI). The duplicate-font report is a good example of plain-language explanations.
+- **New admin pages follow the target conventions:**
+  - `System/Updates`: sonner toasts from flash messages, typed confirmation, `t()` strings.
+  - `Fonts/Duplicates`: AlertDialog, sonner, `t()` with placeholders.
+  - Use these two as reference implementations.
+- **Public site:**
+  - redesigned homepage, header and footer
+  - WebP images
+  - `MotionConfig reducedMotion="user"`
+  - a `#main-content` skip-link target
+  - shared `PageHero` and `SectionHeading` components
+
+**Still open:**
+- U-01: 28 invalid route names, missing Categories/Tags/ContentTypes pages, the `LanguageFiles/Create` crash.
+- U-02: `ui/Modal` casing.
+- U-03: no unsaved-changes guard.
+- About 20 `alert()`/`confirm()` calls.
+- Author-facing jargon in navigation.
+- Physical-direction CSS utilities.
+- ESLint errors rose to 2,002 with the new code. Lint new files before merging.
+
 ## 2. Design principles
 
 1. **Author-first language.** "Articles", "History entries", "New article". Technical concepts (API ID, content-type kind, JSON) are visible only to users with `content_types.manage`.

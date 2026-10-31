@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 class ContentManagerArticleDiscoveryResolver
 {
     public function __construct(
-        protected UserContentVisibilityService $userContentVisibility,
+        protected PublicEntryVisibility $publicEntries,
     ) {}
 
     /**
@@ -27,15 +27,8 @@ class ContentManagerArticleDiscoveryResolver
         $id = (int) $entry->id;
         $segment = trim($contentType->getFrontendSlug(), '/');
 
-        $publishedBase = DB::table($table)
-            ->where('status', 'published')
+        $publishedBase = $this->publicEntries->apply(DB::table($table), $table)
             ->where('id', '!=', $id);
-
-        if (Schema::hasColumn($table, 'deleted_at')) {
-            $publishedBase->whereNull('deleted_at');
-        }
-
-        $this->userContentVisibility->applyPublicAuthorFilter($publishedBase, $table);
 
         $recent = (clone $publishedBase)
             ->orderByRaw('COALESCE(published_at, created_at) DESC')

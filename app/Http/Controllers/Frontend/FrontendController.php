@@ -9,6 +9,7 @@ use App\Services\ContentManagerArticleDiscoveryResolver;
 use App\Services\ContentManagerFrontendPresenter;
 use App\Services\ContentManagerNeighborResolver;
 use App\Services\ContentManagerPublicChatPolicy;
+use App\Services\PublicEntryVisibility;
 use App\Services\SeoService;
 use App\Services\UrlStructureService;
 use App\Services\UserContentVisibilityService;
@@ -37,6 +38,8 @@ class FrontendController extends Controller
 
     protected UserContentVisibilityService $userContentVisibility;
 
+    protected PublicEntryVisibility $publicEntries;
+
     public function __construct(
         UrlStructureService $urlService,
         SeoService $seoService,
@@ -44,6 +47,7 @@ class FrontendController extends Controller
         ContentManagerNeighborResolver $contentManagerNeighborResolver,
         ContentManagerArticleDiscoveryResolver $contentManagerArticleDiscoveryResolver,
         UserContentVisibilityService $userContentVisibility,
+        PublicEntryVisibility $publicEntries,
     ) {
         $this->urlService = $urlService;
         $this->seoService = $seoService;
@@ -51,6 +55,7 @@ class FrontendController extends Controller
         $this->contentManagerNeighborResolver = $contentManagerNeighborResolver;
         $this->contentManagerArticleDiscoveryResolver = $contentManagerArticleDiscoveryResolver;
         $this->userContentVisibility = $userContentVisibility;
+        $this->publicEntries = $publicEntries;
     }
 
     /**
@@ -151,27 +156,6 @@ class FrontendController extends Controller
         }
 
         return null;
-    }
-
-    /**
-     * Published entries visible on public listings: not trashed, and publish time has passed (or not set).
-     */
-    protected function applyPublicVisibleCollectionConstraints(Builder $query, string $tableName): void
-    {
-        $query->where($tableName . '.status', 'published');
-
-        if (Schema::hasColumn($tableName, 'deleted_at')) {
-            $query->whereNull($tableName . '.deleted_at');
-        }
-
-        if (Schema::hasColumn($tableName, 'published_at')) {
-            $query->where(function ($q) use ($tableName) {
-                $q->whereNull($tableName . '.published_at')
-                    ->orWhere($tableName . '.published_at', '<=', now());
-            });
-        }
-
-        $this->userContentVisibility->applyPublicAuthorFilter($query, $tableName);
     }
 
     protected function transformListingItems($paginator): array
@@ -332,23 +316,6 @@ class FrontendController extends Controller
         });
     }
 
-    /**
-     * Published posts visible on the public blog: not trashed, and publish time has passed (or not set).
-     */
-    protected function applyPublicVisibleBlogConstraints(Builder $query, string $tableName): void
-    {
-        $query->where($tableName.'.status', 'published');
-
-        if (Schema::hasColumn($tableName, 'deleted_at')) {
-            $query->whereNull($tableName.'.deleted_at');
-        }
-
-        $query->where(function ($q) use ($tableName) {
-            $q->whereNull($tableName.'.published_at')
-                ->orWhere($tableName.'.published_at', '<=', now());
-        });
-    }
-
     protected function orderBlogEntries(Builder $query, string $tableName): void
     {
         $grammar = DB::connection()->getQueryGrammar();
@@ -364,14 +331,16 @@ class FrontendController extends Controller
     public function home()
     {
         // Dynamically fetch summaries from all content_ tables if they exist
-        $historyCount = Schema::hasTable('content_history') ? DB::table('content_history')->where('status', 'published')->count() : 50;
-        $cultureCount = Schema::hasTable('content_culture') ? DB::table('content_culture')->where('status', 'published')->count() : 25;
-        $geographyCount = Schema::hasTable('content_geography') ? DB::table('content_geography')->where('status', 'published')->count() : 10;
-        $blogsCount = Schema::hasTable('content_post') ? DB::table('content_post')->where('status', 'published')->count() : 100;
+        $visible = fn (string $table) => $this->publicEntries->apply(DB::table($table), $table);
+
+        $historyCount = Schema::hasTable('content_history') ? $visible('content_history')->count() : 50;
+        $cultureCount = Schema::hasTable('content_culture') ? $visible('content_culture')->count() : 25;
+        $geographyCount = Schema::hasTable('content_geography') ? $visible('content_geography')->count() : 10;
+        $blogsCount = Schema::hasTable('content_post') ? $visible('content_post')->count() : 100;
 
         // Fetch recent items for summaries
-        $recentHistory = Schema::hasTable('content_history') ? DB::table('content_history')->where('status', 'published')->orderBy('created_at', 'desc')->limit(3)->get() : [];
-        $recentCulture = Schema::hasTable('content_culture') ? DB::table('content_culture')->where('status', 'published')->orderBy('created_at', 'desc')->limit(3)->get() : [];
+        $recentHistory = Schema::hasTable('content_history') ? $visible('content_history')->orderBy('created_at', 'desc')->limit(3)->get() : [];
+        $recentCulture = Schema::hasTable('content_culture') ? $visible('content_culture')->orderBy('created_at', 'desc')->limit(3)->get() : [];
 
         return Inertia::render('Public/Home', [
             'stats' => [
@@ -419,7 +388,7 @@ class FrontendController extends Controller
         if ($contentType && Schema::hasTable($contentType->table_name)) {
             $table = $contentType->table_name;
             $query = DB::table($table);
-            $this->applyPublicVisibleCollectionConstraints($query, $table);
+            $this->publicEntries->apply($query, $table);
             $this->applyDateRangeFilter($query, $table, $request->get('from'), $request->get('to'));
             if ($request->filled('search')) {
                 $search = trim((string) $request->get('search'));
@@ -479,7 +448,7 @@ class FrontendController extends Controller
         if ($contentType && Schema::hasTable($contentType->table_name)) {
             $table = $contentType->table_name;
             $query = DB::table($table);
-            $this->applyPublicVisibleCollectionConstraints($query, $table);
+            $this->publicEntries->apply($query, $table);
             if ($request->filled('search')) {
                 $search = trim((string) $request->get('search'));
                 $cols = $this->resolveSearchableColumns($contentType, $table, ['title', 'excerpt', 'description']);
@@ -524,7 +493,7 @@ class FrontendController extends Controller
         if ($contentType && Schema::hasTable($contentType->table_name)) {
             $table = $contentType->table_name;
             $query = DB::table($table);
-            $this->applyPublicVisibleCollectionConstraints($query, $table);
+            $this->publicEntries->apply($query, $table);
             if ($request->filled('search')) {
                 $search = trim((string) $request->get('search'));
                 $cols = $this->resolveSearchableColumns($contentType, $table, ['title', 'excerpt', 'description']);
@@ -586,7 +555,7 @@ class FrontendController extends Controller
         }
 
         $query = DB::table($tableName);
-        $this->applyPublicVisibleBlogConstraints($query, $tableName);
+        $this->publicEntries->apply($query, $tableName);
         $this->orderBlogEntries($query, $tableName);
 
         if ($request->filled('search')) {
@@ -737,7 +706,7 @@ class FrontendController extends Controller
         }
 
         $postQuery = DB::table($tableName);
-        $this->applyPublicVisibleBlogConstraints($postQuery, $tableName);
+        $this->publicEntries->apply($postQuery, $tableName);
         $post = $postQuery->where(function ($q) use ($slug) {
             $q->where('slug', $slug);
             if (is_numeric($slug)) {
@@ -782,7 +751,7 @@ class FrontendController extends Controller
 
         // Get related posts
         $relatedQuery = DB::table($tableName);
-        $this->applyPublicVisibleBlogConstraints($relatedQuery, $tableName);
+        $this->publicEntries->apply($relatedQuery, $tableName);
         $this->orderBlogEntries($relatedQuery, $tableName);
         $relatedPosts = $relatedQuery
             ->where('id', '!=', $post->id)
@@ -864,9 +833,8 @@ class FrontendController extends Controller
      */
     public function showContentManager($contentTypeSlug, $identifier)
     {
-        $contentType = ContentType::where('api_id', $contentTypeSlug)
-            ->orWhere('frontend_slug', $contentTypeSlug)
-            ->where('is_frontend_enabled', true)
+        $contentType = ContentType::where('is_frontend_enabled', true)
+            ->where(fn ($query) => $query->where('api_id', $contentTypeSlug)->orWhere('frontend_slug', $contentTypeSlug))
             ->firstOrFail();
 
         // Get the entry
@@ -879,9 +847,11 @@ class FrontendController extends Controller
         // Check if user is admin (including token-based auth)
         $isAdmin = $this->isAdmin();
 
-        // Allow preview of draft content if user is admin or has preview parameter
+        // Admins may preview drafts and scheduled entries; trashed entries stay hidden for everyone.
         if (! $isPreviewRequest && ! $isAdmin) {
-            $entry->where('status', 'published');
+            $this->publicEntries->apply($entry, $tableName);
+        } elseif (Schema::hasColumn($tableName, 'deleted_at')) {
+            $entry->whereNull("{$tableName}.deleted_at");
         }
 
         // Try to find by slug first, then by ID (since we now have proper slugs)
@@ -952,7 +922,7 @@ class FrontendController extends Controller
 
         $tableName = $contentType->table_name;
         $entryQuery = DB::table($tableName);
-        $this->applyPublicVisibleCollectionConstraints($entryQuery, $tableName);
+        $this->publicEntries->apply($entryQuery, $tableName);
 
         $entry = $entryQuery->where(function ($q) use ($tableName, $identifier) {
             if (Schema::hasColumn($tableName, 'slug')) {
@@ -989,8 +959,7 @@ class FrontendController extends Controller
     public function showContentManagerListing($contentType)
     {
         $tableName = $contentType->table_name;
-        $entries = DB::table($tableName)
-            ->where('status', 'published')
+        $entries = $this->publicEntries->apply(DB::table($tableName), $tableName)
             ->orderBy('created_at', 'desc')
             ->paginate(12)
             ->through(fn ($row) => $this->contentManagerPresenter->presentEntry($contentType, $row));
@@ -1056,7 +1025,7 @@ class FrontendController extends Controller
         }
 
         $query = DB::table($contentType->table_name);
-        $this->applyPublicVisibleCollectionConstraints($query, $contentType->table_name);
+        $this->publicEntries->apply($query, $contentType->table_name);
         $query->orderBy('published_at', 'desc');
 
         // Handle search
@@ -1121,7 +1090,7 @@ class FrontendController extends Controller
 
         $tableName = $contentType->table_name;
         $query = DB::table($tableName);
-        $this->applyPublicVisibleBlogConstraints($query, $tableName);
+        $this->publicEntries->apply($query, $tableName);
         $rows = $query->orderByDesc('published_at')->get();
 
         $authorName = null;

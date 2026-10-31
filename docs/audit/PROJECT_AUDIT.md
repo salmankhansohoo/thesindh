@@ -3,6 +3,7 @@
 **Audit date:** 30 October 2026
 **Scope:** Read-only audit of the repository at `main` (`b0ecc608`), the local MySQL database, and the public site at https://thesindh.com.
 **Status:** Planning document. No source code, configuration, dependency or database record was changed during the audit.
+**Re-evaluated:** 31 October 2026 against commit `c8349302`. See [§9 Changes since the audit](#9-changes-since-the-audit-re-evaluation-31-october-2026).
 
 Related documents: [EXECUTIVE_SUMMARY](EXECUTIVE_SUMMARY.md) · [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md) · [SECURITY_AND_PERFORMANCE](SECURITY_AND_PERFORMANCE.md) · [CMS_FEATURE_GAP_ANALYSIS](CMS_FEATURE_GAP_ANALYSIS.md) · [ROLES_AND_PERMISSIONS_PLAN](ROLES_AND_PERMISSIONS_PLAN.md) · [DATABASE_AND_ARCHITECTURE_PLAN](DATABASE_AND_ARCHITECTURE_PLAN.md) · [UI_UX_MODERNIZATION_PLAN](UI_UX_MODERNIZATION_PLAN.md) · [IMPLEMENTATION_ROADMAP](IMPLEMENTATION_ROADMAP.md)
 
@@ -191,7 +192,7 @@ Recommendation key:
 | 7 | **Categories and tags** | Global plus per-type taxonomies | `categories`, `tags`, pivots | `CategoryController`, `TagController`, ContentManager taxonomy methods | `Admin/ContentManager/Categories|Tags` (Create/Edit pages missing); `Admin/Categories|Tags` missing entirely | *-categories, *-tags | Global unique slugs; no FK on pivots; demo seed data; public filters not applied | Improve |
 | 8 | **Media library** | Upload, folders, metadata, protected delivery | `media`, `media_folders`, `media_settings` | `MediaController`, `ProcessMediaUpload`, `ProtectedStorageService`, `PublicMediaController`, Video/Audio services | `Admin/Media/*`, `components/Media/*` | view/upload/edit/delete-media | Extension-only validation (S-08); body URL signing destroys articles (B-01); no usage tracking, no WebP | Improve |
 | 9 | **Languages and translations** | Languages, UI string files, content translations, AI translation | `languages`, `translatable_contents`, `ai_translation_activities`, `ai_provider_configs` | `LanguageController`, `LanguageFileController`, `TranslationController`, `AITranslationController`, `TranslationService`, `AI/*` | `Admin/Languages/*`, `LanguageFiles/*` (Create crashes), `Translations/*` | *-languages, *-translations | Language held in the session; no per-language URLs or slugs; mixed-language fallback; plaintext key retrieval (S-10) | Refactor |
-| 10 | **Fonts** | Upload, convert, assign fonts per language | `fonts` | `FontController`, `FontService`, conversion services, `ConvertFontJob` | `Admin/Fonts/*`, `Languages/FontSettings` | *-fonts | Configured in 4 places | Improve (consolidate) |
+| 10 | **Fonts** | Upload, convert, assign fonts per language | `fonts`, `languages.{body,heading,ui}_font_id` | `FontController`, `FontService`, `FontDuplicateService`, conversion services (`WebFontEncoder`, `PureBrotliCompressor`), `ConvertFontJob` | `Admin/Fonts/*` (incl. `Duplicates`), `FontSettingsModal` | *-fonts | Reworked 31 Oct: fonts are referenced by ID, configured in 2 places, duplicates handled, versioned stylesheet | Retain |
 | 11 | **Appearance (menus, themes, templates)** | Navigation menus, themes, templates | `navigation_menus`, `navigation_items`, `templates` | `MenusController`, `MenuItemsController`, `ThemesController`, `TemplateController` | `Admin/Appearance/*`, `Admin/Templates/*`, `Admin/Navigation` | `manage-appearance` (+ `Gate edit-settings` inside) | Templates not used when rendering; column-name typo `custom__id`; drag-and-drop menu builder not keyboard-accessible | Improve menus; retire templates |
 | 12 | **Page builder** | Visual layouts | `page_builder_data` | `PageBuilderController` ×2, `PageBuilderContentController` | 3 canvases, `Admin/PageBuilderContent/*`, Dev/TestPreview | `access-content-manager` | Never rendered (key mismatch); disabled on every type | Retire |
 | 13 | **Settings** | Global, CMS, media, URL structure, security, personalisation, AI providers, coming soon | `global_settings`, `cms_settings`, `settings`, `media_settings`, `personalisations` | `GlobalSettingController`, `GeneralSettingsController`, `AdminSettingController`, `CmsSettingController`, `MediaSettingsController`, `AdminPersonalisationController`, `AIProviderSettingsController` | `Admin/Settings/*` (≈10 screens) | view-settings / edit-settings / manage-settings (mixed) | 4 settings stores; uncached; dead hub cards | Refactor (single settings service) |
@@ -204,6 +205,7 @@ Recommendation key:
 | 20 | **Icons** | Lucide icon catalogue | `icons`, `lucide-icons.json` | `IconController`, `IconRenderService`, `SyncIcons` | Icon pickers | public / auth:sanctum | CPU DoS through uncapped `limit` (S-11) | Improve |
 | 21 | **Dashboard** | Admin overview | — | `DashboardController` | `Admin/Dashboard/Index` | `view-dashboard` | Not role-tailored; quick links point to missing pages | Replace (role dashboards) |
 | 22 | **Coming soon** | Pre-launch gate | `global_settings` | `ComingSoonMiddleware`, `ComingSoonPasswordController` | `coming-soon.tsx` | public | Reversible password storage; comparison not constant-time; runs ~9 uncached queries per request | Improve, or retire after launch |
+| 24 | **System updates** (new 31 Oct) | Run pending migrations and whitelisted seeders from the admin; `php artisan app:update` for deploys | `migrations` | `SystemUpdateController`, `SystemUpdateService`, `AppUpdate` command, `config/system-update.php` | `Admin/System/Updates` | Super Admin plus `password.confirm` | Well guarded. Follow-ups N-01 (role reset seeder) and N-02 (backup, audit, long migrations) | Retain, improve |
 | 23 | **Documentation / Dev / Examples** | Internal demos | — | `DocumentationController`, `Examples/*`, `TestControllers/*` | `Documentation/*` (+ `.vue`), `Dev/*`, `TestPreview/*`, `Customize/*` | various | Shipped in the bundle | Retire |
 
 ---
@@ -266,3 +268,22 @@ Recommendation key:
   - Default language Sindhi (`<html lang="sd" dir="rtl">`).
   - hreflang `en_US` and `sd_PK` are invalid codes, and they point to `?lang=` URLs.
   - No Urdu alternate is emitted.
+
+---
+
+## 9. Changes since the audit (re-evaluation, 31 October 2026)
+
+Compared `b0ecc608` → `c8349302` (all changes committed; working tree clean).
+
+| Area | Change | Effect on this audit |
+|---|---|---|
+| Fonts and languages | Font foreign keys on `languages` (reversible migration); font settings consolidated; duplicate report and safe delete; versioned, preloaded and cached font CSS; fonts removed from shared Inertia props | M-20 and M-13 partly addressed; Fonts module now "Retain" |
+| Database Updates (new) | Admin page plus `app:update` command to run migrations and whitelisted seeders | New module 24; new findings N-01, N-02; adds 2 more `id === 1` checks (S-07) |
+| Hosting | Root `.htaccess` tracked: rewrites into `public/`, denies dotfiles, no directory listing | Confirms the document root is the project root on Hostinger; live checks show `.env`, `.git` and logs are blocked |
+| Build | Lucide icons served in about 40 small lazy buckets | P-01 partly addressed (the editor, chart and drag-and-drop libraries are still preloaded on public pages) |
+| Public site | Homepage, header and footer redesigned; WebP images; reduced-motion support; skip-link target `#main-content` | UX improvements; SEO-01 unchanged (head still client-only) |
+| Tests | `LanguageFontSettingsTest` (6), `SystemUpdateTest` (7) | Q-01 partly addressed |
+| Planning | `mdfiles/seo-plan/` (separate SEO audit and 7-phase plan) | SEO detail is delegated to that plan (see IMPLEMENTATION_ROADMAP) |
+| Code health | `tsc` 90 → 82 errors; ESLint 1,941 → 2,002 errors | Mixed |
+
+**Unchanged:** every core file behind the Critical and High backend findings (content manager, content types, public controllers, API, chat, media, users, roles, audit config, icons, bootstrap, scheduler). All P0 items remain open. The per-issue status table is in [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md#re-evaluation-31-october-2026).

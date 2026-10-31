@@ -4,6 +4,8 @@
 
 > **Line numbers** reflect the code as it was on 30 October 2026, at commit `b0ecc608` plus the working tree at that time. Files were being edited concurrently during and after the audit (for example `routes/web.php` and the public frontend components), so some references may have shifted. Search for the method names given to find the current location.
 
+> **Re-evaluated 31 October 2026** against commit `c8349302`. See [Re-evaluation](#re-evaluation-31-october-2026) for what changed. The current status of every issue is in that section.
+
 ## Confidence labels
 
 - **Confirmed (code):** the defect was traced through source code.
@@ -70,7 +72,7 @@
 | D-04 | High | Data/Perf | Content types | Every field save `MODIFY`s every column; type degradation; suspected duplicate unique indexes | Confirmed (code); index growth suspected |
 | D-05 | High | Data | Content types | No reserved-name validation; "Posts" type has no table | Confirmed (DB) |
 | D-06 | High | Arch | Content types | Two diverging DDL code paths; live tables missing columns | Confirmed (code + DB) |
-| U-01 | High | Bug | Admin UI | 43 invalid route names, missing page components, a page crash, broken backup | Confirmed (code) |
+| U-01 | High | Bug | Admin UI | 28 invalid route names (31 call sites), missing page components, a page crash, broken backup | Confirmed (code) |
 | U-02 | High | Bug | Build | Case-sensitive import (`ui/Modal`) will fail on Linux builds | Confirmed (code) |
 | U-03 | High | UX | Editor | No autosave or unsaved-changes guard; work can be lost | Confirmed (code) |
 | P-01 | High | Perf | Public site | Public pages download the admin editor and chart libraries (~930 KB gz JS) | Confirmed (observed) |
@@ -78,6 +80,83 @@
 | SEO-02 | High | SEO/Gap | Multilingual | Language held in the session; invalid hreflang; no per-language URLs or slugs | Confirmed (code + observed) |
 | Q-01 | High | Quality | Testing / CI | No tests for content lifecycle; CI does not run (GitLab remote) | Confirmed |
 | M-01 … M-30 | Medium/Low | various | various | See [Medium and Low](#medium-and-low-findings) | — |
+| N-01, N-02 | Medium/Low | Arch / Security | System updates | New since 30 Oct. See [Medium and Low](#medium-and-low-findings) | Confirmed (code) |
+
+---
+
+## Re-evaluation (31 October 2026)
+
+**Snapshot compared:** `b0ecc608` (30 Oct, audit) → `c8349302` (31 Oct). 105 files changed outside `public/build` and `docs/`. The working tree was clean.
+
+**What changed:**
+- **Fonts and languages reworked.**
+  - Free-text font columns on `languages` were replaced by font foreign keys (migration `2026_10_31_000000_simplify_language_fonts`, reversible).
+  - Font settings were consolidated (the two separate font-settings pages were removed; the old URL redirects).
+  - A duplicate-font report and safe deletion were added (`FontDuplicateService`).
+  - The font stylesheet is now versioned, preloaded and cached.
+- **New admin page: Database Updates** (`SystemUpdateController`, `SystemUpdateService`, `app:update` command, `config/system-update.php`).
+- **Root `.htaccess` tracked.** The hosting document root is the project root; requests are routed into `public/`, dotfiles are denied, and directory listing is off.
+- **Lucide icons** load in about 40 small buckets instead of one large dynamic chunk.
+- **Public homepage and header/footer redesigned**, with WebP images and `MotionConfig reducedMotion="user"`.
+- **13 new tests:** `LanguageFontSettingsTest` (6) and `SystemUpdateTest` (7).
+- **A separate SEO plan was added** in `mdfiles/seo-plan/`, with its own issue IDs SEO-01…SEO-27. Those IDs overlap ours; see the ID mapping note below.
+
+**The core files behind every Critical and High backend finding are unchanged:**
+- `ContentManagerController`, `ContentType`, `ContentTypeController`
+- `FrontendController`, `ContentApiController`, `ChatController`
+- `MediaController`, `UserController`, `CmsRoleController`, `TeamController`
+- `User`, `Media`, `ContentManagerFrontendPresenter`
+- `config/audit.php`, `IconController`, `IconRenderService`
+- `bootstrap/app.php`, `AuthorizationServiceProvider`
+- `SitemapController`, `DynamicRouteService`, `routes/api.php`, `routes/console.php`
+
+### Status per issue
+
+Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Corrected** (figure or evidence updated), **New**.
+
+| ID | Status | Re-check evidence (31 Oct) |
+|---|---|---|
+| S-01 | Open | 0 authorization calls in `ContentManagerController`; DB unchanged |
+| S-02 | Open | `UserController::update` unchanged |
+| S-03 | Open | `ChatController` unchanged |
+| S-04 | **Fixed (0.3)** | One shared rule (`PublicEntryVisibility`) on every public path: pages, home, links, sitemaps, API. The public API returns public columns only. Two unreachable API routes fixed. |
+| M-07 | Partly fixed (0.3) | Paging bounds and the `is_api_enabled` check done; other API input validation remains (Phase 1) |
+| D-01 | **Fixed (0.2)** | Shared `ContentType::SYSTEM_COLUMNS`; field saves never drop columns |
+| D-02 | **Fixed (0.2)** | Key changes refused once entries exist; removed or renamed fields keep their column and content |
+| D-03 | **Fixed (0.2)** | Built-in types refused by the model and in single and bulk delete; soft delete keeps the table |
+| D-04 | Open | `MODIFY` per column on MySQL unchanged. Note: that path is gated by `env('DB_CONNECTION')`, which returns null when config is cached, so on a cached production config it may never run. Verify before fixing. |
+| D-05 | **Fixed (0.2)** | System-column keys rejected for new fields; type creation is atomic; the Posts table was created by the repair migration |
+| D-06 | **Fixed (0.2)** | New tables get every system column; the repair migration backfills existing ones; `ContentTypeService` removed |
+| B-01 | Open | `ContentManagerFrontendPresenter.php:188` unchanged |
+| S-05 | Open | `exists:roles,id` still in `UserController` (3) and `TeamController` (1) |
+| S-06 | Open | Still 5 duplicate `(user_id, role_id)` groups in `user_roles` |
+| S-07 | **Worse** | `->id === 1` checks rose to **9**. New ones are in `SystemUpdateController::authorizeSuperAdmin` and `DashboardController` (`pendingUpdates`). |
+| S-08, S-10, S-11 | Open | Files unchanged |
+| S-09 | Open, **now Confirmed** | `KnownDefectsTest::test_s09_*` (milestone 0.1) shows the password hash written to `audits.new_values` when a user is created or updated with auditing on |
+| L-01 … L-04 | Open | Unchanged; `routes/console.php` still has no schedules |
+| U-01 | Open, **Corrected** | Strict recount: **28 unique invalid route names across 31 call sites** today. The same method on the 30 Oct snapshot gives 29 (the earlier "43" counted differently). Only `admin.settings.fonts.update` was resolved, by removing the font-settings page. `Admin/Categories`, `Admin/Tags` and `ContentTypes/Create|Edit` are still missing; the `LanguageFiles/Create.tsx:173` crash is still there. |
+| U-02 | Open | `UploadMediaModal.tsx:8` still imports `ui/Modal`. The `@/Components/Frontend/*` casing imports in the homepage components were fixed in the redesign. |
+| U-03 | Open | No `beforeunload` or navigation guard in `pages/Admin/ContentManager` |
+| P-01 | **Partly addressed** | The `lucide-dynamic` chunk was replaced by small icon buckets. The live homepage still preloads `mdx-editor`, `recharts` and `dnd` (57 module preloads in the `Link` header). |
+| SEO-01 | Open, evidence added | Live raw HTML still has `<title data-inertia>The Sindh` with no description or JSON-LD. Sitemap unchanged (dummy pages, no entries). Soft 404 confirmed: unknown multi-segment URLs (for example `/vendor/autoload.php`, `/config/app.php`) return **200** with the site shell; single-segment unknown URLs return 404. |
+| SEO-02 | Open | `LanguageMiddleware`, `PublicLayout` hreflang unchanged |
+| Q-01 | **Partly addressed** | 13 new feature tests (fonts, system updates). Still no tests for content types or the entry lifecycle; CI still only in `.github/` |
+| M-03 | Open | Live headers unchanged (`x-powered-by` present; no HSTS, XFO or nosniff) |
+| M-04 | Open | `@routes` still unfiltered; no `config/ziggy.php` |
+| M-13 | **Partly addressed** | Font settings are no longer computed in `HandleInertiaRequests` (fewer queries); the `GlobalSetting` and `Schema::has*` calls remain |
+| M-20 | **Partly addressed** | Fonts now configured in 2 places (font library plus per-language settings) instead of 4. The four settings stores remain. |
+| M-26 | Open | `public/.DS_Store` still tracked (modified in this change set) |
+| M-27 | Mixed | `tsc` errors 90 → **82**; ESLint errors 1,941 → **2,002** (158 files) |
+| Other M-xx | Open | Files unchanged |
+| N-01, N-02 | **New** | See below |
+
+**Positive checks on the new code:**
+- `SystemUpdateController`: Super Admin only, `password.confirm`, throttled, seeders whitelisted, typed RESET confirmation, cache lock.
+- `FontDuplicateService::delete`: IDs restricted to the server-generated report; file deletion confined with `realpath` to the font folders.
+- New admin pages (`System/Updates`, `Fonts/Duplicates`) use sonner toasts, AlertDialog and `t()` strings, which matches the target conventions in UI_UX_MODERNIZATION_PLAN.
+- Root `.htaccess`: live `/.env`, `/.git/config` and `/storage/logs/laravel.log` return 403. `/composer.json` and `/artisan` return 404. Source files are not served.
+
+**ID mapping with `mdfiles/seo-plan/`:** that plan has its own register (SEO-01…SEO-27). Here, **SEO-01** (crawlable head, sitemap, soft 404) and **SEO-02** (locale URLs, hreflang) cover the same ground as several of its items. For SEO detail, treat `mdfiles/seo-plan/` as the authoritative implementation plan. This register keeps the two summary items only so the cross-cutting roadmap stays complete.
 
 ---
 
@@ -463,7 +542,7 @@
 |---|---|
 | **Module** | Admin UI (multiple) |
 | **Category** | Bug |
-| **Description** | <ul><li>**Invalid route names:** 43 names used with `route()` don't exist, so Ziggy throws when they are called. Examples: `admin.backup.destroy`, `admin.media-settings.reset`, `admin.fonts.conversionStatus`, `language-files.create`, `admin.content-manager.store`/`.destroy`/`.update-fields`, `admin.templates.create`, `admin.navigation.index`, `user-account.index`, `two-factor.enable`, `user.session.destroy`.</li><li>**Missing page components** that controllers render: `Admin/Categories/*`, `Admin/Tags/*`, `Admin/ContentTypes/Create|Edit|LayoutEdit`, `Admin/Languages/Create|Edit|Show`, `Admin/Translations/Edit|Show`, `Admin/PageBuilderContent/Create|Edit|Show`, `Admin/ContentManager/Categories|Tags/Create|Edit`, `Auth/ChangePassword`.</li><li>**Page crash:** `LanguageFiles/Create.tsx` line 173 references an undefined variable `languages`, and uses `router` without importing it.</li><li>**Missing command:** backup creation calls `backup:run`, which is not installed.</li><li>**Broken dashboard links:** the Quick Links "Add Category" and "Add Content Type" lead to missing pages.</li></ul> |
+| **Description** | <ul><li>**Invalid route names:** 28 unique names across 31 call sites used with `route()` don't exist (strict recount, 31 Oct), so Ziggy throws when they are called. Examples: `admin.backup.destroy`, `admin.media-settings.reset`, `admin.fonts.conversionStatus`, `language-files.create`, `admin.content-manager.store`/`.destroy`/`.update-fields`, `admin.templates.create`, `admin.navigation.index`, `user-account.index`, `two-factor.enable`, `user.session.destroy`.</li><li>**Missing page components** that controllers render: `Admin/Categories/*`, `Admin/Tags/*`, `Admin/ContentTypes/Create|Edit|LayoutEdit`, `Admin/Languages/Create|Edit|Show`, `Admin/Translations/Edit|Show`, `Admin/PageBuilderContent/Create|Edit|Show`, `Admin/ContentManager/Categories|Tags/Create|Edit`, `Auth/ChangePassword`.</li><li>**Page crash:** `LanguageFiles/Create.tsx` line 173 references an undefined variable `languages`, and uses `router` without importing it.</li><li>**Missing command:** backup creation calls `backup:run`, which is not installed.</li><li>**Broken dashboard links:** the Quick Links "Add Category" and "Add Content Type" lead to missing pages.</li></ul> |
 | **Evidence** | Route names cross-checked against `php artisan route:list --json`. Directory listing: `resources/js/pages/Admin/Categories` and `Tags` do not exist; `ContentTypes/` contains only ConfigurationsEdit, ContentTypeBasicForm, Index and Show. `ForcePasswordChangeController.php` line 17. `AdminBackupController.php` line 56. |
 | **Root cause** | No type-checked route helpers. No CI type-check or build. Features partially removed. |
 | **Impact** | Dead ends and errors for admins. The forced password-change flow is broken. |
@@ -596,6 +675,8 @@
 | M-28 | Low | Perf | Platform | `DynamicRouteServiceProvider` registers routes on every boot and cannot be route-cached; a synchronous `view_count` UPDATE per view | Design | A single catch-all route with a resolver; queued or batched view counts | M |
 | M-29 | Low | Security | Media | ffmpeg/fpcalc run on user uploads without a protocol whitelist. *Suspected* SSRF or local-file-read via a crafted playlist (`VideoPreviewService.php:36`). | Default tool options | `-protocol_whitelist file,pipe`; timeouts | S |
 | M-30 | Low | Data | Appearance | `navigation_items.custom__id` column-name typo; `templates` and the page builder are never used when rendering; `blog_posts` and `dynamic_contents` are stub or dead tables | Abandoned features | Retire with migrations, after owner approval | S |
+| N-01 | Medium | Arch/Authz | System updates | **New (31 Oct).** The admin can run the `roles-permissions` "reset" seeder (`config/system-update.php`). It rewrites every built-in role back to `RolePermissionSeeder`'s defaults, and those defaults give Contributor and Author `access-content-manager`. Running it after the Phase 0 or Phase 2 permission changes would silently undo them. | The seeder is the source of truth for defaults, but it isn't tied to the new access model | Update `RolePermissionSeeder` in the same change as every RBAC change (Phase 0 milestone 0.5/0.6, Phase 2); add a test that seeding then checking the matrix gives the approved defaults | S |
+| N-02 | Low-Med | Ops/Security | System updates | **New (31 Oct).** Migrations run from the browser (`SystemUpdateService::runMigrations`, `migrate --force`). Gaps:<br>• no backup taken or required first<br>• action logged to the file log only, not the audit trail<br>• raw exception text shown<br>• long data migrations (Phase 3) would run inside one HTTP request on shared hosting<br>• Super Admin check uses `id === 1` (S-07) | Convenience feature for hosting without SSH | Require a recent backup (or take one) before running; write an audit entry; keep heavy data migrations as CLI or queued commands with progress, never the web button; use `isSuperAdmin()` | S |
 
 ---
 

@@ -15,6 +15,30 @@
 
 ---
 
+## Update: re-evaluation on 31 October 2026
+
+After the latest changes (commit `c8349302`), the audit was repeated against the current code and the live site.
+
+**Improved:**
+- **Fonts:** language fonts are simpler and safer, duplicates can be cleaned up, and font files are cached.
+- **Database Updates:** a well-protected admin page now applies updates without needing the server command line.
+- **Hosting:** a tracked `.htaccess` blocks access to secret files on the live site; this was checked.
+- **Public site:** the homepage design was refreshed.
+- **Tests:** 13 new automated tests.
+- **SEO:** a detailed SEO plan now exists in `mdfiles/seo-plan/`.
+
+**Not yet changed:**
+- All nine "most important problems" below are still present.
+- The code behind them has not been touched.
+- Phase 0 remains the recommended next step.
+
+**Plan adjustments:**
+- When permissions are fixed, the "reset roles" option in Database Updates must be updated too, or it would undo the fix.
+- Database Updates should require a fresh backup and record who ran it.
+- SEO work follows the new SEO plan, so the two plans don't compete.
+
+---
+
 ## Current state
 
 TheSindh.com is built on a **modern, supported technology stack**: Laravel 13, PHP 8.4, React 19 and Inertia. No known vulnerabilities were found in its third-party packages. A lot of functionality already exists:
@@ -138,6 +162,7 @@ Corrective work (Phases 0–1) is kept separate from new features (Phases 2–6)
 7. **Retire unused modules:** page builder, templates, developer demo pages; decide on Teams and Live chat.
 8. **Backups:** install application backups with off-site storage, or rely on hosting backups?
 9. **Hosting:** confirm what the Hostinger plan allows (scheduled tasks, background workers, Node, staging site).
+10. **SEO plan:** confirm that `mdfiles/seo-plan/` is the authoritative plan for SEO work (recommended).
 
 ---
 

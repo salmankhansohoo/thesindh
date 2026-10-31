@@ -46,16 +46,14 @@ Route::prefix('content')->name('api.content.')->group(function () {
     // Get all content types
     Route::get('types', [ContentApiController::class, 'contentTypes'])->name('types');
 
+    // Fixed paths go first, or {apiId}/{id} would capture them
+    Route::get('single/{apiId}', [ContentApiController::class, 'getSingleType'])->name('single');
+    Route::get('search/global', [ContentApiController::class, 'search'])->name('search');
+
     // Collection type entries
     Route::get('{apiId}', [ContentApiController::class, 'getEntries'])->name('entries');
-    Route::get('{apiId}/{id}', [ContentApiController::class, 'getEntry'])->name('entry');
+    Route::get('{apiId}/{id}', [ContentApiController::class, 'getEntry'])->name('entry')->whereNumber('id');
     Route::get('{apiId}/slug/{slug}', [ContentApiController::class, 'getEntryBySlug'])->name('entry.slug');
-
-    // Single type content
-    Route::get('single/{apiId}', [ContentApiController::class, 'getSingleType'])->name('single');
-
-    // Search across content types
-    Route::get('search/global', [ContentApiController::class, 'search'])->name('search');
 });
 
 // Content types for navigation

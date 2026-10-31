@@ -51,6 +51,24 @@ Ordered by priority. Full detail is in the issue register.
 | M-25 | Magic-link timing reveals whether an account exists | Low | Medium | None | Queue the mail |
 | M-26 | `public/.DS_Store` downloadable | Low | High | None | Remove |
 
+### 2.1 Re-evaluation (31 October 2026)
+
+- **All vulnerabilities in the table above are still open.** The affected files are unchanged at `c8349302`.
+- **S-07 is worse:** 9 `id === 1` checks, including the new Database Updates page and the dashboard notice.
+- **New Database Updates feature (N-01, N-02):**
+  - Access control is good: Super Admin only, `password.confirm`, `throttle:6,1`, seeders whitelisted, typed RESET confirmation, cache lock.
+  - Remaining gaps:
+    - no backup is required before migrating
+    - the action is recorded in the file log, not the audit trail
+    - raw exception text is shown
+    - the `roles-permissions` reset seeder can undo permission fixes
+- **Root `.htaccess` (new), checked passively on the live site:**
+  - `/.env`, `/.git/config` and `/storage/logs/laravel.log` return 403.
+  - `/composer.json` and `/artisan` return 404.
+  - Paths such as `/vendor/autoload.php`, `/config/app.php` and `/routes/web.php` return **200**, but the body is the site's own HTML shell, not the file. This is the soft-404 defect (SEO-01), not file exposure.
+- **Live headers unchanged:** `x-powered-by: PHP/8.4.27` is still sent; no HSTS, XFO or nosniff (M-03).
+- **Fonts:** font file uploads still validate `mimes:` against the allowed font formats with a 5 MB limit. The new duplicate-deletion endpoint is permission-checked (`delete-fonts`), only accepts IDs from the server's own report, and confines file deletion with `realpath` to the font folders.
+
 ## 3. Potential risks needing verification
 
 | ID | Risk | How to verify safely |
@@ -108,6 +126,12 @@ Content-Security-Policy: (report-only first; tighten after inventorying inline s
 | HTML payload | Homepage HTML 209 KB; Inertia props 88.7 KB (Ziggy 42 KB, translations 40 KB) | Full route list and translations shared on every page | Filter Ziggy for guests; serve translations as a cacheable versioned JSON file, or lazily | Props ≤20 KB |
 | Server time | `x-hcdn-upstream-rt` 0.185 s on the homepage; total 0.5–1.7 s from the audit location; `DOMContentLoaded` about 3.7 s on a cold load (one sample) | About 30 uncached queries per request; not edge-cached (`cache-control: no-cache, private`) | Settings cache (M-13); page caching for guests once locale URLs exist (SEO-02) | TTFB ≤200 ms |
 | Build output | `public/build`: 14 MB, 2,006 files, committed to git | Assets committed with no cleanup | Build in CI/deploy; stop committing build output (or prune it) | — |
+
+**Re-measured 31 Oct:**
+- The live homepage `Link` header still preloads `mdx-editor`, `recharts`, `dnd` and `framer-motion` (57 module preloads), so P-01 is still open.
+- The large `lucide-dynamic` chunk is gone, replaced by about 40 lazy icon buckets.
+- Font CSS is now versioned and cached, and font files get `Cache-Control: public, max-age=604800`.
+- Shared props no longer include font settings.
 
 ### 5.2 Confirmed by code (not timed: the local DB is empty)
 

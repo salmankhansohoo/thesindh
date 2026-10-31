@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
 class ContentManagerNeighborResolver
 {
     public function __construct(
-        protected UserContentVisibilityService $userContentVisibility,
+        protected PublicEntryVisibility $publicEntries,
     ) {}
 
     /**
@@ -34,16 +34,7 @@ class ContentManagerNeighborResolver
 
         $neighborSelect = $this->neighborSelectColumns($table);
 
-        $publishedBase = function () use ($table) {
-            $q = DB::table($table)->where('status', 'published');
-            if (Schema::hasColumn($table, 'deleted_at')) {
-                $q->whereNull('deleted_at');
-            }
-
-            $this->userContentVisibility->applyPublicAuthorFilter($q, $table);
-
-            return $q;
-        };
+        $publishedBase = fn () => $this->publicEntries->apply(DB::table($table), $table);
 
         /** @var object|null $previous */
         $previous = $publishedBase()
