@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Http\UploadedFile;
+use Symfony\Component\Mime\MimeTypes;
 
 class MediaSetting extends Model
 {
@@ -198,6 +200,69 @@ class MediaSetting extends Model
         'html', 'htm', 'xhtml', 'xht', 'shtml', 'js', 'mjs', 'cjs', 'htaccess', 'htpasswd',
         'cgi', 'pl', 'py', 'sh', 'bash', 'exe', 'bat', 'cmd', 'com', 'jsp', 'asp', 'aspx',
     ];
+
+    /**
+     * Detected content types that are also correct for these extensions
+     * (file-type detectors disagree on a few formats).
+     */
+    private const EXTRA_CONTENT_MATCHES = [
+        'svg' => ['image/svg', 'text/xml', 'application/xml'],
+        'ico' => ['image/x-icon', 'image/vnd.microsoft.icon'],
+        'mp3' => ['audio/mpeg', 'audio/mp3'],
+        'm4a' => ['audio/mp4', 'audio/x-m4a', 'video/mp4'],
+        'webm' => ['video/webm', 'audio/webm'],
+        'csv' => ['text/plain', 'text/csv', 'application/csv'],
+        'json' => ['application/json', 'text/plain'],
+        'docx' => ['application/zip'],
+        'xlsx' => ['application/zip'],
+        'pptx' => ['application/zip'],
+    ];
+
+    /**
+     * Why an uploaded file must be refused, or null when it may be stored.
+     *
+     * The extension must be allowed and must match what the file actually contains,
+     * so a page or script can't be uploaded under an image name.
+     *
+     * @param  list<string>|null  $allowedExtensions  defaults to the Media Settings list
+     */
+    public static function uploadRejectionReason(UploadedFile $file, ?array $allowedExtensions = null): ?string
+    {
+        $allowed = array_values(array_diff(
+            array_map('strtolower', $allowedExtensions ?? static::getAllowedFileTypes()),
+            self::BLOCKED_FILE_TYPES,
+        ));
+        $name = $file->getClientOriginalName();
+        $extension = strtolower($file->getClientOriginalExtension());
+
+        if ($allowed === []) {
+            return 'No file types are allowed for upload. Add some in Media Settings.';
+        }
+
+        if (! in_array($extension, $allowed, true)) {
+            return "File type not allowed: {$name}";
+        }
+
+        if (! static::contentMatchesExtension($file, $extension)) {
+            return "The contents of {$name} don't match its .{$extension} extension.";
+        }
+
+        return null;
+    }
+
+    public static function contentMatchesExtension(UploadedFile $file, string $extension): bool
+    {
+        // Read the actual bytes; a client-supplied or name-based type can't be trusted.
+        $path = $file->getRealPath();
+        $detected = $path ? strtolower((string) MimeTypes::getDefault()->guessMimeType($path)) : '';
+
+        if ($detected === '') {
+            return false;
+        }
+
+        return in_array($extension, MimeTypes::getDefault()->getExtensions($detected), true)
+            || in_array($detected, self::EXTRA_CONTENT_MATCHES[$extension] ?? [], true);
+    }
 
     /**
      * Get image quality setting.

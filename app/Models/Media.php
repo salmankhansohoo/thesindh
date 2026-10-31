@@ -166,18 +166,62 @@ class Media extends Model implements Auditable
      */
     public static function ensureSignedMediaUrl(string $url): string
     {
-        if (! app(ProtectedStorageService::class)->isMediaProtectionEnabled()) {
+        if (! app(ProtectedStorageService::class)->isMediaProtectionEnabled() || ! static::isOwnMediaUrl($url)) {
             return $url;
         }
 
-        $path = parse_url($url, PHP_URL_PATH);
-        if (! is_string($path) || ! str_contains($path, '/media/')) {
-            return $url;
-        }
-
+        $path = (string) parse_url(trim($url), PHP_URL_PATH);
         $storagePath = 'media/'.ltrim(Str::after($path, '/media/'), '/');
 
         return static::signedPublicUrl($storagePath);
+    }
+
+    /**
+     * Re-sign every media URL embedded in text (Markdown or HTML), leaving the rest of the text as it is.
+     */
+    public static function signMediaUrlsInText(string $text): string
+    {
+        if (! str_contains($text, '/media/') || ! app(ProtectedStorageService::class)->isMediaProtectionEnabled()) {
+            return $text;
+        }
+
+        return preg_replace_callback(
+            '~(?:https?://[^\s"\'()<>]+|(?<![\w/.])/media/[^\s"\'()<>]+)~i',
+            fn (array $match) => static::ensureSignedMediaUrl($match[0]),
+            $text,
+        ) ?? $text;
+    }
+
+    /**
+     * Whether a value is exactly one URL of a file in this site's media library.
+     */
+    public static function isOwnMediaUrl(string $value): bool
+    {
+        $value = trim($value);
+
+        if ($value === '' || preg_match('/\s/', $value) || ! (str_starts_with($value, '/') || preg_match('~^https?://~i', $value))) {
+            return false;
+        }
+
+        $path = parse_url($value, PHP_URL_PATH);
+        if (! is_string($path) || ! str_contains($path, '/media/')) {
+            return false;
+        }
+
+        $host = parse_url($value, PHP_URL_HOST);
+
+        return $host === null || in_array(strtolower($host), static::ownHosts(), true);
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected static function ownHosts(): array
+    {
+        return array_values(array_unique(array_filter(array_map('strtolower', [
+            (string) parse_url((string) config('app.url'), PHP_URL_HOST),
+            request()->getHost(),
+        ]))));
     }
 
     /**

@@ -127,11 +127,12 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | D-04 | Open | `MODIFY` per column on MySQL unchanged. Note: that path is gated by `env('DB_CONNECTION')`, which returns null when config is cached, so on a cached production config it may never run. Verify before fixing. |
 | D-05 | **Fixed (0.2)** | System-column keys rejected for new fields; type creation is atomic; the Posts table was created by the repair migration |
 | D-06 | **Fixed (0.2)** | New tables get every system column; the repair migration backfills existing ones; `ContentTypeService` removed |
-| B-01 | Open | `ContentManagerFrontendPresenter.php:188` unchanged |
+| B-01 | **Fixed (0.4)** | Only single media URLs are re-signed; embedded URLs in text are re-signed in place; external URLs untouched |
 | S-05 | Open | `exists:roles,id` still in `UserController` (3) and `TeamController` (1) |
 | S-06 | Open | Still 5 duplicate `(user_id, role_id)` groups in `user_roles` |
 | S-07 | **Worse** | `->id === 1` checks rose to **9**. New ones are in `SystemUpdateController::authorizeSuperAdmin` and `DashboardController` (`pendingUpdates`). |
-| S-08, S-10, S-11 | Open | Files unchanged |
+| S-08 | **Fixed (0.4)** | Upload contents must match the extension; empty allow-list means no uploads; media served with the extension's type and `nosniff` |
+| S-10, S-11 | Open | Files unchanged |
 | S-09 | Open, **now Confirmed** | `KnownDefectsTest::test_s09_*` (milestone 0.1) shows the password hash written to `audits.new_values` when a user is created or updated with auditing on |
 | L-01 … L-04 | Open | Unchanged; `routes/console.php` still has no schedules |
 | U-01 | Open, **Corrected** | Strict recount: **28 unique invalid route names across 31 call sites** today. The same method on the 30 Oct snapshot gives 29 (the earlier "43" counted differently). Only `admin.settings.fonts.update` was resolved, by removing the font-settings page. `Admin/Categories`, `Admin/Tags` and `ContentTypes/Create|Edit` are still missing; the `LanguageFiles/Create.tsx:173` crash is still there. |

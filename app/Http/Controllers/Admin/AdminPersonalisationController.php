@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Traits\HasPermissionChecking;
+use App\Models\MediaSetting;
 use App\Models\Personalisation;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -38,11 +39,10 @@ class AdminPersonalisationController extends Controller
         if ($request->hasFile('filepond')) {
             $file = $request->file('filepond');
             
-            // Validate file type based on the file extension
-            $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'ico'];
+            // Images only, and the contents must match the extension
             $extension = strtolower($file->getClientOriginalExtension());
-            
-            if (!in_array($extension, $allowedExtensions)) {
+
+            if (MediaSetting::uploadRejectionReason($file, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'ico'])) {
                 return response()->json(['error' => 'Invalid file type'], 422);
             }
 

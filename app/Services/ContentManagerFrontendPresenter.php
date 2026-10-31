@@ -185,7 +185,10 @@ class ContentManagerFrontendPresenter
     protected function signMediaUrlsInStructure(mixed $value): mixed
     {
         if (is_string($value)) {
-            return Media::ensureSignedMediaUrl($value);
+            // A field that is one media URL is re-signed; text such as an article body only has its embedded media URLs re-signed.
+            return Media::isOwnMediaUrl($value)
+                ? Media::ensureSignedMediaUrl($value)
+                : Media::signMediaUrlsInText($value);
         }
 
         if (! is_array($value)) {

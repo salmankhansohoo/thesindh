@@ -86,10 +86,14 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
 - [ ] Note: admin relation pickers use the same rule, so they no longer offer trashed or scheduled entries (review if scheduled entries must be linkable)
 
 **0.4 Media**
-- [ ] B-01: sign only media fields; never replace a whole article body
-- [ ] S-08: check real file type on upload; re-encode images; deny when the allow-list is empty
-- [ ] S-08: serve media with a fixed Content-Type, `nosniff` and sandbox CSP
-- [ ] Tests: B-01, S-08 known-defect tests enabled
+- [x] B-01: a field that is one media URL is re-signed; text (article bodies) only has its embedded media URLs re-signed; other sites' URLs are never rewritten
+- [x] S-08: uploads must have an allowed extension and contents that match it (read from the file's bytes); applies to the media library, the media API upload and personalisation uploads
+- [x] S-08: no uploads at all when the allowed-types list is empty
+- [x] S-08: media served with the Content-Type of its extension (never sniffed), `nosniff`; unknown types download as attachments; SVG/XML keep the sandbox CSP
+- [-] S-08: re-encoding every uploaded image: not done (it lowers quality, and with fixed Content-Type and `nosniff` a disguised file can't run). EXIF/GPS stripping moves to the Phase 4 media pipeline.
+- [x] Tests: B-01, S-08 known-defect tests enabled; 6 new tests in `MediaSafetyTest`
+- [x] Checked in the running app: a disguised `.jpg` upload was refused; an article with an inline image kept its full text with a signed image URL (temporary entry removed)
+- [ ] Note: the local Herd server serves files under `storage/app/public` directly, bypassing the app (local only; production routes everything through the app via the root `.htaccess`)
 
 **0.5 Content authorization**
 - [ ] S-01: content policy (create, edit own or all, publish, delete, restore, permanent delete)
@@ -268,7 +272,8 @@ Phase 1  Reliability & quick UX/SEO wins (corrective) ─┤──▶ Phase 2  R
 | 0.1 | Done (31 Oct, not committed) | See the details below |
 | 0.2 | Done (31 Oct, not committed) | D-01, D-02, D-03, D-05, D-06 fixed; see the details below. D-04 (MySQL `MODIFY` on every save) is still open. |
 | 0.3 | Done (31 Oct, not committed) | S-04 fixed; see the progress checklist |
-| 0.4 – 0.9 | Not started | |
+| 0.4 | Done (31 Oct) | B-01 and S-08 fixed; see the progress checklist |
+| 0.5 – 0.9 | Not started | |
 
 **Milestone 0.2 details:**
 - **One system-column list.** `ContentType::SYSTEM_COLUMNS` now includes `is_featured`, `view_count` and `comments_override`. Every new content table gets them, with indexes.

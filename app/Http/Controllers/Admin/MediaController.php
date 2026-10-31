@@ -103,20 +103,16 @@ class MediaController extends Controller
             ], 422);
         }
 
-        // Backend file type validation
-        $allowedExtensions = MediaSetting::getAllowedFileTypes(); // e.g., ['jpg', 'jpeg', 'png', 'svg', ...]
-        $disallowedFiles = [];
-        foreach ($request->file('media') as $file) {
-            $ext = strtolower($file->getClientOriginalExtension());
-            if (! in_array($ext, $allowedExtensions)) {
-                $disallowedFiles[] = $file->getClientOriginalName();
-            }
-        }
-        if (! empty($disallowedFiles)) {
+        // Backend file type validation: allowed extension, and contents that match it
+        $rejections = array_values(array_filter(array_map(
+            fn ($file) => MediaSetting::uploadRejectionReason($file),
+            $request->file('media'),
+        )));
+        if ($rejections !== []) {
             return response()->json([
                 'success' => false,
                 'errors' => [
-                    'media' => ['File type not allowed: '.implode(', ', $disallowedFiles)],
+                    'media' => $rejections,
                 ],
             ], 422);
         }
@@ -498,13 +494,12 @@ class MediaController extends Controller
 
         try {
             $file = $request->file('file');
-            $allowedExtensions = array_map('strtolower', MediaSetting::getAllowedFileTypes());
             $extension = strtolower((string) $file->getClientOriginalExtension());
 
-            if ($allowedExtensions !== [] && ! in_array($extension, $allowedExtensions, true)) {
+            if ($reason = MediaSetting::uploadRejectionReason($file)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'File type not allowed.',
+                    'message' => $reason,
                 ], 422);
             }
 

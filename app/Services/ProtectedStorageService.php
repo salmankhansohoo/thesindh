@@ -6,6 +6,7 @@ use App\Models\MediaSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\Mime\MimeTypes;
 
 class ProtectedStorageService
 {
@@ -116,8 +117,15 @@ class ProtectedStorageService
             abort(404);
         }
 
-        $headers = ['X-Content-Type-Options' => 'nosniff'];
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        // The type comes from the stored extension, never from sniffing the contents,
+        // so a page disguised as an image is still served as an image.
+        $contentType = MimeTypes::getDefault()->getMimeTypes($extension)[0] ?? null;
+        $headers = [
+            'Content-Type' => $contentType ?? 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
 
         // Uploads are served from the app's own origin, so anything a browser could run
         // as a document (SVG, HTML, XML) must never execute script in the admin's session.
@@ -130,7 +138,7 @@ class ProtectedStorageService
             $headers['Cache-Control'] = 'public, max-age=604800';
         }
 
-        $disposition = in_array($extension, ['html', 'htm', 'xhtml', 'xht', 'js', 'mjs', 'php', 'phtml'], true)
+        $disposition = $contentType === null || in_array($extension, ['html', 'htm', 'xhtml', 'xht', 'js', 'mjs', 'php', 'phtml'], true)
             ? 'attachment'
             : 'inline';
 

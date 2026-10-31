@@ -130,9 +130,8 @@ class KnownDefectsTest extends TestCase
 
     public function test_b01_article_bodies_with_images_survive_public_rendering(): void
     {
-        $this->knownDefect('B-01', '0.4');
 
-        $body = 'Intro paragraph. ![Ruins](http://localhost/media/uploads/ruins.jpg) Closing paragraph.';
+        $body = 'Intro paragraph. ![Ruins]('.url('/media/uploads/ruins.jpg').') Closing paragraph.';
         $this->createEntry('history', ['slug' => 'with-image', 'description' => $body]);
 
         $this->get('/history/with-image')
@@ -144,7 +143,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s08_html_disguised_as_an_image_is_rejected(): void
     {
-        $this->knownDefect('S-08', '0.4');
 
         Storage::fake('public');
         $file = UploadedFile::fake()->createWithContent('photo.jpg', '<html><body><script>alert(1)</script></body></html>');
