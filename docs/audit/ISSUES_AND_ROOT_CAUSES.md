@@ -134,7 +134,7 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | S-07 | **Fixed (0.6)** except one file | `isSuperAdmin()` plus `Gate::before`; user #1 now holds the role explicitly. One `id === 1` check remains in `SystemUpdateController` (other session's uncommitted file). |
 | S-08 | **Fixed (0.4)** | Upload contents must match the extension; empty allow-list means no uploads; media served with the extension's type and `nosniff` |
 | S-10 | **Fixed (0.8)** | 2FA columns hidden; AI keys masked; `/api/user` needs an approved account |
-| S-11 | Open | Files unchanged |
+| S-11 | **Fixed (0.9)** | Icons limit capped; icon file parsed once; API rate limit; sync Super Admin only |
 | S-09 | **Fixed (0.8)** | User secrets excluded from audits; secret settings redacted; existing rows redacted by migration; page size capped |
 | L-01 … L-04 | Open | Unchanged; `routes/console.php` still has no schedules |
 | U-01 | Open, **Corrected** | Strict recount: **28 unique invalid route names across 31 call sites** today. The same method on the 30 Oct snapshot gives 29 (the earlier "43" counted differently). Only `admin.settings.fonts.update` was resolved, by removing the font-settings page. `Admin/Categories`, `Admin/Tags` and `ContentTypes/Create|Edit` are still missing; the `LanguageFiles/Create.tsx:173` crash is still there. |
@@ -144,8 +144,8 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | SEO-01 | Open, evidence added | Live raw HTML still has `<title data-inertia>The Sindh` with no description or JSON-LD. Sitemap unchanged (dummy pages, no entries). Soft 404 confirmed: unknown multi-segment URLs (for example `/vendor/autoload.php`, `/config/app.php`) return **200** with the site shell; single-segment unknown URLs return 404. |
 | SEO-02 | Open | `LanguageMiddleware`, `PublicLayout` hreflang unchanged |
 | Q-01 | **Partly addressed** | 13 new feature tests (fonts, system updates). Still no tests for content types or the entry lifecycle; CI still only in `.github/` |
-| M-03 | Open | Live headers unchanged (`x-powered-by` present; no HSTS, XFO or nosniff) |
-| M-04 | Open | `@routes` still unfiltered; no `config/ziggy.php` |
+| M-03 | **Fixed (0.9)** | `SecurityHeaders` middleware; `X-Powered-By` removed (checked on the local site) |
+| M-04 | **Fixed (0.9)** | Guests get the `public` Ziggy group (no admin route names) |
 | M-13 | **Partly addressed** | Font settings are no longer computed in `HandleInertiaRequests` (fewer queries); the `GlobalSetting` and `Schema::has*` calls remain |
 | M-20 | **Partly addressed** | Fonts now configured in 2 places (font library plus per-language settings) instead of 4. The four settings stores remain. |
 | M-26 | Open | `public/.DS_Store` still tracked (modified in this change set) |

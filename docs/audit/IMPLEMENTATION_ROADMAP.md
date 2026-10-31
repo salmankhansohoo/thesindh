@@ -148,11 +148,26 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
 - [x] Checked on local MySQL and the running app: migration applied; `/api/user` returns no password or 2FA fields
 
 **0.9 Abuse limits and headers**
-- [ ] S-11: cap icons `limit`; parse the icon file once; API rate limit; restrict icon sync
-- [ ] M-03: security headers middleware
-- [ ] M-04: guests receive public route names only
-- [ ] Remove `public/.DS_Store`
-- [ ] Tests: S-11, M-03, M-04 known-defect tests enabled
+- [x] S-11: icons `limit` capped at 100 (index and search); the 495 KB icon file is parsed once and cached by file version instead of once per icon
+- [x] S-11: public API rate limit, 300 requests a minute per visitor (`throttleApi`)
+- [x] S-11: icon sync and check-and-sync are Super Admin only
+- [x] M-03: `SecurityHeaders` middleware on every response:
+  - `X-Frame-Options: SAMEORIGIN`
+  - `X-Content-Type-Options: nosniff`
+  - `Referrer-Policy`
+  - `Permissions-Policy`
+  - HSTS in production over HTTPS
+  - `X-Powered-By` removed
+- [x] M-04: guests receive only public route names (`config/ziggy.php` "public" group, used by `@routes` and the Inertia prop); signed-in users keep the full list
+- [x] Extra fix: the staff edit button checked the role slug as "Super Admin" (never matched); now `super-admin`
+- [x] Removed `public/.DS_Store` from the repository on this branch and ignored `.DS_Store`
+- [x] Tests: S-11, M-03, M-04 known-defect tests enabled (all 25 known-defect tests now on and passing); 5 new tests in `AbuseLimitsTest`
+- [x] Checked on the running site:
+  - security headers present and no `X-Powered-By`
+  - 0 admin route names on guest pages
+  - icon page size capped at 100
+  - API rate-limit header present
+  - admin dashboard still loads with the full route list
 
 ### Phase 1: Reliability
 
@@ -303,7 +318,7 @@ Phase 1  Reliability & quick UX/SEO wins (corrective) ─┤──▶ Phase 2  R
 | 0.6 | Done (31 Oct) | S-02, S-05, S-06, S-07 fixed; see the progress checklist |
 | 0.7 | Done (31 Oct) | S-03 fixed; see the progress checklist |
 | 0.8 | Done (31 Oct) | S-09 and S-10 fixed; see the progress checklist |
-| 0.9 | Not started | |
+| 0.9 | Done (31 Oct) | S-11, M-03, M-04 fixed; **Phase 0 complete** |
 
 **Milestone 0.2 details:**
 - **One system-column list.** `ContentType::SYSTEM_COLUMNS` now includes `is_featured`, `view_count` and `comments_override`. Every new content table gets them, with indexes.

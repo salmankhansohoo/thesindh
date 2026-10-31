@@ -337,7 +337,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s11_the_icons_api_caps_the_page_size(): void
     {
-        $this->knownDefect('S-11', '0.9');
 
         Icon::create(['name' => 'house', 'display_name' => 'House', 'category' => 'general', 'is_active' => true]);
 
@@ -348,7 +347,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_m03_pages_send_security_headers(): void
     {
-        $this->knownDefect('M-03', '0.9');
 
         $this->get('/history')
             ->assertOk()
@@ -359,7 +357,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_m04_guests_do_not_receive_admin_route_names(): void
     {
-        $this->knownDefect('M-04', '0.9');
 
         $this->get('/history')
             ->assertOk()

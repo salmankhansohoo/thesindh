@@ -69,7 +69,8 @@
         @endforeach
         <link rel="stylesheet" href="{{ route('fonts.css', ['v' => $fontService->version()]) }}">
 
-        @routes
+        {{-- Guests get public route names only (config/ziggy.php) --}}
+        @routes(auth()->check() ? null : 'public')
         @viteReactRefresh
         @vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         @inertiaHead

@@ -11,6 +11,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LanguageMiddleware;
 use App\Http\Middleware\ResourcePermissionMiddleware;
+use App\Http\Middleware\SecurityHeaders;
 use App\Providers\AppServiceProvider;
 use App\Providers\AuthorizationServiceProvider;
 use App\Providers\DynamicRouteServiceProvider;
@@ -38,6 +39,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Same-origin admin/Inertia + axios can use session auth on /api routes (Sanctum SPA).
         $middleware->statefulApi();
+
+        // Public API: at most 300 requests a minute per visitor (stops floods, leaves room for admin screens).
+        $middleware->throttleApi('300,1');
+
+        $middleware->append(SecurityHeaders::class);
 
         $middleware->web(append: [
             CheckDomain::class,

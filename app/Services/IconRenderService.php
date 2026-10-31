@@ -2,11 +2,42 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class IconRenderService
 {
+    /**
+     * Every icon from lucide-icons.json keyed by name, parsed once per process.
+     *
+     * @var array<string, array<string, mixed>>|null
+     */
+    private static ?array $iconsByName = null;
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function iconsByName(): array
+    {
+        if (self::$iconsByName !== null) {
+            return self::$iconsByName;
+        }
+
+        $jsonPath = base_path('lucide-icons.json');
+        if (! file_exists($jsonPath)) {
+            return self::$iconsByName = [];
+        }
+
+        // The file is ~500 KB: parse it once per version, not once per icon.
+        return self::$iconsByName = Cache::rememberForever('lucide_icons_by_name:'.filemtime($jsonPath), function () use ($jsonPath) {
+            return collect(json_decode(file_get_contents($jsonPath), true) ?: [])
+                ->filter(fn ($icon) => is_array($icon) && isset($icon['name']))
+                ->keyBy('name')
+                ->all();
+        });
+    }
+
     /**
      * Render a Lucide icon as SVG HTML
      */
@@ -53,17 +84,8 @@ class IconRenderService
      */
     private function getIconPathData(string $iconName): ?string
     {
-        // Load the icon data from the JSON file
-        $jsonPath = base_path('lucide-icons.json');
-        if (!file_exists($jsonPath)) {
-            return null;
-        }
+        $icon = $this->iconsByName()[$iconName] ?? null;
 
-        $icons = json_decode(file_get_contents($jsonPath), true);
-        
-        // Find the icon by name
-        $icon = collect($icons)->firstWhere('name', $iconName);
-        
         if (!$icon || !isset($icon['svg'])) {
             return null;
         }
@@ -114,14 +136,8 @@ class IconRenderService
      */
     public function getIconWithHtml(string $iconName, array $attributes = []): ?array
     {
-        $jsonPath = base_path('lucide-icons.json');
-        if (!file_exists($jsonPath)) {
-            return null;
-        }
+        $icon = $this->iconsByName()[$iconName] ?? null;
 
-        $icons = json_decode(file_get_contents($jsonPath), true);
-        $icon = collect($icons)->firstWhere('name', $iconName);
-        
         if (!$icon) {
             return null;
         }

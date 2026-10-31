@@ -184,7 +184,8 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'ziggy' => fn (): array => [
-                ...(new Ziggy)->toArray(),
+                // Guests get public route names only (config/ziggy.php).
+                ...(new Ziggy($request->user() ? null : 'public'))->toArray(),
                 'location' => $request->url(),
                 'query' => $request->query(), // Added query parameters to Ziggy
             ],

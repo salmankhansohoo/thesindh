@@ -23,8 +23,9 @@ class IconController extends Controller
     {
         $category = $request->get('category');
         $search = $request->get('search');
-        $limit = $request->get('limit', 100);
-        $offset = $request->get('offset', 0);
+        // At most 100 icons per page, however many are asked for.
+        $limit = max(1, min($request->integer('limit', 100), 100));
+        $offset = max(0, $request->integer('offset', 0));
         
         // Build the query
         $query = Icon::active();
@@ -111,6 +112,8 @@ class IconController extends Controller
      */
     public function sync(): JsonResponse
     {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403, 'Only a super admin can sync the icon library.');
+
         try {
             $result = $this->iconService->syncLucideIcons();
             
@@ -133,7 +136,7 @@ class IconController extends Controller
     public function search(Request $request): JsonResponse
     {
         $query = $request->get('q', '');
-        $limit = $request->get('limit', 50);
+        $limit = max(1, min($request->integer('limit', 50), 100));
         
         if (empty($query)) {
             return response()->json([
@@ -194,6 +197,8 @@ class IconController extends Controller
      */
     public function checkAndSync(): JsonResponse
     {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403, 'Only a super admin can sync the icon library.');
+
         try {
             $result = $this->iconService->checkAndSyncIcons();
             
