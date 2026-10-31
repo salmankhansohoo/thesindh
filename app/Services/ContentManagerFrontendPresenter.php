@@ -7,12 +7,42 @@ use App\Models\ContentTypeField;
 use App\Models\Language;
 use App\Models\Media;
 use App\Models\TranslatableContent;
+use Illuminate\Pagination\AbstractPaginator;
+use Illuminate\Support\Collection;
 
 class ContentManagerFrontendPresenter
 {
+    /**
+     * Look-ups reused for every entry this instance presents (one instance per request).
+     *
+     * @var array<int, Collection<string, ContentTypeField>>
+     */
+    private array $fieldsByType = [];
+
+    /** @var Collection<int, Language>|null */
+    private ?Collection $languagesById = null;
+
+    private ?string $defaultFrontendLanguageCode = null;
+
+    private ?string $currentLanguageCode = null;
+
+    /** @var array<string, Collection<int, TranslatableContent>> translation rows keyed "table:id" */
+    private array $translations = [];
+
     public function __construct(
         protected TranslationService $translationService,
     ) {}
+
+    /**
+     * Present every entry on a page with one translations query for the whole page.
+     */
+    public function presentPage(ContentType $contentType, AbstractPaginator $page): AbstractPaginator
+    {
+        $rows = $page->getCollection();
+        $this->preloadTranslations($contentType, $rows->pluck('id')->filter()->map(fn ($id) => (int) $id)->all());
+
+        return $page->setCollection($rows->map(fn ($row) => $this->presentEntry($contentType, $row)));
+    }
 
     /**
      * @param  object|array<string, mixed>  $entry
@@ -37,7 +67,7 @@ class ContentManagerFrontendPresenter
      */
     public function buildMergedFieldMap(ContentType $contentType, array $row): array
     {
-        $fields = $contentType->contentTypeFields()->get()->keyBy('api_id');
+        $fields = $this->fieldsByType[$contentType->id] ??= $contentType->contentTypeFields()->get()->keyBy('api_id');
         $fieldIds = $fields->keys()->all();
 
         $fromColumns = [];
@@ -58,17 +88,13 @@ class ContentManagerFrontendPresenter
             return $fromColumns;
         }
 
-        $translationRows = TranslatableContent::query()
-            ->where('translatable_type', $contentType->table_name)
-            ->where('translatable_id', (int) $row['id'])
-            ->get(['language_id', 'field_name', 'field_value']);
+        $translationRows = $this->translationsFor($contentType, (int) $row['id']);
 
         if ($translationRows->isEmpty()) {
             return $fromColumns;
         }
 
-        $langIds = $translationRows->pluck('language_id')->unique()->filter()->all();
-        $languagesById = Language::withoutGlobalScopes()->whereIn('id', $langIds)->get()->keyBy('id');
+        $languagesById = $this->languagesById ??= Language::withoutGlobalScopes()->get()->keyBy('id');
 
         $byLang = [];
         foreach ($translationRows as $tr) {
@@ -80,8 +106,7 @@ class ContentManagerFrontendPresenter
         }
 
         $defaultCode = $this->resolveDefaultFrontendLanguageCode();
-        $currentLang = $this->translationService->getCurrentLanguage();
-        $currentCode = $currentLang?->code ?? $defaultCode;
+        $currentCode = $this->currentLanguageCode ??= $this->translationService->getCurrentLanguage()?->code ?? $defaultCode;
 
         $merged = $fromColumns;
 
@@ -117,7 +142,45 @@ class ContentManagerFrontendPresenter
         return $merged;
     }
 
+    /**
+     * Load the translation rows of several entries in one query.
+     *
+     * @param  list<int>  $ids
+     */
+    public function preloadTranslations(ContentType $contentType, array $ids): void
+    {
+        if (! $contentType->is_translatable || $ids === []) {
+            return;
+        }
+
+        $rows = TranslatableContent::query()
+            ->where('translatable_type', $contentType->table_name)
+            ->whereIn('translatable_id', $ids)
+            ->get(['translatable_id', 'language_id', 'field_name', 'field_value'])
+            ->groupBy('translatable_id');
+
+        foreach ($ids as $id) {
+            $this->translations["{$contentType->table_name}:{$id}"] = $rows->get($id, collect());
+        }
+    }
+
+    /**
+     * @return Collection<int, TranslatableContent>
+     */
+    private function translationsFor(ContentType $contentType, int $id): Collection
+    {
+        return $this->translations["{$contentType->table_name}:{$id}"] ??= TranslatableContent::query()
+            ->where('translatable_type', $contentType->table_name)
+            ->where('translatable_id', $id)
+            ->get(['language_id', 'field_name', 'field_value']);
+    }
+
     protected function resolveDefaultFrontendLanguageCode(): string
+    {
+        return $this->defaultFrontendLanguageCode ??= $this->findDefaultFrontendLanguageCode();
+    }
+
+    private function findDefaultFrontendLanguageCode(): string
     {
         $lang = Language::query()
             ->where('is_frontend_default', true)

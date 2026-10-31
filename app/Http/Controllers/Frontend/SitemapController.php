@@ -11,10 +11,17 @@ use App\Services\SeoService;
 use App\Services\UrlStructureService;
 use Carbon\Carbon;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class SitemapController extends Controller
 {
+    /** Sitemaps are rebuilt at most this often; new or scheduled entries appear within this time. */
+    private const CACHE_MINUTES = 30;
+
+    /** Entry columns that sitemap URLs and dates can use (URL patterns may use the title and dates). */
+    private const URL_COLUMNS = ['id', 'slug', 'title', 'created_at', 'updated_at', 'published_at'];
+
     public function __construct(
         protected SeoService $seoService,
         protected UrlStructureService $urlStructureService,
@@ -23,6 +30,34 @@ class SitemapController extends Controller
     ) {}
 
     public function index(): Response
+    {
+        $xml = Cache::remember($this->cacheKey('index'), now()->addMinutes(self::CACHE_MINUTES), fn () => $this->buildIndex());
+
+        return response($xml, 200, ['Content-Type' => 'application/xml']);
+    }
+
+    public function news(): Response
+    {
+        $xml = Cache::remember($this->cacheKey('news'), now()->addMinutes(self::CACHE_MINUTES), fn () => $this->buildNews());
+
+        return response($xml, 200, ['Content-Type' => 'application/xml']);
+    }
+
+    /** Per host, because the cached XML holds absolute URLs. */
+    private function cacheKey(string $sitemap): string
+    {
+        return "sitemap.{$sitemap}.".request()->getHost();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function urlColumns(string $table): array
+    {
+        return array_values(array_filter(self::URL_COLUMNS, fn ($column) => TableSchema::hasColumn($table, $column)));
+    }
+
+    private function buildIndex(): string
     {
         $urls = [];
 
@@ -56,7 +91,8 @@ class SitemapController extends Controller
                 continue;
             }
 
-            $entries = $this->publicEntries->apply(DB::table($type->table_name), $type->table_name)->get();
+            $entries = $this->publicEntries->apply(DB::table($type->table_name), $type->table_name)
+                ->get($this->urlColumns($type->table_name));
 
             foreach ($entries as $entry) {
                 $urls[] = [
@@ -68,12 +104,10 @@ class SitemapController extends Controller
             }
         }
 
-        $xml = view('sitemaps.index', ['urls' => $urls])->render();
-
-        return response($xml, 200, ['Content-Type' => 'application/xml']);
+        return view('sitemaps.index', ['urls' => $urls])->render();
     }
 
-    public function news(): Response
+    private function buildNews(): string
     {
         $articles = [];
 
@@ -83,10 +117,9 @@ class SitemapController extends Controller
             $entries = $this->publicEntries->apply(DB::table($contentType->table_name), $contentType->table_name)
                 ->where('published_at', '>=', now()->subHours(48))
                 ->orderByDesc('published_at')
-                ->get();
+                ->get($this->urlColumns($contentType->table_name));
 
             foreach ($entries as $entry) {
-                $data = is_string($entry->data ?? null) ? json_decode($entry->data, true) : ($entry->data ?? []);
                 $postPath = ltrim($this->urlStructureService->generatePostUrl($entry), '/');
 
                 $articles[] = [
@@ -94,13 +127,11 @@ class SitemapController extends Controller
                     'name' => $this->seoService->siteName(),
                     'language' => 'en',
                     'publication_date' => Carbon::parse($entry->published_at)->toAtomString(),
-                    'title' => $data['title'] ?? $entry->title ?? 'Untitled',
+                    'title' => $entry->title ?? 'Untitled',
                 ];
             }
         }
 
-        $xml = view('sitemaps.news', compact('articles'))->render();
-
-        return response($xml, 200, ['Content-Type' => 'application/xml']);
+        return view('sitemaps.news', compact('articles'))->render();
     }
 }

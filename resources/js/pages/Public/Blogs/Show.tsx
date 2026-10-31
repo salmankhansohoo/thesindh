@@ -37,6 +37,7 @@ interface BlogPost {
     reading_time?: number;
     author: {
         name: string;
+        slug: string;
         avatar?: string;
         bio?: string;
     };
@@ -150,7 +151,7 @@ export default function BlogShow({ post, relatedPosts = [], contentTypeId, allow
                             {/* ── Meta row ── */}
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-white/80 border-t border-white/10 mt-6 pt-5">
                                 <Link
-                                    href={route('public.author.show', post.author.name.toLowerCase().replace(/ /g, '-'))}
+                                    href={route('public.author.show', post.author.slug)}
                                     className="flex items-center gap-2 hover:opacity-80 transition-opacity"
                                 >
                                     {post.author.avatar ? (
@@ -247,7 +248,7 @@ export default function BlogShow({ post, relatedPosts = [], contentTypeId, allow
                         {/* Author bio */}
                         {post.author.bio && (
                             <div className="mt-10 rounded-2xl border border-[#000080]/10 bg-white shadow-sm p-8 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
-                                <Link href={route('public.author.show', post.author.name.toLowerCase().replace(/ /g, '-'))} className="shrink-0 hover:opacity-90 transition-opacity">
+                                <Link href={route('public.author.show', post.author.slug)} className="shrink-0 hover:opacity-90 transition-opacity">
                                     {post.author.avatar ? (
                                         <img src={post.author.avatar} alt={post.author.name} className="w-24 h-24 rounded-2xl border-4 border-white shadow-lg object-cover" />
                                     ) : (

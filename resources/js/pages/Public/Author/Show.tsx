@@ -179,7 +179,7 @@ export default function AuthorShow({ author, posts, seo }: AuthorShowProps) {
                         {posts.last_page > 1 && (
                             <div className="flex justify-center items-center space-x-2 rtl:space-x-reverse mt-20">
                                 {Array.from({ length: posts.last_page }, (_, i) => i + 1).map(page => (
-                                    <Link key={page} href={route('public.author.show', { slug: author.name.toLowerCase().replace(/ /g, '-'), page })}>
+                                    <Link key={page} href={route('public.author.show', { slug: author.slug, page })}>
                                         <Button
                                             variant={page === posts.current_page ? "default" : "outline"}
                                             className={`w-14 h-14 p-0 rounded-lg font-black transition-all duration-500 text-lg shadow-xl ${page === posts.current_page ? 'bg-jewel-gradient border-transparent text-white scale-110' : 'bg-white border-gray-100 text-[#000080]/40 hover:border-[#DAA520] hover:text-[#DAA520]'}`}

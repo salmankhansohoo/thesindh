@@ -10,6 +10,7 @@ use App\Services\ContentManagerArticleDiscoveryResolver;
 use App\Services\ContentManagerFrontendPresenter;
 use App\Services\ContentManagerNeighborResolver;
 use App\Services\ContentManagerPublicChatPolicy;
+use App\Services\PublicAuthors;
 use App\Services\PublicEntryVisibility;
 use App\Services\SeoService;
 use App\Services\UrlStructureService;
@@ -40,6 +41,8 @@ class FrontendController extends Controller
 
     protected PublicEntryVisibility $publicEntries;
 
+    protected PublicAuthors $authors;
+
     public function __construct(
         UrlStructureService $urlService,
         SeoService $seoService,
@@ -48,6 +51,7 @@ class FrontendController extends Controller
         ContentManagerArticleDiscoveryResolver $contentManagerArticleDiscoveryResolver,
         UserContentVisibilityService $userContentVisibility,
         PublicEntryVisibility $publicEntries,
+        PublicAuthors $authors,
     ) {
         $this->urlService = $urlService;
         $this->seoService = $seoService;
@@ -56,6 +60,7 @@ class FrontendController extends Controller
         $this->contentManagerArticleDiscoveryResolver = $contentManagerArticleDiscoveryResolver;
         $this->userContentVisibility = $userContentVisibility;
         $this->publicEntries = $publicEntries;
+        $this->authors = $authors;
     }
 
     /**
@@ -256,6 +261,59 @@ class FrontendController extends Controller
         return ['categories' => $categoriesOut, 'tags' => $tagsOut];
     }
 
+    /**
+     * Keep entries in the category and/or tag with the given slug. Runs in SQL, before paging.
+     */
+    protected function applyTaxonomyFilter(Builder $query, string $tableName, string $contentTypeApiId, ?string $categorySlug, ?string $tagSlug): void
+    {
+        if (filled($categorySlug)) {
+            $query->whereIn("{$tableName}.id", DB::table('content_categories')
+                ->join('categories', 'categories.id', '=', 'content_categories.category_id')
+                ->where('content_categories.categorizable_type', 'App\\Models\\ContentManager')
+                ->where('content_categories.content_type', $contentTypeApiId)
+                ->where('categories.slug', $categorySlug)
+                ->whereNull('categories.deleted_at')
+                ->select('content_categories.categorizable_id'));
+        }
+
+        if (filled($tagSlug)) {
+            $query->whereIn("{$tableName}.id", DB::table('content_tags')
+                ->join('tags', 'tags.id', '=', 'content_tags.tag_id')
+                ->where('content_tags.taggable_type', 'App\\Models\\ContentManager')
+                ->where('content_tags.content_type', $contentTypeApiId)
+                ->where('tags.slug', $tagSlug)
+                ->whereNull('tags.deleted_at')
+                ->select('content_tags.taggable_id'));
+        }
+    }
+
+    /**
+     * Categories that have at least one public entry of this type, with how many, for the filter list.
+     *
+     * @return list<array{id: int, name: string, slug: string, count: int}>
+     */
+    protected function publicCategoriesWithCounts(string $tableName, string $contentTypeApiId): array
+    {
+        $visibleIds = $this->publicEntries->apply(DB::table($tableName), $tableName)->select("{$tableName}.id");
+
+        return DB::table('content_categories')
+            ->join('categories', 'categories.id', '=', 'content_categories.category_id')
+            ->where('content_categories.categorizable_type', 'App\\Models\\ContentManager')
+            ->where('content_categories.content_type', $contentTypeApiId)
+            ->whereIn('content_categories.categorizable_id', $visibleIds)
+            ->whereNull('categories.deleted_at')
+            ->groupBy('categories.id', 'categories.name', 'categories.slug')
+            ->orderBy('categories.name')
+            ->get([
+                'categories.id',
+                'categories.name',
+                'categories.slug',
+                DB::raw('count(distinct content_categories.categorizable_id) as count'),
+            ])
+            ->map(fn ($c) => ['id' => (int) $c->id, 'name' => $c->name, 'slug' => $c->slug, 'count' => (int) $c->count])
+            ->all();
+    }
+
     protected function applyDateRangeFilter(Builder $query, string $tableName, ?string $from, ?string $to): void
     {
         if (!$from && !$to) {
@@ -390,6 +448,7 @@ class FrontendController extends Controller
             $query = DB::table($table);
             $this->publicEntries->apply($query, $table);
             $this->applyDateRangeFilter($query, $table, $request->get('from'), $request->get('to'));
+            $this->applyTaxonomyFilter($query, $table, $contentType->api_id, $request->get('category'), $request->get('tag'));
             if ($request->filled('search')) {
                 $search = trim((string) $request->get('search'));
                 $cols = $this->resolveSearchableColumns($contentType, $table, ['title', 'excerpt', 'description']);
@@ -564,102 +623,39 @@ class FrontendController extends Controller
             $this->applySearchFilter($query, $tableName, $cols, $search);
         }
 
-        // Date range filter
-        if ($request->filled('from')) {
-            $query->where(function ($q) use ($tableName, $request) {
-                $from = $request->get('from');
-                if (TableSchema::hasColumn($tableName, 'published_at')) {
-                    $q->orWhereDate('published_at', '>=', $from);
-                }
-                if (TableSchema::hasColumn($tableName, 'created_at')) {
-                    $q->orWhereDate('created_at', '>=', $from);
-                }
-            });
-        }
-        if ($request->filled('to')) {
-            $query->where(function ($q) use ($tableName, $request) {
-                $to = $request->get('to');
-                if (TableSchema::hasColumn($tableName, 'published_at')) {
-                    $q->orWhereDate('published_at', '<=', $to);
-                }
-                if (TableSchema::hasColumn($tableName, 'created_at')) {
-                    $q->orWhereDate('created_at', '<=', $to);
-                }
-            });
-        }
+        $this->applyDateRangeFilter($query, $tableName, $request->get('from'), $request->get('to'));
 
-        // Filter by category if provided
-        $selectedCategory = null;
-        if ($request->filled('category')) {
-            $selectedCategory = $request->get('category');
-        }
-
-        // Filter by tag if provided
-        $selectedTag = $request->get('tag');
+        $selectedCategory = $request->filled('category') ? (string) $request->get('category') : null;
+        $selectedTag = $request->filled('tag') ? (string) $request->get('tag') : null;
+        $this->applyTaxonomyFilter($query, $tableName, $contentType->api_id, $selectedCategory, $selectedTag);
 
         $posts = $query->paginate(12)->withQueryString();
 
-        // Transform posts data
-        $transformedPosts = collect($posts->items())->map(function ($post) {
-            $data = is_string($post->data ?? null) ? json_decode($post->data, true) : ($post->data ?? []);
-            $data = is_array($data) ? $data : [];
+        $taxonomy = $this->attachCategoriesAndTags($contentType->api_id, collect($posts->items())->pluck('id')->map(fn ($id) => (int) $id)->all());
+        $authors = $this->authors->forEntries($posts->items());
 
-            // Resolve category
-            $categoryName = $data['category'] ?? null;
-            $category = $categoryName ? [
-                'name' => $categoryName,
-                'slug' => Str::slug($categoryName),
-            ] : null;
-
-            // Resolve tags
-            $rawTags = $data['tags'] ?? [];
-            $tags = collect((array) $rawTags)->map(fn ($t) => is_array($t)
-                ? ['id' => $t['id'] ?? null, 'name' => $t['name'] ?? $t, 'slug' => $t['slug'] ?? Str::slug($t['name'] ?? $t)]
-                : ['id' => null, 'name' => (string) $t, 'slug' => Str::slug((string) $t)]
-            )->values()->all();
+        $transformedPosts = collect($posts->items())->map(function ($post) use ($taxonomy, $authors) {
+            $postCategories = $taxonomy['categories'][$post->id] ?? [];
 
             return [
                 'id'             => $post->id,
-                'title'          => $post->title ?? ($data['title'] ?? 'Untitled'),
+                'title'          => $post->title ?? 'Untitled',
                 'slug'           => $post->slug ?? (string) $post->id,
-                'excerpt'        => $post->excerpt ?? $post->description ?? ($data['excerpt'] ?? ($data['description'] ?? '')),
-                'content'        => $post->content ?? ($data['content'] ?? ''),
-                'featured_image' => $post->featured_image ?? ($data['featured_image'] ?? ($data['image'] ?? null)),
+                'excerpt'        => $post->excerpt ?? $post->description ?? '',
+                'content'        => $post->content ?? '',
+                'featured_image' => $post->featured_image ?? null,
                 'published_at'   => $post->published_at ?? null,
                 'created_at'     => $post->created_at ?? null,
                 'updated_at'     => $post->updated_at ?? null,
-                'author'         => [
-                    'name'   => $data['author_name'] ?? 'Admin',
-                    'avatar' => $data['author_avatar'] ?? null,
-                ],
-                'category'     => $category,
-                'tags'         => $tags,
-                'reading_time' => (int) ceil(max(1, str_word_count(strip_tags((string) ($post->content ?? ($data['content'] ?? '')))) / 200)),
+                'author'         => $this->authors->of($post, $authors),
+                'category'       => $postCategories[0] ?? null,
+                'categories'     => $postCategories,
+                'tags'           => $taxonomy['tags'][$post->id] ?? [],
+                'reading_time'   => (int) ceil(max(1, str_word_count(strip_tags((string) ($post->content ?? ''))) / 200)),
             ];
         });
 
-        // Collect unique categories from transformed posts for filter UI
-        $categories = $transformedPosts
-            ->pluck('category')
-            ->filter()
-            ->unique('slug')
-            ->values()
-            ->map(fn ($c) => ['id' => 0, 'name' => $c['name'], 'slug' => $c['slug'], 'count' => 0])
-            ->all();
-
-        // Apply in-memory tag filter (tags live inside JSON data)
-        if ($selectedTag) {
-            $transformedPosts = $transformedPosts->filter(
-                fn ($p) => collect($p['tags'])->contains(fn ($t) => $t['slug'] === $selectedTag)
-            )->values();
-        }
-
-        // Apply in-memory category filter
-        if ($selectedCategory) {
-            $transformedPosts = $transformedPosts->filter(
-                fn ($p) => ($p['category']['slug'] ?? null) === $selectedCategory
-            )->values();
-        }
+        $categories = $this->publicCategoriesWithCounts($tableName, $contentType->api_id);
 
         return Inertia::render('Public/Blogs/Index', [
             'posts' => [
@@ -719,6 +715,7 @@ class FrontendController extends Controller
         }
 
         $data = is_string($post->data ?? null) ? json_decode($post->data, true) : ($post->data ?? []);
+        $taxonomy = $this->attachCategoriesAndTags($contentType->api_id, [(int) $post->id]);
 
         $transformedPost = [
             'id' => $post->id,
@@ -731,21 +728,10 @@ class FrontendController extends Controller
             'featured_image' => $post->featured_image
                 ?? ($data['featured_image'] ?? ($data['image'] ?? null)),
             'published_at' => $post->published_at,
-            'author' => [
-                'name' => $data['author_name'] ?? 'Admin',
-                'avatar' => $data['author_avatar'] ?? null,
-                'bio' => $data['author_bio'] ?? null,
-            ],
-            'category' => isset($data['category']) ? [
-                'name' => $data['category'],
-                'slug' => Str::slug($data['category']),
-            ] : null,
-            'tags' => isset($data['tags']) ? collect($data['tags'])->map(function ($tag) {
-                return [
-                    'name' => $tag,
-                    'slug' => Str::slug($tag),
-                ];
-            })->toArray() : [],
+            'author' => $this->authors->of($post, $this->authors->forEntries([$post])),
+            'category' => $taxonomy['categories'][$post->id][0] ?? null,
+            'categories' => $taxonomy['categories'][$post->id] ?? [],
+            'tags' => $taxonomy['tags'][$post->id] ?? [],
             'reading_time' => ceil(max(1, str_word_count(strip_tags((string) ($post->content ?? ($data['content'] ?? '')))) / 200)),
         ];
 
@@ -959,10 +945,9 @@ class FrontendController extends Controller
     public function showContentManagerListing($contentType)
     {
         $tableName = $contentType->table_name;
-        $entries = $this->publicEntries->apply(DB::table($tableName), $tableName)
+        $entries = $this->contentManagerPresenter->presentPage($contentType, $this->publicEntries->apply(DB::table($tableName), $tableName)
             ->orderBy('created_at', 'desc')
-            ->paginate(12)
-            ->through(fn ($row) => $this->contentManagerPresenter->presentEntry($contentType, $row));
+            ->paginate(12));
 
         return Inertia::render('Frontend/DynamicContentListing', [
             'entries' => $entries,
@@ -1037,7 +1022,7 @@ class FrontendController extends Controller
             });
         }
 
-        return $query->paginate(12)->through(fn ($row) => $this->contentManagerPresenter->presentEntry($contentType, $row));
+        return $this->contentManagerPresenter->presentPage($contentType, $query->paginate(12));
     }
 
     /**
@@ -1089,41 +1074,36 @@ class FrontendController extends Controller
         }
 
         $tableName = $contentType->table_name;
-        $query = DB::table($tableName);
-        $this->publicEntries->apply($query, $tableName);
-        $rows = $query->orderByDesc('published_at')->get();
+        $author = $this->authors->findBySlug($tableName, $slug) ?? abort(404);
 
-        $authorName = null;
-        $authorBio = null;
-        $authorAvatar = null;
-        $posts = collect();
+        $query = $this->publicEntries->apply(DB::table($tableName), $tableName);
+        if ($author['id'] === null) {
+            // Entries shown under the site name: no creator, or the creator no longer exists
+            $query->where(fn ($q) => $q->whereNull("{$tableName}.created_by")
+                ->orWhereNotIn("{$tableName}.created_by", DB::table('users')->select('id')));
+        } else {
+            $query->where("{$tableName}.created_by", $author['id']);
+        }
 
-        foreach ($rows as $row) {
-            $data = is_string($row->data ?? null) ? json_decode($row->data, true) : ($row->data ?? []);
-            $name = $data['author_name'] ?? 'Admin';
-            $authorSlug = $data['author_slug'] ?? Str::slug($name);
-
-            if ($authorSlug !== $slug) {
-                continue;
-            }
-
-            $authorName ??= $name;
-            $authorBio ??= $data['author_bio'] ?? null;
-            $authorAvatar ??= $data['author_avatar'] ?? null;
-
-            $posts->push([
+        $posts = $query->orderByDesc('published_at')
+            ->limit(100)
+            ->get()
+            ->map(fn ($row) => [
                 'id' => $row->id,
-                'title' => $row->title ?? ($data['title'] ?? 'Untitled'),
+                'title' => $row->title ?? 'Untitled',
                 'slug' => $row->slug ?? (string) $row->id,
-                'excerpt' => $row->excerpt ?? ($data['excerpt'] ?? ''),
-                'featured_image' => $row->featured_image ?? ($data['featured_image'] ?? null),
+                'excerpt' => $row->excerpt ?? '',
+                'featured_image' => $row->featured_image ?? null,
                 'published_at' => $row->published_at,
             ]);
-        }
 
-        if (! $authorName) {
+        if ($posts->isEmpty()) {
             abort(404);
         }
+
+        $authorName = $author['name'];
+        $authorBio = $author['bio'];
+        $authorAvatar = $author['avatar'];
 
         $authorUrl = url("/author/{$slug}");
 

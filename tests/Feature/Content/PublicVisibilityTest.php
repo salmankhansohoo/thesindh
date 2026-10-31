@@ -222,6 +222,18 @@ class PublicVisibilityTest extends TestCase
             ->assertDontSee('hidden-', false);
     }
 
+    public function test_the_sitemap_is_cached_for_half_an_hour(): void
+    {
+        $this->createEntry('history', ['slug' => 'first-entry']);
+        $this->get('/sitemap.xml')->assertSee('/history/first-entry', false);
+
+        $this->createEntry('history', ['slug' => 'second-entry']);
+        $this->get('/sitemap.xml')->assertDontSee('/history/second-entry', false);
+
+        $this->travel(31)->minutes();
+        $this->get('/sitemap.xml')->assertSee('/history/second-entry', false);
+    }
+
     /**
      * One draft, one trashed and one scheduled entry, each with a slug starting "hidden-".
      */

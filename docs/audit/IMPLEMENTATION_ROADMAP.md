@@ -234,9 +234,15 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
   - the schema checks in `HandleInertiaRequests` are removed (the columns always exist)
   - local query counts: home 49 → 29, dashboard 62 → 48
   - test: `SettingsCacheTest`
-- [ ] 1.6 Presenter batching
-- [ ] 1.6 Blog filters and author name
-- [ ] 1.6 Sitemap cache
+- [x] 1.6 Presenter batching (M-14): a listing page's translations load in one query; fields and languages once per request. Test: `PresenterBatchingTest`
+- [x] 1.6 Blog filters and author name (M-15):
+  - category, tag and date filters run in SQL before paging (they used to filter only the current page, on a column that doesn't exist)
+  - categories and tags come from the real taxonomy tables; the filter list shows counts
+  - History honours its category and tag filters
+  - the author is the user who created the entry, not always "Admin"; entries without one show under the site name; author links use the server's slug
+  - test: `BlogListingTest`
+- [x] 1.6 Sitemap cache (M-18): both sitemaps cached 30 minutes per host, only URL columns read; author page capped at 100 entries
+- [ ] 1.6 Frontend changes (lazy chat widget, author links) reach the browser after the next asset build
 - [ ] 1.7 Author UX quick wins (unsaved-changes guard, toasts, plain labels, "New article")
 - [ ] 1.8 Remaining validation and security (M-05, M-06, M-07 rest, M-11, M-12, M-24, M-25, M-29)
 - [ ] 1.9 Backup decision implemented
