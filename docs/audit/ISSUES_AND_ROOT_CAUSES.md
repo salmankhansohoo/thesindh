@@ -153,7 +153,7 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | M-15 | **Fixed (1.6)** | Blog category, tag and date filters run in SQL before paging, on the real `content_categories` / `content_tags` tables; the category list comes from those tables with counts. History honours its category and tag filters. The author is the user in `created_by` (entries without one show under the site name), and the author page lists that user's entries. Test: `BlogListingTest`. |
 | M-18 | **Fixed (1.6)** | Both sitemaps are cached for 30 minutes per host and read only the columns URLs need; the author page is limited to 100 entries. Test: `test_the_sitemap_is_cached_for_half_an_hour`. |
 | M-20 | **Partly addressed** | Fonts now configured in 2 places (font library plus per-language settings) instead of 4. The four settings stores remain. |
-| M-26 | Open | `public/.DS_Store` still tracked (modified in this change set) |
+| M-26 | **Partly fixed (0.9)** | `public/.DS_Store` removed from the repository and `.DS_Store` ignored (on `phase-0-hardening`). The other items (screenshots in `public/`, `.bak` and `.vue` files, example and dev pages) remain; the `.bak` tests went in 1.1. |
 | M-27 | Mixed | `tsc` errors 90 → **82**; ESLint errors 1,941 → **2,002** (158 files) |
 | Other M-xx | Open | Files unchanged |
 | N-01, N-02 | **New** | See below |

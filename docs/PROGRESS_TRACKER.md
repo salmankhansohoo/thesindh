@@ -1,0 +1,336 @@
+# TheSindh CMS: progress tracker
+
+One place to see what is finished, what is next and what is waiting on someone. Every step of the plan in [`audit/IMPLEMENTATION_ROADMAP.md`](audit/IMPLEMENTATION_ROADMAP.md) has one row here.
+
+**Last updated:** 31 Oct 2026, after milestone 1.6
+
+## How to read it
+
+| Status | Meaning |
+|---|---|
+| ✅ Done | Finished, tested and committed |
+| 🔄 In progress | Being worked on now |
+| ⬜ To do | Not started |
+| ⏸️ Owner | Waiting on a decision or action from the owner |
+| 🚧 Blocked | Waiting on something else (named in the notes) |
+| ➖ Not doing | Dropped or moved elsewhere (reason in the notes) |
+
+- **Issues** are IDs from [`audit/ISSUES_AND_ROOT_CAUSES.md`](audit/ISSUES_AND_ROOT_CAUSES.md). Its status table holds more detail per issue. "UI plan" means the step comes from [`audit/UI_UX_MODERNIZATION_PLAN.md`](audit/UI_UX_MODERNIZATION_PLAN.md).
+- **Commit** is the commit on branch `phase-0-hardening` that delivered the step.
+
+## How to update it
+
+1. When a step starts, set it to 🔄. When it is finished, set it to ✅ and fill in the commit and a short note on how it was checked.
+2. Update this file in the same commit as the work, then refresh the summary table and "Now and next".
+3. New work gets a new row in the right milestone; nothing is deleted. A dropped step becomes ➖ with the reason.
+4. Add a line to the change log at the bottom.
+
+## Summary
+
+| Phase | Done | Open | Not doing | Total | Progress |
+|---|---|---|---|---|---|
+| 0. Stabilise and secure | 36 | 5 | 2 | 43 | 88% |
+| 1. Reliability | 21 | 33 | 2 | 56 | 39% |
+| 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
+| 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
+| 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
+| 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
+| 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
+| **All** | **57** | **64** | **4** | **125** | **47%** |
+
+"Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
+
+## Now and next
+
+- **Just finished:** milestone 1.6, performance (3 commits, 221 tests passing)
+- **Next:** milestone 1.7, author UX quick wins
+- **Then:** 1.8 validation and security, 1.10 Database Updates hardening, the rest of 1.2
+
+## Where the work is
+
+| Item | State |
+|---|---|
+| Branch | `phase-0-hardening`, 14 commits ahead of `main` |
+| Merged into `main` | No |
+| Deployed to production | No |
+| Test suite | 221 passed, 0 failed |
+| Frontend assets (`public/build`) | Not rebuilt yet. The JavaScript changes from 0.5, 1.2, 1.3 and 1.6 reach the browser after the next build. |
+
+## Waiting on the owner
+
+| # | What | Needed for | Status |
+|---|---|---|---|
+| A1 | Add the Hostinger cron entry `* * * * * cd /path/to/site && php artisan schedule:run` (hPanel › Advanced › Cron Jobs) | 1.4: queued jobs, housekeeping | ⏸️ Owner |
+| A2 | How long to keep the audit log, login history and AI activity | 1.4: pruning task | ⏸️ Owner |
+| A3 | Decide whether the `.github/workflows` files can be deleted (GitHub isn't used) | 1.1 | ⏸️ Owner |
+| A4 | Confirm the interim role matrix (Editor: any entry, Author: own, Contributor: own drafts) | 0.5, then Phase 2 | ⏸️ Owner |
+| F1 | Content storage model: shared entries (recommended) or harden per-type tables | Phase 3 | ⏸️ Owner |
+| F2 | Roles: extend the current system (recommended) or Spatie | Phase 2 | ⏸️ Owner |
+| F3 | Editor: Tiptap (recommended), Lexical or keep MDXEditor | Phase 4 | ⏸️ Owner |
+| F4 | SEO rendering: Blade head tags (recommended) or Node SSR | 1.5 (SEO plan) | ⏸️ Owner |
+| F5 | URL scheme: Sindhi at root plus `/en`, `/ur` (recommended), or all prefixed | Phase 5 | ⏸️ Owner |
+| F6 | Self-registration: invitation-only, or keep with no role until approval | 1.8 | ⏸️ Owner |
+| F7 | Retire page builder, templates, dev pages; decide Teams and Chat | 3.7 | ⏸️ Owner |
+| F8 | Backups: install `spatie/laravel-backup` with an off-site target (recommended), or rely on host backups | 1.9, 1.10 | ⏸️ Owner |
+| F9 | Hosting capabilities: confirm cron, queue worker, Node and SSH on Hostinger | 1.4, 1.9 | ⏸️ Owner |
+| F10 | Audit purge method | 0.8 | ✅ Redact (applied in 0.8) |
+| F11 | SEO plan ownership: `mdfiles/seo-plan/` is authoritative | 1.5 | ✅ Applied (1.5 points to it) |
+
+---
+
+## Phase 0: Stabilise and secure
+
+### 0.1 Safety net
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 0.1.1 | Shared test helper `tests/Concerns/InteractsWithCms.php` | Q-01 | ✅ Done | `28d59c96` | Role fixtures, entries, `knownDefect()` switch |
+| 0.1.2 | Content lifecycle tests | Q-01 | ✅ Done | `28d59c96` | 18 tests |
+| 0.1.3 | Public visibility tests | Q-01 | ✅ Done | `28d59c96` | 8 tests |
+| 0.1.4 | Known-defect test for every Phase 0 issue | Q-01 | ✅ Done | `28d59c96` | 25 tests, all now enabled and passing |
+| 0.1.5 | Update the outdated older tests | Q-01 | ➖ Not doing | | Moved to 1.1.4 |
+
+### 0.2 Content-type data safety
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 0.2.1 | One system-column list; saving fields never drops columns | D-01 | ✅ Done | `28d59c96` | |
+| 0.2.2 | Field key changes refused once entries exist; removed fields keep their content | D-02 | ✅ Done | `28d59c96` | |
+| 0.2.3 | Built-in types can't be deleted; soft delete keeps the table | D-03 | ✅ Done | `28d59c96` | Model, single and bulk delete |
+| 0.2.4 | Reserved and duplicate field keys rejected; type creation is atomic; bulk-duplicate crash fixed | D-05 | ✅ Done | `28d59c96` | Create, duplicate, bulk duplicate, import |
+| 0.2.5 | New tables get every system column; repair migration for existing tables and the missing Posts table; unused `ContentTypeService` removed | D-06 | ✅ Done | `28d59c96` | `ContentTypeSafetyTest` (11), checked on local MySQL |
+| 0.2.6 | Stop running `MODIFY` on every column | D-04 | ⬜ To do | | Not part of 0.2; still open |
+
+### 0.3 Public visibility
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 0.3.1 | One shared rule `PublicEntryVisibility` (published, not trashed, date reached, author not hidden) | S-04 | ✅ Done | `28d59c96` | |
+| 0.3.2 | Used by collection pages, blog, dynamic entries, home page, next/previous and related links, sitemaps, public API | S-04 | ✅ Done | `28d59c96` | Two older copies of the rule removed |
+| 0.3.3 | Public API: fixed column list, `is_api_enabled` checked, sorting limited, paging bounds | S-04, M-07 | ✅ Done | `28d59c96` | |
+| 0.3.4 | Unreachable API routes and slug lookup fixed | S-04 | ✅ Done | `28d59c96` | `PublicVisibilityTest` (11); checked with temporary live, trashed and scheduled entries |
+| 0.3.5 | Review whether admin relation pickers should offer scheduled entries | S-04 | ⏸️ Owner | | They now follow the public rule |
+
+### 0.4 Media
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 0.4.1 | Article bodies keep their text; only embedded media URLs are re-signed | B-01 | ✅ Done | `3d53d5c1` | |
+| 0.4.2 | Uploads need an allowed extension and matching contents; no uploads when the allow-list is empty | S-08 | ✅ Done | `3d53d5c1` | Media library, media API, personalisation |
+| 0.4.3 | Media served with its extension's Content-Type and `nosniff` | S-08 | ✅ Done | `3d53d5c1` | `MediaSafetyTest` (6); disguised `.jpg` refused on the running site |
+| 0.4.4 | Re-encode every uploaded image | S-08 | ➖ Not doing | | Lowers quality and isn't needed with the fixes above; EXIF/GPS stripping moves to 4.4 |
+
+### 0.5 Content authorization
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 0.5.1 | `ContentEntryPolicy` (create, edit own/all, publish, delete, permanent delete, single pages, collection settings, taxonomy) | S-01 | ✅ Done | `364cd7d6` | |
+| 0.5.2 | Enforced on every content action, including each entry of a bulk action | S-01 | ✅ Done | `364cd7d6` | |
+| 0.5.3 | Non-publishers save drafts; duplicates become drafts owned by whoever copied them | S-01 | ✅ Done | `364cd7d6` | |
+| 0.5.4 | Editor and list screens hide actions the user can't take | S-01 | ✅ Done | `364cd7d6` | Needs the asset build to show |
+| 0.5.5 | Seeder defaults guarded by a test | N-01 | ✅ Done | `364cd7d6` | `ContentAuthorizationTest` (13) |
+| 0.5.6 | List screen still shows Move to Trash on others' entries for authors (the server refuses it) | S-01 | ⬜ To do | | Per-row abilities come in 2.2 |
+| 0.5.7 | Visual check as a Contributor | S-01 | ⬜ To do | | No Contributor login locally; covered by HTTP tests |
+
+### 0.6 User and role safety
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 0.6.1 | One `isSuperAdmin()` check plus `Gate::before`; hidden `id === 1` bypass removed | S-07 | ✅ Done | `acfd0777` | User #1 now holds the role explicitly (migration) |
+| 0.6.2 | Users can only manage lower-ranked users; the last Super Admin is protected | S-02 | ✅ Done | `acfd0777` | |
+| 0.6.3 | Roles validated against `cms_roles`; no granting more than you hold | S-05 | ✅ Done | `acfd0777` | Also fixed the "Undefined array key team_id" crash |
+| 0.6.4 | The same global role can't be stored twice | S-06 | ✅ Done | `acfd0777` | `UserRoleSafetyTest` (13) |
+| 0.6.5 | `SystemUpdateController` still checks `id === 1` | S-07 | 🚧 Blocked | | Other session's file; switch to `isSuperAdmin()` when it lands |
+
+### 0.7 Chat
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 0.7.1 | Each conversation has a private token in an httpOnly cookie (only its hash stored) | S-03 | ✅ Done | `6701fd68` | |
+| 0.7.2 | Reading, writing and ending a chat need the token; an email alone gives nothing | S-03 | ✅ Done | `6701fd68` | `ChatOwnershipTest` (5); checked on the running site |
+| 0.7.3 | A real-time server outage no longer breaks sending | S-03 | ✅ Done | `6701fd68` | |
+
+### 0.8 Secrets hygiene
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 0.8.1 | Passwords, tokens and 2FA secrets never audited; secret settings redacted | S-09 | ✅ Done | `e44da9e8` | |
+| 0.8.2 | Existing secrets in the audit log redacted by migration | S-09 | ✅ Done | `e44da9e8` | Decision F10 |
+| 0.8.3 | 2FA fields hidden; AI key masked; `/api/user` needs an approved account | S-10 | ✅ Done | `e44da9e8` | `SecretsHygieneTest` (5) |
+
+### 0.9 Abuse limits and headers
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 0.9.1 | Icon limits capped and the icon file parsed once; icon sync for Super Admin only | S-11 | ✅ Done | `dff9293a` | |
+| 0.9.2 | Public API rate limit (300 a minute) | S-11 | ✅ Done | `dff9293a` | |
+| 0.9.3 | Security headers on every response; `X-Powered-By` removed | M-03 | ✅ Done | `dff9293a` | |
+| 0.9.4 | Visitors receive only public route names | M-04 | ✅ Done | `dff9293a` | `AbuseLimitsTest` (5); headers and routes checked on the running site |
+| 0.9.5 | `public/.DS_Store` removed from the repository and ignored | M-26 | ✅ Done | `dff9293a` | On this branch |
+
+## Phase 1: Reliability
+
+### 1.1 CI and tests
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 1.1.1 | `.gitlab-ci.yml`: tests and build blocking; route names, TypeScript, ESLint, Pint report-only | Q-01 | ✅ Done | `b59c88f9` | Not run on GitLab yet (no runner here) |
+| 1.1.2 | `php artisan app:check-route-names` | U-01 | ✅ Done | `b59c88f9` | |
+| 1.1.3 | Casing import fixed | U-02 | ✅ Done | `b59c88f9` | |
+| 1.1.4 | The 12 outdated tests updated | Q-01 | ✅ Done | `b59c88f9` | Suite green |
+| 1.1.5 | 54 scratch scripts moved to `scripts/legacy-tests/`; stale `.bak` tests removed | Q-01 | ✅ Done | `b59c88f9` | |
+| 1.1.6 | First pipeline run on GitLab | Q-01 | ⬜ To do | | Confirms the CI image setup |
+| 1.1.7 | Delete `.github/workflows` | Q-01 | ⏸️ Owner | | Decision A3 |
+
+### 1.2 Broken screens
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 1.2.1 | Invalid route names fixed (LanguageFiles, Content Manager types, Backup, Fonts) | U-01 | ✅ Done | `857b8cc2` | No unknown route names remain |
+| 1.2.2 | `LanguageFiles/Create` crash fixed | U-01 | ✅ Done | `857b8cc2` | |
+| 1.2.3 | "Edit content type" and dashboard quick links open working screens | U-01 | ✅ Done | `857b8cc2` | |
+| 1.2.4 | Media Settings "Reset to Defaults" button removed (no server action) | U-01 | ✅ Done | `857b8cc2` | |
+| 1.2.5 | Unreachable UserAccount, Navigation and Templates screens removed | U-01 | ✅ Done | `857b8cc2` | |
+| 1.2.6 | Global Categories and Tags pages | U-01 | 🚧 Blocked | | Needs `routes/web.php`, which the other session is editing |
+| 1.2.7 | ContentTypes Create, Edit and LayoutEdit pages | U-01 | 🚧 Blocked | | Same; direct URLs only |
+| 1.2.8 | Languages Create, Edit and Show pages | U-01 | 🚧 Blocked | | Same |
+| 1.2.9 | Translations Edit and Show pages | U-01 | 🚧 Blocked | | Same |
+| 1.2.10 | ContentManager Categories and Tags Create and Edit pages | U-01 | 🚧 Blocked | | Same |
+| 1.2.11 | `Auth/ChangePassword` page | U-01 | 🚧 Blocked | | Same |
+| 1.2.12 | PageBuilderContent Create, Edit and Show pages | U-01 | ➖ Not doing | | Retired in 3.7 |
+| 1.2.13 | Backup creation calls `backup:run`, which isn't installed | U-01 | ⏸️ Owner | | Decision F8, done in 1.9 |
+
+### 1.3 Publishing dates
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 1.3.1 | `EntryPublishing` used by create, update, publish toggle and bulk actions | L-01 | ✅ Done | `c4075e12` | First publish date kept; dates survive unpublish |
+| 1.3.2 | Publishers can back-date or schedule; others can't change the date | L-01 | ✅ Done | `c4075e12` | |
+| 1.3.3 | Archived status (editor option, bulk action, hidden from the site) | L-01 | ✅ Done | `c4075e12` | |
+| 1.3.4 | `first_published_at` on every content table | L-01 | ✅ Done | `c4075e12` | `PublishingDatesTest` (6); checked on the running site |
+
+### 1.4 Scheduler
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 1.4.1 | Queue runs every minute in short batches; daily housekeeping | L-02 | ✅ Done | `85964638` | `ScheduleTest` |
+| 1.4.2 | Scheduled publishing works without a task | L-02 | ✅ Done | `85964638` | Future entries stay hidden until their time |
+| 1.4.3 | Hostinger cron entry for `schedule:run` | L-02 | ⏸️ Owner | | Action A1; until then queued work never runs |
+| 1.4.4 | Pruning for audit log, login history and AI activity | L-02 | ⏸️ Owner | | Decision A2 |
+
+### 1.5 SEO
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 1.5.1 | SEO head, real 404s, sitemap clean-up | SEO-01 | ➖ Not doing | | Delivered by `mdfiles/seo-plan/` (decision F11) |
+
+### 1.6 Performance
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 1.6.1 | Editor, charts and drag-and-drop off public pages; chat widget loads lazily | P-01 | ✅ Done | `a78b78d0` | Gzipped JS: entry 657 → 120 KB, home 740 → 231 KB; checked in the browser |
+| 1.6.2 | Settings cache; schema checks once per request | M-13 | ✅ Done | `fd894633` | Home 49 → 29 queries, dashboard 62 → 48; `SettingsCacheTest` |
+| 1.6.3 | Listing presenter batching | M-14 | ✅ Done | `5d74fc47` | `PresenterBatchingTest` |
+| 1.6.4 | Blog filters in SQL; real categories, tags and authors | M-15 | ✅ Done | `5d74fc47` | `BlogListingTest` |
+| 1.6.5 | Sitemap cache; author page capped | M-18 | ✅ Done | `5d74fc47` | 30 minutes per host |
+| 1.6.6 | Rebuild frontend assets so the JavaScript changes reach visitors | P-01 | 🚧 Blocked | | Waits for the other session's frontend work to land |
+
+### 1.7 Author UX quick wins
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 1.7.1 | Warn before leaving the editor with unsaved changes | U-03 | ⬜ To do | | |
+| 1.7.2 | One global flash and toast system | M-21 | ⬜ To do | | |
+| 1.7.3 | Replace `alert()` / `confirm()` with the app's dialogs; no raw exception text shown to authors | M-21 | ⬜ To do | | |
+| 1.7.4 | Plain-language sidebar labels | UI plan | ⬜ To do | | |
+| 1.7.5 | Hide technical controls from non-admins | UI plan | ⬜ To do | | |
+| 1.7.6 | "New article" shortcut | UI plan | ⬜ To do | | |
+
+### 1.8 Remaining validation and security
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 1.8.1 | Comments only on existing, public entries that allow comments | M-06 | ⬜ To do | | |
+| 1.8.2 | Remaining public API input validation | M-07 | ⬜ To do | | Paging bounds already done in 0.3 |
+| 1.8.3 | Save translations when an entry is first created | M-11 | ⬜ To do | | |
+| 1.8.4 | Private chat channels (register `routes/channels.php`) | M-12 | ⬜ To do | | |
+| 1.8.5 | Coming-soon password hashed; constant-time token check | M-24 | ⬜ To do | | |
+| 1.8.6 | Magic-link mail queued; same response whether or not the account exists | M-25 | ⬜ To do | | |
+| 1.8.7 | ffmpeg / fpcalc protocol whitelist and timeouts | M-29 | ⬜ To do | | |
+| 1.8.8 | AI provider URLs checked on every request; no redirects; no raw error bodies | M-05 | ⬜ To do | | |
+| 1.8.9 | Self-registration rule | F6 | ⏸️ Owner | | Decision F6 |
+
+### 1.9 Backups
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 1.9.1 | Choose the backup approach | F8 | ⏸️ Owner | | Decision F8 |
+| 1.9.2 | Install `spatie/laravel-backup` with an off-site target, or remove the module and document host backups | F8 | ⬜ To do | | After 1.9.1 |
+
+### 1.10 Database Updates hardening
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 1.10.1 | Require a recent backup (or take one) before "Run updates" and seeder resets | N-02 | ⬜ To do | | Needs 1.9; touches the other session's files |
+| 1.10.2 | Audit entry for each run (who, what, result) | N-02 | ⬜ To do | | |
+| 1.10.3 | Generic error text on screen, details in the log | N-02 | ⬜ To do | | |
+| 1.10.4 | Mark seeder resets "Super Admin only, after backup" | N-02 | ⬜ To do | | |
+
+## Phase 2: Roles and permissions 2.0
+
+| Step | What | Status | Notes |
+|---|---|---|---|
+| 2.1 | Permission registry and cached `AccessService` | ⬜ To do | Decision F2 first |
+| 2.2 | Policies for entries, media, users, roles, taxonomy, comments, settings | ⬜ To do | Includes per-row abilities (0.5.6) |
+| 2.3 | Module allocation (role and user) | ⬜ To do | |
+| 2.4 | Legacy-to-new permission migration | ⬜ To do | |
+| 2.5 | Permission matrix, allocation and effective-permission preview UI | ⬜ To do | |
+| 2.6 | Access-matrix and escalation tests | ⬜ To do | |
+
+## Phase 3: Content model, revisions and workflow
+
+| Step | What | Status | Notes |
+|---|---|---|---|
+| 3.1 | New tables and models | ⬜ To do | Decision F1 first |
+| 3.2 | Entry, publishing, revision, localisation and schema services | ⬜ To do | |
+| 3.3 | Migration command and 301 map | ⬜ To do | |
+| 3.4 | Admin adapter, workflow actions, revisions panel | ⬜ To do | |
+| 3.5 | Public adapter (unified resolver, presenter) | ⬜ To do | |
+| 3.6 | Soak period and legacy table archive | ⬜ To do | |
+| 3.7 | Retire dead modules | ⬜ To do | Decision F7 first |
+
+## Phase 4: Editor, author experience and media
+
+| Step | What | Status | Notes |
+|---|---|---|---|
+| 4.1 | Tiptap editor core | ⬜ To do | Decision F3 first |
+| 4.2 | Footnotes, citations, callouts, internal links | ⬜ To do | |
+| 4.3 | Autosave, locking, preview, word count, templates | ⬜ To do | |
+| 4.4 | Media library upgrade (alt text, credits, WebP, usage, EXIF stripping) | ⬜ To do | |
+| 4.5 | DataTable, role dashboards, command palette | ⬜ To do | |
+| 4.6 | RTL logical properties, single direction provider, accessibility pass | ⬜ To do | |
+| 4.7 | Library clean-up | ⬜ To do | |
+
+## Phase 5: Multilingual, SEO and search
+
+| Step | What | Status | Notes |
+|---|---|---|---|
+| 5.1 | Locale-prefixed routing and per-language slugs | ⬜ To do | Decision F5 first |
+| 5.2 | Translation status, review and fallback policy | ⬜ To do | |
+| 5.3 | Localised SEO, hreflang, structured data, redirect manager | ⬜ To do | |
+| 5.4 | Search across languages | ⬜ To do | |
+| 5.5 | Guest page caching | ⬜ To do | |
+
+## Phase 6: Research, analytics and AI
+
+| Step | What | Status | Notes |
+|---|---|---|---|
+| 6.1 | Scope this phase | ⬜ To do | After Phase 3 |
+
+---
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 31 Oct 2026 | Tracker created from the roadmap checklist. Phase 0 complete except D-04 and two follow-ups; Phase 1 milestones 1.1, 1.3, 1.4 and 1.6 done, 1.2 partly done. |
