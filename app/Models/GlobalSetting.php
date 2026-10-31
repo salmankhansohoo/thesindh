@@ -17,6 +17,33 @@ class GlobalSetting extends Model implements Auditable
     ];
 
     /**
+     * Whether a setting holds a secret (password, token, API key), so its value is never audited.
+     */
+    public static function isSecretKey(?string $key): bool
+    {
+        return (bool) preg_match('/password|secret|token|api_?key/i', (string) $key);
+    }
+
+    /**
+     * Redact secret values before the audit entry is stored.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function transformAudit(array $data): array
+    {
+        if (static::isSecretKey($this->key)) {
+            foreach (['old_values', 'new_values'] as $side) {
+                if (array_key_exists('value', $data[$side] ?? [])) {
+                    $data[$side]['value'] = '[redacted]';
+                }
+            }
+        }
+
+        return $data;
+    }
+
+    /**
      * Get a setting value by key.
      *
      * @param string $key

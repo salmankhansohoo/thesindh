@@ -308,7 +308,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s09_password_changes_are_not_written_to_the_audit_log(): void
     {
-        $this->knownDefect('S-09', '0.8');
 
         config(['audit.console' => true]);
         $user = User::factory()->create();
@@ -325,7 +324,6 @@ class KnownDefectsTest extends TestCase
 
     public function test_s10_two_factor_secrets_are_never_serialized(): void
     {
-        $this->knownDefect('S-10', '0.8');
 
         $user = User::factory()->create();
         $user->forceFill(['two_factor_secret' => 'secret', 'two_factor_recovery_codes' => 'codes'])->save();

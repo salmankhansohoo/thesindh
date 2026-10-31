@@ -133,8 +133,9 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | S-06 | **Fixed (0.6), corrected** | The NULL gap in the unique key is closed (`team_key`). Correction: the 5 groups counted earlier are the same role in different teams, not duplicates. |
 | S-07 | **Fixed (0.6)** except one file | `isSuperAdmin()` plus `Gate::before`; user #1 now holds the role explicitly. One `id === 1` check remains in `SystemUpdateController` (other session's uncommitted file). |
 | S-08 | **Fixed (0.4)** | Upload contents must match the extension; empty allow-list means no uploads; media served with the extension's type and `nosniff` |
-| S-10, S-11 | Open | Files unchanged |
-| S-09 | Open, **now Confirmed** | `KnownDefectsTest::test_s09_*` (milestone 0.1) shows the password hash written to `audits.new_values` when a user is created or updated with auditing on |
+| S-10 | **Fixed (0.8)** | 2FA columns hidden; AI keys masked; `/api/user` needs an approved account |
+| S-11 | Open | Files unchanged |
+| S-09 | **Fixed (0.8)** | User secrets excluded from audits; secret settings redacted; existing rows redacted by migration; page size capped |
 | L-01 … L-04 | Open | Unchanged; `routes/console.php` still has no schedules |
 | U-01 | Open, **Corrected** | Strict recount: **28 unique invalid route names across 31 call sites** today. The same method on the 30 Oct snapshot gives 29 (the earlier "43" counted differently). Only `admin.settings.fonts.update` was resolved, by removing the font-settings page. `Admin/Categories`, `Admin/Tags` and `ContentTypes/Create|Edit` are still missing; the `LanguageFiles/Create.tsx:173` crash is still there. |
 | U-02 | Open | `UploadMediaModal.tsx:8` still imports `ui/Modal`. The `@/Components/Frontend/*` casing imports in the homepage components were fixed in the redesign. |

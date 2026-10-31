@@ -49,7 +49,7 @@ class AdminAuditController extends Controller
 
 
         return inertia('Admin/Settings/AuditLogs', [
-            'audits' => $query->paginate($request->input('per_page', 10))
+            'audits' => $query->paginate(max(1, min($request->integer('per_page', 10), 100)))
         ]);
     }
 }

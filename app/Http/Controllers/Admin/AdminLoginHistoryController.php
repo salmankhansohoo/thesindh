@@ -57,7 +57,7 @@ class AdminLoginHistoryController extends Controller
                 'login_successful'
             ])
             ->latest('login_at')
-            ->paginate($request->input('per_page', 10))
+            ->paginate(max(1, min($request->integer('per_page', 10), 100)))
             ->through(function ($item) {
                 $agent = new Agent();
                 $agent->setUserAgent($item->user_agent);

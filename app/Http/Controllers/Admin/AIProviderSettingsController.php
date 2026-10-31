@@ -242,7 +242,7 @@ class AIProviderSettingsController extends Controller
         return response()->json(['success' => true, 'message' => 'Custom provider removed.']);
     }
 
-    // ── Get api key for a provider (decrypted for settings page) ──
+    // ── Whether a provider has a key, showing only its last four characters ──
 
     public function getApiKey(string $key): \Illuminate\Http\JsonResponse
     {
@@ -254,7 +254,13 @@ class AIProviderSettingsController extends Controller
         if (!$config) {
             return response()->json(['api_key' => null]);
         }
-        return response()->json(['api_key' => $config->getDecryptedApiKey()]);
+        // Stored keys are never sent back to the browser in full.
+        $apiKey = (string) $config->getDecryptedApiKey();
+
+        return response()->json([
+            'api_key' => $apiKey === '' ? null : '••••'.substr($apiKey, -4),
+            'api_key_set' => $apiKey !== '',
+        ]);
     }
 
     // ── Fetch available models from provider API at runtime ───────

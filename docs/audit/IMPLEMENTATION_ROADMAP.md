@@ -137,9 +137,15 @@ Issue IDs refer to [ISSUES_AND_ROOT_CAUSES](ISSUES_AND_ROOT_CAUSES.md). Nothing 
 - [x] Checked on the running local site: owner reads their chat; a stranger with the same email gets nothing / 403 (test conversation removed)
 
 **0.8 Secrets hygiene**
-- [ ] S-09: exclude passwords, tokens and secrets from auditing; purge existing rows (owner picks delete or redact)
-- [ ] S-10: hide 2FA columns; mask AI keys; `/api/user` requires an approved account
-- [ ] Tests: S-09, S-10 known-defect tests enabled
+- [x] S-09: user audits never record the password, remember token or 2FA secrets (`$auditExclude`)
+- [x] S-09: settings whose key looks secret (password, secret, token, API key) are audited as `[redacted]`
+- [x] S-09: migration `2026_11_01_160000` redacts secrets already in the audit log (recommended "redact" option from decision F10: rows kept, values replaced; local DB had none)
+- [x] S-09: audit log and login history pages cap `per_page` at 100
+- [x] S-10: 2FA secret and recovery codes are hidden from every serialised user
+- [x] S-10: the AI provider key endpoint returns only `••••` + last four characters (the settings screen never used the full key)
+- [x] S-10: `/api/user` requires an approved account
+- [x] Tests: S-09, S-10 known-defect tests enabled; 5 new tests in `SecretsHygieneTest`
+- [x] Checked on local MySQL and the running app: migration applied; `/api/user` returns no password or 2FA fields
 
 **0.9 Abuse limits and headers**
 - [ ] S-11: cap icons `limit`; parse the icon file once; API rate limit; restrict icon sync
@@ -296,7 +302,8 @@ Phase 1  Reliability & quick UX/SEO wins (corrective) ─┤──▶ Phase 2  R
 | 0.5 | Done (31 Oct) | S-01 and N-01 fixed; see the progress checklist |
 | 0.6 | Done (31 Oct) | S-02, S-05, S-06, S-07 fixed; see the progress checklist |
 | 0.7 | Done (31 Oct) | S-03 fixed; see the progress checklist |
-| 0.8 – 0.9 | Not started | |
+| 0.8 | Done (31 Oct) | S-09 and S-10 fixed; see the progress checklist |
+| 0.9 | Not started | |
 
 **Milestone 0.2 details:**
 - **One system-column list.** `ContentType::SYSTEM_COLUMNS` now includes `is_featured`, `view_count` and `comments_override`. Every new content table gets them, with indexes.
