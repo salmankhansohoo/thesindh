@@ -77,6 +77,8 @@ return [
         'comment' => [
             'posted' => 'Your comment has been posted.',
             'submitted' => 'Your comment has been submitted and is awaiting moderation.',
+            'unavailable' => 'This page can\'t receive comments.',
+            'closed' => 'Comments are closed on this page.',
         ],
     ],
 ];

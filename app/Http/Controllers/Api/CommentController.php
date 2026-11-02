@@ -5,6 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Concerns\ValidatesApiRequests;
 use App\Http\Controllers\Controller;
 use App\Models\Comment;
+use App\Models\ContentType;
+use App\Services\ContentManagerPublicChatPolicy;
+use App\Services\PublicEntryVisibility;
+use App\Services\TableSchema;
 use App\Services\Validation\RuleSets\CommentRuleSet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +32,10 @@ class CommentController extends Controller
 
         if ($validated instanceof JsonResponse) {
             return $validated;
+        }
+
+        if (! $this->publicEntry((int) $validated['content_type_id'], (int) $validated['entry_id'])) {
+            return $this->unavailable();
         }
 
         $comments = Comment::with([
@@ -65,6 +73,21 @@ class CommentController extends Controller
 
         if ($validated instanceof JsonResponse) {
             return $validated;
+        }
+
+        // Only entries visitors can see, and only where comments are switched on.
+        $target = $this->publicEntry((int) $validated['content_type_id'], (int) $validated['entry_id']);
+        if (! $target) {
+            return $this->unavailable();
+        }
+
+        [$contentType, $entry] = $target;
+        if (! app(ContentManagerPublicChatPolicy::class)->shouldAllowCommentsForEntry($contentType, $entry)) {
+            return response()->json([
+                'success' => false,
+                'message' => __('validation.custom.comment.closed'),
+                'errors' => ['entry_id' => [__('validation.custom.comment.closed')]],
+            ], 403);
         }
 
         if ($request->parent_id) {
@@ -188,5 +211,36 @@ class CommentController extends Controller
                 'replies'     => $this->transformComments($c->replies->all()),
             ];
         }, $comments);
+    }
+
+    /**
+     * The content type and entry a comment belongs to, when visitors can see that entry
+     * (published, not trashed, publish date reached, author not hidden); null otherwise.
+     *
+     * @return array{0: ContentType, 1: object}|null
+     */
+    private function publicEntry(int $contentTypeId, int $entryId): ?array
+    {
+        $contentType = ContentType::find($contentTypeId);
+
+        if (! $contentType || ! TableSchema::hasTable($contentType->table_name)) {
+            return null;
+        }
+
+        $table = $contentType->table_name;
+        $entry = app(PublicEntryVisibility::class)->apply(DB::table($table), $table)
+            ->where("{$table}.id", $entryId)
+            ->first();
+
+        return $entry ? [$contentType, $entry] : null;
+    }
+
+    private function unavailable(): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => __('validation.custom.comment.unavailable'),
+            'errors' => ['entry_id' => [__('validation.custom.comment.unavailable')]],
+        ], 404);
     }
 }
