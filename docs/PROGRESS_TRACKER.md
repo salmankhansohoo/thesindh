@@ -31,12 +31,12 @@ One place to see what is finished, what is next and what is waiting on someone. 
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 40 | 1 | 2 | 43 | 98% |
 | 1. Reliability | 57 | 2 | 2 | 61 | 97% |
-| 2. Roles and permissions 2.0 | 4 | 21 | 0 | 25 | 16% |
+| 2. Roles and permissions 2.0 | 5 | 20 | 0 | 25 | 20% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **101** | **44** | **4** | **149** | **70%** |
+| **All** | **102** | **43** | **4** | **149** | **70%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -299,15 +299,15 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
 | 2.1.1 | `PermissionRegistry` in code: modules × actions (`content.publish`, `media.edit_all` …), labels, and the map from legacy slugs | Plan §4 | ✅ Done | `97d7ae82` | `App\\Services\\Access\\PermissionRegistry`: 18 modules (fonts separate from languages, so font rights don't grant language management), their actions and labels, and the map from all 65 old slugs; an old slug's check passes only on its main meaning |
-| 2.1.2 | Permissions table gets `module` and `action`; new slugs seeded next to the legacy ones; `RolePermissionSeeder` kept in step | Plan §10.1 | ✅ Done | this commit | Migration `2026_11_03_100000` adds `module` and `action` to permissions and installs the 53 new permissions next to the old slugs; `RolePermissionSeeder` resets them too (`DefaultRoles::install`). Content policy gates renamed `entry.*` so they never clash with the `content.*` permissions. Applied locally |
+| 2.1.2 | Permissions table gets `module` and `action`; new slugs seeded next to the legacy ones; `RolePermissionSeeder` kept in step | Plan §10.1 | ✅ Done | `181e9d25` | Migration `2026_11_03_100000` adds `module` and `action` to permissions and installs the 53 new permissions next to the old slugs; `RolePermissionSeeder` resets them too (`DefaultRoles::install`). Content policy gates renamed `entry.*` so they never clash with the `content.*` permissions. Applied locally |
 | 2.1.3 | `AccessService::allows()` with a per-user cache, invalidated by a version bump on any role, permission or assignment change; legacy and new slugs resolve to each other | Plan §3 | ✅ Done | `97d7ae82` | `AccessService` builds each user's roles and permissions once (cached 10 minutes under a version number); roles, permissions and assignments flush it on change, as do migrations. `User::hasPermission()` and `hasRole()` use it for global checks, so old checks keep working and new code can ask for `content.publish`. Denials remove everything that satisfies the denied check; custom slugs still count as themselves. Tests: `AccessServiceTest` (5) |
-| 2.1.4 | The recommended roles and default matrix seeded (plan §6, decision A6) | A6 | ✅ Done | this commit | Managing Editor, Section Editor, Reviewer, Translator, Researcher, Media Manager, SEO Manager and Viewer created with the plan's default permissions and ranks (`DefaultRoles`; `User::ROLE_RANKS` uses the same list). Existing roles move to the new names in 2.4. Tests: `DefaultRolesTest` (3) |
+| 2.1.4 | The recommended roles and default matrix seeded (plan §6, decision A6) | A6 | ✅ Done | `181e9d25` | Managing Editor, Section Editor, Reviewer, Translator, Researcher, Media Manager, SEO Manager and Viewer created with the plan's default permissions and ranks (`DefaultRoles`; `User::ROLE_RANKS` uses the same list). Existing roles move to the new names in 2.4. Tests: `DefaultRolesTest` (3) |
 
 ### 2.2 Policies
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 2.2.1 | Entry policy on the new vocabulary (own / assigned / all, publish, schedule, delete, restore, force delete) | S-01 | ⬜ To do | | Replaces the interim `ContentEntryPolicy` rules |
+| 2.2.1 | Entry policy on the new vocabulary (own / assigned / all, publish, schedule, delete, restore, force delete) | S-01 | ✅ Done | this commit | `ContentEntryPolicy` now asks for `content.create`, `edit_own`, `edit_all`, `publish`, `delete`, `force_delete`, `content_types.manage` and `taxonomy.*`; the existing roles' old slugs resolve to these, so the role matrix test is unchanged and the added roles work too. `edit_assigned` waits for assignments (3.4) |
 | 2.2.2 | Policies for media, users, roles, taxonomy, comments and settings | Plan §10.2 | ⬜ To do | | |
 | 2.2.3 | Per-row abilities on content lists (no actions shown that the server would refuse) | 0.5.6 | ⬜ To do | | |
 | 2.2.4 | Routes use `can:` and controllers `authorize()`; listings scoped with `visibleTo()` | Plan §10.4 | ⬜ To do | | |
@@ -395,6 +395,7 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 2.2.1 content policy on the new permission names. |
 | 2 Nov 2026 | 2.1.2 and 2.1.4: permission modules in the database; recommended roles added. |
 | 2 Nov 2026 | 2.1.1 and 2.1.3: permission registry and cached access service. |
 | 3 Nov 2026 | Decisions A6–A8 recorded; Phase 2 split into steps. Phases 0 and 1 done except owner actions. |
