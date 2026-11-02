@@ -30,13 +30,13 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 36 | 5 | 2 | 43 | 88% |
-| 1. Reliability | 34 | 25 | 2 | 61 | 58% |
+| 1. Reliability | 35 | 24 | 2 | 61 | 59% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **70** | **56** | **4** | **130** | **56%** |
+| **All** | **71** | **55** | **4** | **130** | **56%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 230 passed, 0 failed |
+| Test suite | 233 passed, 0 failed |
 | Frontend assets (`public/build`) | Not rebuilt yet. The JavaScript changes from 0.5, 1.2, 1.3 and 1.6 reach the browser after the next build. |
 
 ## Waiting on the owner
@@ -252,8 +252,8 @@ One place to see what is finished, what is next and what is waiting on someone. 
 |---|---|---|---|---|---|
 | 1.8.1 | Comments only on existing, public entries that allow comments | M-06 | ✅ Done | `177308f2` | Comments API accepts and lists comments only for entries visitors can see (`PublicEntryVisibility`) and where comments are on; otherwise 404 or 403 with a plain message (en, sd). Tests: `CommentTargetTest` (4); checked with curl on the local app (draft 404, published 201) |
 | 1.8.2 | Remaining public API input validation | M-07 | ✅ Done | `00847150` | Paging 1–100 on every API list (relation endpoints included); search terms capped at 200 characters and type filters at 20. Extra fixes: relation endpoints read the real `content_*` tables and the bound content type (they always returned 404 or nothing), and search only existing label columns. Tests: `ApiInputBoundsTest` (2); 230 passing; checked with curl |
-| 1.8.3 | Save translations when an entry is first created | M-11 | ✅ Done | this commit | Creating an entry now saves any `locale_translations` sent with it, using the same sync as update. The Create page itself still asks authors to add translations after the first save (locale tabs on Create come with the editor work in 4.3). Test: `TranslationsOnCreateTest` |
-| 1.8.4 | Private chat channels (register `routes/channels.php`) | M-12 | ⬜ To do | | |
+| 1.8.3 | Save translations when an entry is first created | M-11 | ✅ Done | `212ec477` | Creating an entry now saves any `locale_translations` sent with it, using the same sync as update. The Create page itself still asks authors to add translations after the first save (locale tabs on Create come with the editor work in 4.3). Test: `TranslationsOnCreateTest` |
+| 1.8.4 | Private chat channels (register `routes/channels.php`) | M-12 | ✅ Done | this commit | Visitor channels are named with a key derived from the app secret (`ChatConversation::broadcastChannelFor()`), not the sequential id; `routes/channels.php` is now loaded, and `admin.chat` allows Super Admins and staff with `manage-settings` (its old check called methods that don't exist). Extra fixes: `UserTyping` was missing its `PrivateChannel` import; `AdminAvailable` broadcast to a placeholder channel. The widgets use polling, so nothing subscribes yet. Tests: `ChatChannelsTest` (2) |
 | 1.8.5 | Coming-soon password hashed; constant-time token check | M-24 | ⬜ To do | | |
 | 1.8.6 | Magic-link mail queued; same response whether or not the account exists | M-25 | ⬜ To do | | |
 | 1.8.7 | ffmpeg / fpcalc protocol whitelist and timeouts | M-29 | ⬜ To do | | |
@@ -343,6 +343,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 1.8.4 chat channels made private or unguessable (M-12). |
 | 2 Nov 2026 | 1.8.3 translations kept on create (M-11). |
 | 2 Nov 2026 | 1.8.2 API input bounds; relation endpoints fixed (M-07). |
 | 2 Nov 2026 | 1.8.1 comment targets validated (M-06). |

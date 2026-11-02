@@ -27,6 +27,16 @@ class ChatConversation extends Model
     /**
      * Get the admin assigned to this conversation
      */
+    /**
+     * The visitor-side broadcast channel. Conversation ids are sequential, so the name is keyed
+     * with the app secret: only the server (which hands it to the conversation's own browser)
+     * knows it.
+     */
+    public static function broadcastChannelFor(int $conversationId): string
+    {
+        return 'chat.'.hash_hmac('sha256', 'chat-conversation:'.$conversationId, (string) config('app.key'));
+    }
+
     public function assignedTo(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to');

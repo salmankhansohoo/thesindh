@@ -48,6 +48,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Migrations may write settings directly, so the cached copy is dropped after every run.
         Event::listen(MigrationsEnded::class, fn () => GlobalSetting::flushCache());
+
+        // Channel rules for private broadcasts (admin.chat). /broadcasting/auth itself is in routes/web.php.
+        require base_path('routes/channels.php');
     }
 
     protected function shouldProhibitDestructiveDatabaseCommands(): bool

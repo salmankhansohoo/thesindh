@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
@@ -33,7 +34,7 @@ class MessageSent implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new Channel('chat.' . $this->message->conversation_id),
+            new Channel(ChatConversation::broadcastChannelFor((int) $this->message->conversation_id)),
             new PrivateChannel('admin.chat'),
         ];
     }
