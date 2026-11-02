@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\ContentType;
 use App\Http\Controllers\Controller;
 use App\Services\PublicEntryVisibility;
+use App\Services\TableSchema;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,22 @@ class ContentApiController extends Controller
     /**
      * Publicly visible entries of a type, limited to its public columns.
      */
+    /**
+     * 1–100 entries per page (0, negative or non-numeric values can't reach the paginator).
+     */
+    protected function perPage(Request $request, int $default): int
+    {
+        return max(1, min($request->integer('per_page', $default), 100));
+    }
+
+    /**
+     * A search term of at most 200 characters.
+     */
+    protected function searchTerm(Request $request, string $key): string
+    {
+        return mb_substr(trim((string) $request->string($key)), 0, 200);
+    }
+
     protected function publicEntryQuery(ContentType $contentType): Builder
     {
         $table = $contentType->table_name;
@@ -111,7 +128,7 @@ class ContentApiController extends Controller
 
         // Add search functionality
         if ($request->filled('search')) {
-            $search = (string) $request->string('search');
+            $search = $this->searchTerm($request, 'search');
             $fields = $contentType->contentTypeFields()
                 ->whereIn('type', ['text', 'textarea', 'richtext', 'markdown'])
                 ->pluck('api_id');
@@ -132,7 +149,7 @@ class ContentApiController extends Controller
         }
 
         // Add pagination: 1–100 per page, page 1 or later
-        $perPage = max(1, min($request->integer('per_page', 15), 100));
+        $perPage = $this->perPage($request, 15);
         $page = max(1, $request->integer('page', 1));
 
         $total = $query->count();
@@ -262,8 +279,8 @@ class ContentApiController extends Controller
      */
     public function search(Request $request)
     {
-        $query = (string) $request->string('q');
-        $contentTypeIds = array_filter((array) $request->input('content_types', []), 'is_string');
+        $query = $this->searchTerm($request, 'q');
+        $contentTypeIds = array_slice(array_filter((array) $request->input('content_types', []), 'is_string'), 0, 20);
 
         if (!$query) {
             return response()->json([
@@ -353,14 +370,14 @@ class ContentApiController extends Controller
     /**
      * Get relation entries for field components.
      */
-    public function getRelationEntries(Request $request, string $contentType): JsonResponse
+    public function getRelationEntries(Request $request, ContentType $contentType): JsonResponse
     {
-        $type = ContentType::where('api_id', $contentType)
-            ->where('is_published', true)
-            ->firstOrFail();
+        // {contentType} is bound to the model by api_id (AppServiceProvider).
+        $type = $contentType;
+        abort_unless($type->is_published, 404);
 
-        $perPage = min($request->get('per_page', 20), 100);
-        $tableName = 'dynamic_' . $type->api_id;
+        $perPage = $this->perPage($request, 20);
+        $tableName = $type->table_name;
         
         if (!DB::getSchemaBuilder()->hasTable($tableName)) {
             return response()->json([
@@ -393,15 +410,15 @@ class ContentApiController extends Controller
     /**
      * Search relation entries for field components.
      */
-    public function searchRelationEntries(Request $request, string $contentType): JsonResponse
+    public function searchRelationEntries(Request $request, ContentType $contentType): JsonResponse
     {
-        $type = ContentType::where('api_id', $contentType)
-            ->where('is_published', true)
-            ->firstOrFail();
+        // {contentType} is bound to the model by api_id (AppServiceProvider).
+        $type = $contentType;
+        abort_unless($type->is_published, 404);
 
-        $search = $request->get('search', '');
-        $perPage = min($request->get('per_page', 20), 100);
-        $tableName = 'dynamic_' . $type->api_id;
+        $search = $this->searchTerm($request, 'search');
+        $perPage = $this->perPage($request, 20);
+        $tableName = $type->table_name;
         
         if (!DB::getSchemaBuilder()->hasTable($tableName)) {
             return response()->json([
@@ -418,12 +435,13 @@ class ContentApiController extends Controller
         $query = $this->applyPublicEntryFilters(DB::table($tableName), $tableName)
             ->orderBy('created_at', 'desc');
 
-        // Search in common fields that might exist
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('name', 'like', "%{$search}%")
-                  ->orWhere('slug', 'like', "%{$search}%");
+        // Search the usual label columns this table has
+        $columns = array_values(array_filter(['title', 'name', 'slug'], fn (string $column) => TableSchema::hasColumn($tableName, $column)));
+        if ($search !== '' && $columns !== []) {
+            $query->where(function ($q) use ($search, $columns) {
+                foreach ($columns as $column) {
+                    $q->orWhere($column, 'like', "%{$search}%");
+                }
             });
         }
 

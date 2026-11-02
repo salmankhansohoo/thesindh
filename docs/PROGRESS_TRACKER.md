@@ -30,13 +30,13 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 36 | 5 | 2 | 43 | 88% |
-| 1. Reliability | 32 | 27 | 2 | 61 | 54% |
+| 1. Reliability | 33 | 26 | 2 | 61 | 56% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **68** | **58** | **4** | **130** | **54%** |
+| **All** | **69** | **57** | **4** | **130** | **55%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 224 passed, 0 failed |
+| Test suite | 230 passed, 0 failed |
 | Frontend assets (`public/build`) | Not rebuilt yet. The JavaScript changes from 0.5, 1.2, 1.3 and 1.6 reach the browser after the next build. |
 
 ## Waiting on the owner
@@ -251,7 +251,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
 | 1.8.1 | Comments only on existing, public entries that allow comments | M-06 | ✅ Done | `177308f2` | Comments API accepts and lists comments only for entries visitors can see (`PublicEntryVisibility`) and where comments are on; otherwise 404 or 403 with a plain message (en, sd). Tests: `CommentTargetTest` (4); checked with curl on the local app (draft 404, published 201) |
-| 1.8.2 | Remaining public API input validation | M-07 | ⬜ To do | | Paging bounds already done in 0.3 |
+| 1.8.2 | Remaining public API input validation | M-07 | ✅ Done | this commit | Paging 1–100 on every API list (relation endpoints included); search terms capped at 200 characters and type filters at 20. Extra fixes: relation endpoints read the real `content_*` tables and the bound content type (they always returned 404 or nothing), and search only existing label columns. Tests: `ApiInputBoundsTest` (2); 230 passing; checked with curl |
 | 1.8.3 | Save translations when an entry is first created | M-11 | ⬜ To do | | |
 | 1.8.4 | Private chat channels (register `routes/channels.php`) | M-12 | ⬜ To do | | |
 | 1.8.5 | Coming-soon password hashed; constant-time token check | M-24 | ⬜ To do | | |
@@ -343,6 +343,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 1.8.2 API input bounds; relation endpoints fixed (M-07). |
 | 2 Nov 2026 | 1.8.1 comment targets validated (M-06). |
 | 2 Nov 2026 | 1.7.4–1.7.6 plain sidebar, technical controls hidden from authors, "New article"; milestone 1.7 complete. |
 | 2 Nov 2026 | 1.7.2 global toasts and 1.7.3 dialogs replacing alert/confirm done. |

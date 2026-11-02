@@ -121,7 +121,7 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | S-02 | **Fixed (0.6)** | `UserPolicy` by rank on every user action; the last Super Admin is protected |
 | S-03 | **Fixed (0.7)** | Conversation token in an httpOnly cookie (hash stored); email alone gives no access; public API can't pose as an admin |
 | S-04 | **Fixed (0.3)** | One shared rule (`PublicEntryVisibility`) on every public path: pages, home, links, sitemaps, API. The public API returns public columns only. Two unreachable API routes fixed. |
-| M-07 | Partly fixed (0.3) | Paging bounds and the `is_api_enabled` check done; other API input validation remains (Phase 1) |
+| M-07 | **Fixed (0.3, 1.8)** | Paging 1–100 on every API list, search terms capped, `is_api_enabled` checked; relation endpoints fixed (wrong table prefix and route binding) |
 | D-01 | **Fixed (0.2)** | Shared `ContentType::SYSTEM_COLUMNS`; field saves never drop columns |
 | D-02 | **Fixed (0.2)** | Key changes refused once entries exist; removed or renamed fields keep their column and content |
 | D-03 | **Fixed (0.2)** | Built-in types refused by the model and in single and bulk delete; soft delete keeps the table |
