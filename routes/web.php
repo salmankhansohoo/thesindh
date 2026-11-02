@@ -150,7 +150,7 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         Route::get('content-types/navigation', [ContentTypeController::class, 'navigation'])->name('content-types.navigation');
         Route::get('content-types/sidebar-list', [ContentTypeController::class, 'sidebarList'])->name('content-types.sidebar-list');
 
-        Route::middleware(['permission:manage-content-types'])->group(function () {
+        Route::middleware(['permission:content_types.manage'])->group(function () {
         Route::get('content-types/{id}/layout/edit', [ContentTypeController::class, 'editLayout'])->name('content-types.layout.edit');
         Route::put('content-types/{id}/layout/update', [ContentTypeController::class, 'updateLayout'])->name('content-types.layout.update');
         Route::post('/content-types/{contentType}/update-status', [ContentTypeController::class, 'updateStatus'])->name('content-types.update-status');
@@ -169,7 +169,7 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         Route::resource('content-types', ContentTypeController::class);
         });
 
-        Route::middleware(['permission:access-content-manager'])->group(function () {
+        Route::middleware(['permission:content.view'])->group(function () {
         // Content Manager main index route (no contentType parameter)
         Route::get('content-manager', [ContentManagerController::class, 'index'])->name('content-manager.index');
         // Add content manager API route
@@ -235,16 +235,16 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         });
 
         // CMS Roles Management
-        Route::prefix('cms-roles')->name('cms-roles.')->middleware(['permission:view-roles|manage-roles'])->group(function () {
+        Route::prefix('cms-roles')->name('cms-roles.')->middleware(['permission:roles.view|roles.manage'])->group(function () {
             Route::get('/', [CmsRoleController::class, 'index'])->name('index');
-            Route::get('create', [CmsRoleController::class, 'create'])->name('create')->middleware('permission:create-roles|manage-roles');
-            Route::post('/', [CmsRoleController::class, 'store'])->name('store')->middleware('permission:create-roles|manage-roles');
+            Route::get('create', [CmsRoleController::class, 'create'])->name('create')->middleware('permission:roles.manage');
+            Route::post('/', [CmsRoleController::class, 'store'])->name('store')->middleware('permission:roles.manage');
             Route::get('{cmsRole}', [CmsRoleController::class, 'show'])->name('show');
-            Route::get('{cmsRole}/edit', [CmsRoleController::class, 'edit'])->name('edit')->middleware('permission:edit-roles|manage-roles');
-            Route::put('{cmsRole}', [CmsRoleController::class, 'update'])->name('update')->middleware('permission:edit-roles|manage-roles');
-            Route::delete('{cmsRole}', [CmsRoleController::class, 'destroy'])->name('destroy')->middleware('permission:delete-roles|manage-roles');
-            Route::post('{cmsRole}/assign-user', [CmsRoleController::class, 'assignUsers'])->name('assign-user')->middleware('permission:manage-users|manage-roles');
-            Route::delete('{cmsRole}/remove-user/{user}', [CmsRoleController::class, 'removeUser'])->name('remove-user')->middleware('permission:manage-users|manage-roles');
+            Route::get('{cmsRole}/edit', [CmsRoleController::class, 'edit'])->name('edit')->middleware('permission:roles.manage');
+            Route::put('{cmsRole}', [CmsRoleController::class, 'update'])->name('update')->middleware('permission:roles.manage');
+            Route::delete('{cmsRole}', [CmsRoleController::class, 'destroy'])->name('destroy')->middleware('permission:roles.manage');
+            Route::post('{cmsRole}/assign-user', [CmsRoleController::class, 'assignUsers'])->name('assign-user')->middleware('permission:users.manage|roles.manage');
+            Route::delete('{cmsRole}/remove-user/{user}', [CmsRoleController::class, 'removeUser'])->name('remove-user')->middleware('permission:users.manage|roles.manage');
         }
         );
 
@@ -298,18 +298,18 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
 
         // Media Library
         Route::resource('media', MediaController::class)->except(['create', 'edit'])
-            ->middleware('permission:view-media')
-            ->middlewareFor('store', 'permission:upload-media')
-            ->middlewareFor('update', 'permission:edit-media')
-            ->middlewareFor('destroy', 'permission:delete-media');
-        Route::post('media/folder', [MediaController::class, 'storeFolder'])->name('media.storeFolder')->middleware('permission:upload-media');
-        Route::patch('media/folder/{media_folder}', [MediaController::class, 'updateFolder'])->name('media.updateFolder')->middleware('permission:edit-media');
-        Route::delete('media/folder/{media_folder}', [MediaController::class, 'deleteFolder'])->name('media.deleteFolder')->middleware('permission:delete-media');
+            ->middleware('permission:media.view')
+            ->middlewareFor('store', 'permission:media.create')
+            ->middlewareFor('update', 'permission:media.edit_all|media.edit_own')
+            ->middlewareFor('destroy', 'permission:media.delete');
+        Route::post('media/folder', [MediaController::class, 'storeFolder'])->name('media.storeFolder')->middleware('permission:media.create');
+        Route::patch('media/folder/{media_folder}', [MediaController::class, 'updateFolder'])->name('media.updateFolder')->middleware('permission:media.edit_all|media.edit_own');
+        Route::delete('media/folder/{media_folder}', [MediaController::class, 'deleteFolder'])->name('media.deleteFolder')->middleware('permission:media.delete');
 
         // Media Settings
-        Route::prefix('media-settings')->name('media-settings.')->middleware('permission:view-settings')->group(function () {
+        Route::prefix('media-settings')->name('media-settings.')->middleware('permission:settings.view')->group(function () {
             Route::get('/', [MediaSettingsController::class, 'index'])->name('index');
-            Route::put('/', [MediaSettingsController::class, 'update'])->name('update')->middleware('permission:manage-settings');
+            Route::put('/', [MediaSettingsController::class, 'update'])->name('update')->middleware('permission:settings.manage');
         }
         );
 
@@ -338,7 +338,7 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
     Route::get('dashboard/monthly-stats', [DashboardController::class, 'getMonthlyStats'])->name('dashboard.monthly-stats')->middleware('permission:access-admin');
 
     // Appearance Management
-    Route::prefix('menus')->name('menus.')->middleware('permission:manage-appearance')->group(function () {
+    Route::prefix('menus')->name('menus.')->middleware('permission:appearance.manage')->group(function () {
         Route::get('/', [MenusController::class, 'index'])->name('index');
         Route::post('/', [MenusController::class, 'store'])->name('store');
         Route::put('{menu}', [MenusController::class, 'update'])->name('update');
@@ -355,7 +355,7 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
     );
 
     // Appearance routes with prefix
-    Route::prefix('appearance')->name('appearance.')->middleware('permission:manage-appearance')->group(function () {
+    Route::prefix('appearance')->name('appearance.')->middleware('permission:appearance.manage')->group(function () {
         Route::get('themes', [ThemesController::class, 'index'])->name('themes');
         Route::get('menus', [MenusController::class, 'index'])->name('menus');
         Route::resource('templates', TemplateController::class);
@@ -379,11 +379,11 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
 
         // Role Management routes
         Route::resource('roles', CmsRoleController::class)
-            ->middleware('permission:view-roles|manage-roles')
-            ->middlewareFor(['create', 'store'], 'permission:create-roles|manage-roles')
-            ->middlewareFor(['edit', 'update'], 'permission:edit-roles|manage-roles')
-            ->middlewareFor('destroy', 'permission:delete-roles|manage-roles');
-        Route::get('api/roles', [CmsRoleController::class, 'getRoles'])->name('api.roles')->middleware('permission:view-roles|manage-roles|view-users|manage-users');
+            ->middleware('permission:roles.view|roles.manage')
+            ->middlewareFor(['create', 'store'], 'permission:roles.manage')
+            ->middlewareFor(['edit', 'update'], 'permission:roles.manage')
+            ->middlewareFor('destroy', 'permission:roles.manage');
+        Route::get('api/roles', [CmsRoleController::class, 'getRoles'])->name('api.roles')->middleware('permission:roles.view|roles.manage|users.view|users.manage');
 
         // Permission Management routes
         Route::resource('permissions', PermissionController::class);
@@ -402,15 +402,15 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
     // Language Management - requires specific permissions
     Route::group([], function () {
         // Static language paths must be registered before the {language} resource routes.
-        Route::get('languages/font-settings', [LanguageController::class, 'fontSettings'])->name('languages.font-settings')->middleware('permission:view-languages|manage-languages');
-        Route::put('languages/update-order', [LanguageController::class, 'updateOrder'])->name('languages.updateOrder')->middleware('permission:manage-languages');
+        Route::get('languages/font-settings', [LanguageController::class, 'fontSettings'])->name('languages.font-settings')->middleware('permission:languages.view|languages.manage');
+        Route::put('languages/update-order', [LanguageController::class, 'updateOrder'])->name('languages.updateOrder')->middleware('permission:languages.manage');
 
         // Language CRUD routes
         Route::resource('languages', LanguageController::class)
-            ->middleware('permission:view-languages|manage-languages')
-            ->middlewareFor(['create', 'store', 'edit', 'update'], 'permission:manage-languages')
-            ->middlewareFor('destroy', 'permission:delete-languages|manage-languages');
-        Route::middleware('permission:manage-languages')->group(function () {
+            ->middleware('permission:languages.view|languages.manage')
+            ->middlewareFor(['create', 'store', 'edit', 'update'], 'permission:languages.manage')
+            ->middlewareFor('destroy', 'permission:languages.manage');
+        Route::middleware('permission:languages.manage')->group(function () {
             Route::post('languages/{language}/toggle-status', [LanguageController::class, 'toggleStatus'])->name('languages.toggleStatus');
             Route::post('languages/{language}/set-default', [LanguageController::class, 'setDefault'])->name('languages.setDefault');
             Route::post('languages/{language}/set-admin-default', [LanguageController::class, 'setAdminDefault'])->name('languages.setAdminDefault');
@@ -422,13 +422,13 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         Route::get('api/languages', [LanguageController::class, 'getLanguages'])->name('api.languages')->middleware('permission:access-admin');
 
         // Translation Management routes
-        Route::middleware('permission:view-translations|manage-translations')->group(function () {
+        Route::middleware('permission:translations.view|translations.manage')->group(function () {
             Route::get('translations', [TranslationController::class, 'index'])->name('translations.index');
             Route::get('translations/{model_type}', [TranslationController::class, 'modelTranslations'])->name('translations.model');
             Route::get('translations/{model_type}/progress', [TranslationController::class, 'getProgress'])->name('translations.progress');
             Route::get('translations/{model_type}/{model_id}', [TranslationController::class, 'show'])->name('translations.show');
         });
-        Route::middleware('permission:manage-translations')->group(function () {
+        Route::middleware('permission:translations.manage')->group(function () {
             Route::post('translations/{model_type}/{model_id}', [TranslationController::class, 'store'])->name('translations.store');
             Route::put('translations/{model_type}/{model_id}/{language}', [TranslationController::class, 'update'])->name('translations.update');
             Route::delete('translations/{model_type}/{model_id}/{language}', [TranslationController::class, 'destroy'])->name('translations.destroy');
@@ -437,19 +437,19 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         });
 
         // AI Translation routes
-        Route::prefix('ai-translations')->name('ai-translations.')->middleware('permission:manage-translations')->group(function () {
+        Route::prefix('ai-translations')->name('ai-translations.')->middleware('permission:translations.manage')->group(function () {
             Route::get('providers',                            [AITranslationController::class, 'providers'])->name('providers');
             Route::get('content-type-list',                   [AITranslationController::class, 'contentTypeList'])->name('content-type-list');
             Route::get('activities',                          [AITranslationController::class, 'activities'])->name('activities');
             Route::post('translate-item',                     [AITranslationController::class, 'translateItem'])->name('translate-item');
             Route::post('translate-all',                      [AITranslationController::class, 'translateAll'])->name('translate-all');
             Route::get('{model_type}/{model_id}/view',        [AITranslationController::class, 'viewItem'])->name('view-item');
-            Route::post('settings',                           [AITranslationController::class, 'updateSettings'])->name('settings')->middleware('permission:manage-settings');
+            Route::post('settings',                           [AITranslationController::class, 'updateSettings'])->name('settings')->middleware('permission:settings.manage');
             Route::delete('activities',                       [AITranslationController::class, 'clearActivities'])->name('clear-activities');
         });
 
         // Language Files Management routes
-        Route::middleware('permission:manage-languages')->group(function () {
+        Route::middleware('permission:languages.manage')->group(function () {
         Route::get('language-files', [LanguageFileController::class, 'index'])->name('language-files.index');
         Route::get('language-files/create', [LanguageFileController::class, 'create'])->name('language-files.create');
         Route::post('language-files', [LanguageFileController::class, 'store'])->name('language-files.store');
@@ -462,7 +462,7 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
     );
 
     // Pagebuilder routes
-    Route::middleware('permission:access-content-manager')->group(function () {
+    Route::middleware('permission:content.view')->group(function () {
         require __DIR__.'/pagebuilder.php';
     });
 
@@ -479,7 +479,7 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
     });
 
     // Chat Management routes
-    Route::prefix('chat')->name('chat.')->middleware('permission:manage-settings')->group(function () {
+    Route::prefix('chat')->name('chat.')->middleware('permission:settings.manage')->group(function () {
         Route::get('/', [AdminChatController::class, 'index'])->name('index');
         Route::get('{conversationId}/messages', [AdminChatController::class, 'getMessages'])->name('messages');
         Route::post('{conversationId}/reply', [AdminChatController::class, 'sendReply'])->name('reply');
@@ -495,12 +495,12 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
 Route::get('fonts.css', [GlobalSettingController::class, 'getFontCss'])->name('fonts.css');
 
 // General Settings
-Route::middleware(['web', 'auth', 'account.approved', 'permission:view-settings'])->prefix('admin/settings')->name('admin.settings.')->group(function () {
+Route::middleware(['web', 'auth', 'account.approved', 'permission:settings.view'])->prefix('admin/settings')->name('admin.settings.')->group(function () {
     Route::get('/general', [GeneralSettingsController::class, 'index'])->name('general');
     Route::get('/general/content-types-pagebuilder', [GeneralSettingsController::class, 'contentTypePageBuilderSettings'])->name('general.content-types-pagebuilder');
     Route::get('/ai-providers', [AIProviderSettingsController::class, 'index'])->name('ai-providers');
 
-    Route::middleware('permission:manage-settings')->group(function () {
+    Route::middleware('permission:settings.manage')->group(function () {
         Route::post('/general/pagebuilder', [GeneralSettingsController::class, 'updatePageBuilder'])->name('general.pagebuilder');
         Route::post('/general/content-types-pagebuilder/{id}', [GeneralSettingsController::class, 'updateContentTypePageBuilder'])->name('general.content-types-pagebuilder.update');
         Route::post('/general/coming-soon', [GeneralSettingsController::class, 'updateComingSoon'])->name('general.coming-soon');

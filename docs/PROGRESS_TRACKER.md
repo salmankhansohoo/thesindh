@@ -31,12 +31,12 @@ One place to see what is finished, what is next and what is waiting on someone. 
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
 | 1. Reliability | 57 | 2 | 2 | 61 | 97% |
-| 2. Roles and permissions 2.0 | 7 | 18 | 0 | 25 | 28% |
+| 2. Roles and permissions 2.0 | 8 | 17 | 0 | 25 | 32% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **105** | **40** | **4** | **149** | **72%** |
+| **All** | **106** | **39** | **4** | **149** | **73%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -133,7 +133,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0.5.3 | Non-publishers save drafts; duplicates become drafts owned by whoever copied them | S-01 | ✅ Done | `364cd7d6` | |
 | 0.5.4 | Editor and list screens hide actions the user can't take | S-01 | ✅ Done | `364cd7d6` | Needs the asset build to show |
 | 0.5.5 | Seeder defaults guarded by a test | N-01 | ✅ Done | `364cd7d6` | `ContentAuthorizationTest` (13) |
-| 0.5.6 | List screen still shows Move to Trash on others' entries for authors (the server refuses it) | S-01 | ✅ Done | this commit | Done in 2.2.3: the list hides Edit, Move to Trash and Restore on entries the user may not change |
+| 0.5.6 | List screen still shows Move to Trash on others' entries for authors (the server refuses it) | S-01 | ✅ Done | `a9c3c03f` | Done in 2.2.3: the list hides Edit, Move to Trash and Restore on entries the user may not change |
 | 0.5.7 | Visual check as a Contributor | S-01 | ✅ Done | `14a887d9` | Checked by rendering the list, editor and create screens as the seeded Contributor: no publish or delete on the list, edit and delete only on their own draft. Found and fixed: the Create screen got no abilities, so it offered Publish; it now hides Publish and the Published status (the server already saved a draft) |
 
 ### 0.6 User and role safety
@@ -309,8 +309,8 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 |---|---|---|---|---|---|
 | 2.2.1 | Entry policy on the new vocabulary (own / assigned / all, publish, schedule, delete, restore, force delete) | S-01 | ✅ Done | `821e386f` | `ContentEntryPolicy` now asks for `content.create`, `edit_own`, `edit_all`, `publish`, `delete`, `force_delete`, `content_types.manage` and `taxonomy.*`; the existing roles' old slugs resolve to these, so the role matrix test is unchanged and the added roles work too. `edit_assigned` waits for assignments (3.4) |
 | 2.2.2 | Policies for media, users, roles, taxonomy, comments and settings | Plan §10.2 | ✅ Done | `e4814cb6` | `MediaPolicy`: `media.edit_own` now means files you uploaded (new `media.created_by`, filled on upload; older files have no owner), `edit_all` any file. `RolePolicy::change` holds the escalation rules (Super Admin role, roles you hold, granting only what you hold). Comment moderation routes use `comments.manage`. Users already had `UserPolicy` (rank); taxonomy is in the entry policy; settings, languages and the rest keep their route checks, which now resolve through the registry. Test: `MediaPolicyTest` |
-| 2.2.3 | Per-row abilities on content lists (no actions shown that the server would refuse) | 0.5.6 | ✅ Done | this commit | Each list entry carries `can.update` and `can.delete` from the entry policy; Edit, Move to Trash and Restore are only offered where allowed. Test added to `ContentAuthorizationTest` |
-| 2.2.4 | Routes use `can:` and controllers `authorize()`; listings scoped with `visibleTo()` | Plan §10.4 | ⬜ To do | | |
+| 2.2.3 | Per-row abilities on content lists (no actions shown that the server would refuse) | 0.5.6 | ✅ Done | `a9c3c03f` | Each list entry carries `can.update` and `can.delete` from the entry policy; Edit, Move to Trash and Restore are only offered where allowed. Test added to `ContentAuthorizationTest` |
+| 2.2.4 | Routes use `can:` and controllers `authorize()`; listings scoped with `visibleTo()` | Plan §10.4 | ✅ Done | this commit | All 45 route permission checks use the new names (`media.create`, `roles.manage`, `content.view` …), same behaviour; `access-admin` stays and means "may use any module". Controllers authorize per record where it matters (entries, media, roles, users). Listings stay visible to everyone with `content.view` (translators, reviewers and SEO need to see all); what each person may change is limited per entry (2.2.3), so no `visibleTo()` scope was added |
 
 ### 2.3 Module allocation
 
@@ -395,6 +395,7 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 2.2.4 routes on the new permission names; milestone 2.2 complete. |
 | 2 Nov 2026 | 2.2.3 per-entry actions on content lists (also closes 0.5.6). |
 | 2 Nov 2026 | 2.2.2 media, role and comment policies on the new names. |
 | 2 Nov 2026 | 2.2.1 content policy on the new permission names. |

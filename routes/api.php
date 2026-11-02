@@ -60,16 +60,16 @@ Route::prefix('content')->name('api.content.')->group(function () {
 Route::get('/content-types/navigation', [ContentApiController::class, 'getNavigationTypes'])->name('api.content-types.navigation');
 
 // Media API Routes (for field components)
-Route::middleware(['auth:sanctum', 'account.approved', 'permission:view-media'])->prefix('media')->name('api.media.')->group(function () {
+Route::middleware(['auth:sanctum', 'account.approved', 'permission:media.view'])->prefix('media')->name('api.media.')->group(function () {
     Route::get('/', [MediaController::class, 'apiIndex'])->name('index');
     Route::get('/folders', [MediaController::class, 'apiFolders'])->name('folders');
-    Route::post('/folder', [MediaController::class, 'storeFolder'])->name('folder.store')->middleware('permission:upload-media');
-    Route::post('/upload', [MediaController::class, 'apiUpload'])->name('upload')->middleware('permission:upload-media');
+    Route::post('/folder', [MediaController::class, 'storeFolder'])->name('folder.store')->middleware('permission:media.create');
+    Route::post('/upload', [MediaController::class, 'apiUpload'])->name('upload')->middleware('permission:media.create');
     Route::get('/{id}', [MediaController::class, 'apiShow'])->name('show');
 });
 
 // Relations API Routes (for field components)
-Route::middleware(['auth:sanctum', 'account.approved', 'permission:access-content-manager'])->prefix('relations')->name('api.relations.')->group(function () {
+Route::middleware(['auth:sanctum', 'account.approved', 'permission:content.view'])->prefix('relations')->name('api.relations.')->group(function () {
     Route::get('/{contentType}', [ContentApiController::class, 'getRelationEntries'])->name('entries');
     Route::get('/{contentType}/search', [ContentApiController::class, 'searchRelationEntries'])->name('search');
 });
