@@ -2,7 +2,7 @@
 
 One place to see what is finished, what is next and what is waiting on someone. Every step of the plan in [`audit/IMPLEMENTATION_ROADMAP.md`](audit/IMPLEMENTATION_ROADMAP.md) has one row here.
 
-**Last updated:** 31 Oct 2026, after milestone 1.6
+**Last updated:** 2 Nov 2026, owner decisions recorded; two reported bugs fixed
 
 ## How to read it
 
@@ -30,13 +30,13 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 36 | 5 | 2 | 43 | 88% |
-| 1. Reliability | 21 | 33 | 2 | 56 | 39% |
+| 1. Reliability | 25 | 33 | 2 | 60 | 43% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **57** | **64** | **4** | **125** | **47%** |
+| **All** | **61** | **64** | **4** | **129** | **49%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -61,18 +61,18 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | # | What | Needed for | Status |
 |---|---|---|---|
 | A1 | Add the Hostinger cron entry `* * * * * cd /path/to/site && php artisan schedule:run` (hPanel › Advanced › Cron Jobs) | 1.4: queued jobs, housekeeping | ⏸️ Owner |
-| A2 | How long to keep the audit log, login history and AI activity | 1.4: pruning task | ⏸️ Owner |
-| A3 | Decide whether the `.github/workflows` files can be deleted (GitHub isn't used) | 1.1 | ⏸️ Owner |
-| A4 | Confirm the interim role matrix (Editor: any entry, Author: own, Contributor: own drafts) | 0.5, then Phase 2 | ⏸️ Owner |
-| F1 | Content storage model: shared entries (recommended) or harden per-type tables | Phase 3 | ⏸️ Owner |
-| F2 | Roles: extend the current system (recommended) or Spatie | Phase 2 | ⏸️ Owner |
-| F3 | Editor: Tiptap (recommended), Lexical or keep MDXEditor | Phase 4 | ⏸️ Owner |
-| F4 | SEO rendering: Blade head tags (recommended) or Node SSR | 1.5 (SEO plan) | ⏸️ Owner |
-| F5 | URL scheme: Sindhi at root plus `/en`, `/ur` (recommended), or all prefixed | Phase 5 | ⏸️ Owner |
-| F6 | Self-registration: invitation-only, or keep with no role until approval | 1.8 | ⏸️ Owner |
-| F7 | Retire page builder, templates, dev pages; decide Teams and Chat | 3.7 | ⏸️ Owner |
-| F8 | Backups: install `spatie/laravel-backup` with an off-site target (recommended), or rely on host backups | 1.9, 1.10 | ⏸️ Owner |
-| F9 | Hosting capabilities: confirm cron, queue worker, Node and SSH on Hostinger | 1.4, 1.9 | ⏸️ Owner |
+| A2 | How long to keep the audit log, login history and AI activity | 1.4: pruning task | ✅ Keep everything; Super Admin can review and delete from the admin panel (2 Nov) |
+| A3 | Decide whether the `.github/workflows` files can be deleted (GitHub isn't used) | 1.1 | ✅ Delete (2 Nov) |
+| A4 | Confirm the interim role matrix (Editor: any entry, Author: own, Contributor: own drafts) | 0.5, then Phase 2 | ✅ Kept (2 Nov) |
+| F1 | Content storage model: shared entries (recommended) or harden per-type tables | Phase 3 | ✅ Shared entries (2 Nov) |
+| F2 | Roles: extend the current system (recommended) or Spatie | Phase 2 | ✅ Extend current (2 Nov) |
+| F3 | Editor: Tiptap (recommended), Lexical or keep MDXEditor | Phase 4 | ✅ Tiptap (2 Nov) |
+| F4 | SEO rendering: Blade head tags (recommended) or Node SSR | 1.5 (SEO plan) | ✅ Blade head tags (2 Nov) |
+| F5 | URL scheme: Sindhi at root plus `/en`, `/ur` (recommended), or all prefixed | Phase 5 | ✅ Sindhi at root plus `/en`, `/ur` (2 Nov) |
+| F6 | Self-registration: invitation-only, or keep with no role until approval | 1.8 | ✅ Keep sign-up, no role until approved (2 Nov) |
+| F7 | Retire page builder, templates, dev pages; decide Teams and Chat | 3.7 | ✅ Retire page builder, templates, dev pages; keep Teams and Chat (2 Nov) |
+| F8 | Backups: install `spatie/laravel-backup` with an off-site target (recommended), or rely on host backups | 1.9, 1.10 | ✅ All three destinations: Google Drive, S3 and Hostinger (2 Nov) |
+| F9 | Hosting capabilities: confirm cron, queue worker, Node and SSH on Hostinger | 1.4, 1.9 | ✅ Cron and SSH available (2 Nov) |
 | F10 | Audit purge method | 0.8 | ✅ Redact (applied in 0.8) |
 | F11 | SEO plan ownership: `mdfiles/seo-plan/` is authoritative | 1.5 | ✅ Applied (1.5 points to it) |
 
@@ -109,7 +109,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0.3.2 | Used by collection pages, blog, dynamic entries, home page, next/previous and related links, sitemaps, public API | S-04 | ✅ Done | `28d59c96` | Two older copies of the rule removed |
 | 0.3.3 | Public API: fixed column list, `is_api_enabled` checked, sorting limited, paging bounds | S-04, M-07 | ✅ Done | `28d59c96` | |
 | 0.3.4 | Unreachable API routes and slug lookup fixed | S-04 | ✅ Done | `28d59c96` | `PublicVisibilityTest` (11); checked with temporary live, trashed and scheduled entries |
-| 0.3.5 | Review whether admin relation pickers should offer scheduled entries | S-04 | ⏸️ Owner | | They now follow the public rule |
+| 0.3.5 | Admin relation pickers also offer scheduled entries, marked as scheduled; public pages still hide them | S-04 | ⬜ To do | | Decision 2 Nov |
 
 ### 0.4 Media
 
@@ -130,7 +130,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0.5.4 | Editor and list screens hide actions the user can't take | S-01 | ✅ Done | `364cd7d6` | Needs the asset build to show |
 | 0.5.5 | Seeder defaults guarded by a test | N-01 | ✅ Done | `364cd7d6` | `ContentAuthorizationTest` (13) |
 | 0.5.6 | List screen still shows Move to Trash on others' entries for authors (the server refuses it) | S-01 | ⬜ To do | | Per-row abilities come in 2.2 |
-| 0.5.7 | Visual check as a Contributor | S-01 | ⬜ To do | | No Contributor login locally; covered by HTTP tests |
+| 0.5.7 | Visual check as a Contributor | S-01 | ⬜ To do | | Covered by HTTP tests; a local Contributor account can be seeded for this |
 
 ### 0.6 User and role safety
 
@@ -180,7 +180,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.1.4 | The 12 outdated tests updated | Q-01 | ✅ Done | `b59c88f9` | Suite green |
 | 1.1.5 | 54 scratch scripts moved to `scripts/legacy-tests/`; stale `.bak` tests removed | Q-01 | ✅ Done | `b59c88f9` | |
 | 1.1.6 | First pipeline run on GitLab | Q-01 | ⬜ To do | | Confirms the CI image setup |
-| 1.1.7 | Delete `.github/workflows` | Q-01 | ⏸️ Owner | | Decision A3 |
+| 1.1.7 | Delete `.github/workflows` | Q-01 | ✅ Done | this commit | Decision A3 (2 Nov); removed on the branch, the shared folder keeps its copy until merge |
 
 ### 1.2 Broken screens
 
@@ -198,7 +198,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.2.10 | ContentManager Categories and Tags Create and Edit pages | U-01 | 🚧 Blocked | | Same |
 | 1.2.11 | `Auth/ChangePassword` page | U-01 | 🚧 Blocked | | Same |
 | 1.2.12 | PageBuilderContent Create, Edit and Show pages | U-01 | ➖ Not doing | | Retired in 3.7 |
-| 1.2.13 | Backup creation calls `backup:run`, which isn't installed | U-01 | ⏸️ Owner | | Decision F8, done in 1.9 |
+| 1.2.13 | Backup creation calls `backup:run`, which isn't installed | U-01 | ⬜ To do | | Fixed by 1.9.2 |
 
 ### 1.3 Publishing dates
 
@@ -216,7 +216,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.4.1 | Queue runs every minute in short batches; daily housekeeping | L-02 | ✅ Done | `85964638` | `ScheduleTest` |
 | 1.4.2 | Scheduled publishing works without a task | L-02 | ✅ Done | `85964638` | Future entries stay hidden until their time |
 | 1.4.3 | Hostinger cron entry for `schedule:run` | L-02 | ⏸️ Owner | | Action A1; until then queued work never runs |
-| 1.4.4 | Pruning for audit log, login history and AI activity | L-02 | ⏸️ Owner | | Decision A2 |
+| 1.4.4 | Super Admin screen to review and delete audit log, login history and AI activity (by age or by record); nothing is deleted automatically | L-02 | ⬜ To do | | Decision A2 (2 Nov) |
 
 ### 1.5 SEO
 
@@ -258,14 +258,16 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.8.6 | Magic-link mail queued; same response whether or not the account exists | M-25 | ⬜ To do | | |
 | 1.8.7 | ffmpeg / fpcalc protocol whitelist and timeouts | M-29 | ⬜ To do | | |
 | 1.8.8 | AI provider URLs checked on every request; no redirects; no raw error bodies | M-05 | ⬜ To do | | |
-| 1.8.9 | Self-registration rule | F6 | ⏸️ Owner | | Decision F6 |
+| 1.8.9 | Sign-ups get no role until an admin approves them | F6 | ⬜ To do | | Decision F6 (2 Nov) |
 
 ### 1.9 Backups
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 1.9.1 | Choose the backup approach | F8 | ⏸️ Owner | | Decision F8 |
-| 1.9.2 | Install `spatie/laravel-backup` with an off-site target, or remove the module and document host backups | F8 | ⬜ To do | | After 1.9.1 |
+| 1.9.1 | Choose the backup approach | F8 | ✅ Done | | Decision F8 (2 Nov): `spatie/laravel-backup`, with Google Drive, S3 and Hostinger (local) all offered |
+| 1.9.2 | Install `spatie/laravel-backup`; Backup screen creates, lists, downloads and deletes backups | F8 | ⬜ To do | | |
+| 1.9.3 | Destinations: Hostinger (local disk), Google Drive and S3-compatible, chosen in settings; credentials in `.env` | F8 | ⬜ To do | | |
+| 1.9.4 | Scheduled daily backup and clean-up of old backups | F8 | ⬜ To do | | Runs through the cron entry (A1) |
 
 ### 1.10 Database Updates hardening
 
@@ -276,11 +278,18 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.10.3 | Generic error text on screen, details in the log | N-02 | ⬜ To do | | |
 | 1.10.4 | Mark seeder resets "Super Admin only, after backup" | N-02 | ⬜ To do | | |
 
+### 1.11 Bugs reported during the work
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 1.11.1 | Public pages turned dark when the device was in dark mode | Owner report | ✅ Done | `029614a9` | Public pages always light; admin keeps Light/Dark/System. Checked in the browser in both modes |
+| 1.11.2 | Dashboard blank right after signing in, until reload | Caused by 0.9.4 | ✅ Done | `86e4e607` | Each page now takes its own route list. Checked by signing in on a local build |
+
 ## Phase 2: Roles and permissions 2.0
 
 | Step | What | Status | Notes |
 |---|---|---|---|
-| 2.1 | Permission registry and cached `AccessService` | ⬜ To do | Decision F2 first |
+| 2.1 | Permission registry and cached `AccessService` | ⬜ To do | Decision F2: extend the current system |
 | 2.2 | Policies for entries, media, users, roles, taxonomy, comments, settings | ⬜ To do | Includes per-row abilities (0.5.6) |
 | 2.3 | Module allocation (role and user) | ⬜ To do | |
 | 2.4 | Legacy-to-new permission migration | ⬜ To do | |
@@ -291,19 +300,19 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Step | What | Status | Notes |
 |---|---|---|---|
-| 3.1 | New tables and models | ⬜ To do | Decision F1 first |
+| 3.1 | New tables and models | ⬜ To do | Decision F1: shared entries |
 | 3.2 | Entry, publishing, revision, localisation and schema services | ⬜ To do | |
 | 3.3 | Migration command and 301 map | ⬜ To do | |
 | 3.4 | Admin adapter, workflow actions, revisions panel | ⬜ To do | |
 | 3.5 | Public adapter (unified resolver, presenter) | ⬜ To do | |
 | 3.6 | Soak period and legacy table archive | ⬜ To do | |
-| 3.7 | Retire dead modules | ⬜ To do | Decision F7 first |
+| 3.7 | Retire dead modules | ⬜ To do | Decision F7: page builder, templates, dev pages; Teams and Chat stay |
 
 ## Phase 4: Editor, author experience and media
 
 | Step | What | Status | Notes |
 |---|---|---|---|
-| 4.1 | Tiptap editor core | ⬜ To do | Decision F3 first |
+| 4.1 | Tiptap editor core | ⬜ To do | Decision F3: Tiptap |
 | 4.2 | Footnotes, citations, callouts, internal links | ⬜ To do | |
 | 4.3 | Autosave, locking, preview, word count, templates | ⬜ To do | |
 | 4.4 | Media library upgrade (alt text, credits, WebP, usage, EXIF stripping) | ⬜ To do | |
@@ -315,7 +324,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Step | What | Status | Notes |
 |---|---|---|---|
-| 5.1 | Locale-prefixed routing and per-language slugs | ⬜ To do | Decision F5 first |
+| 5.1 | Locale-prefixed routing and per-language slugs | ⬜ To do | Decision F5: Sindhi at root, `/en` and `/ur` |
 | 5.2 | Translation status, review and fallback policy | ⬜ To do | |
 | 5.3 | Localised SEO, hreflang, structured data, redirect manager | ⬜ To do | |
 | 5.4 | Search across languages | ⬜ To do | |
@@ -333,4 +342,6 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | Decisions A2, A3 and 0.3.5 recorded; `.github/workflows` removed (1.1.7). |
+| 2 Nov 2026 | Owner decisions F1–F9 and A4 recorded (backups: Google Drive, S3 and Hostinger). Milestone 1.11 added: dark-mode public pages and blank dashboard after sign-in, both fixed. Step 1.9 split into steps. |
 | 31 Oct 2026 | Tracker created from the roadmap checklist. Phase 0 complete except D-04 and two follow-ups; Phase 1 milestones 1.1, 1.3, 1.4 and 1.6 done, 1.2 partly done. |

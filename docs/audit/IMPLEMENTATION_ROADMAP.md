@@ -439,17 +439,17 @@ To be scoped after Phase 3, once the model is in place:
 
 | # | Decision | Options | Recommendation | Needed before | Owner decision |
 |---|---|---|---|---|---|
-| F1 | Content storage model | A shared entries / B harden per-type tables | A | Phase 3 | |
-| F2 | RBAC implementation | Extend current / Spatie | Extend current | Phase 2 | |
-| F3 | Editor | Tiptap / Lexical / keep MDXEditor | Tiptap | Phase 4 | |
-| F4 | SEO rendering | Blade head tags / Node SSR | Blade head tags (SSR optional later) | Phase 1 | |
-| F5 | URL scheme | sd at root + /en, /ur / all prefixed | sd at root | Phase 5 | |
-| F6 | Self-registration | Keep (default role?) / invitation-only | Invitation-only, or keep with no role until approval | Phase 0/1 | |
-| F7 | Retire modules | Page builder, Templates, Teams, Chat, Dev/Docs pages | Retire page builder, templates and dev pages; decide Teams and Chat | Phase 3 | |
-| F8 | Backups | spatie/laravel-backup / host backups | Install, with an off-site target | Phase 1 | |
-| F9 | Hosting capabilities | Confirm cron, queue worker, Node, SSH on Hostinger. Known (31 Oct): the document root is the project root (root `.htaccess` routes into `public/`); updates are designed to run without shell access. | — | Phase 1 | |
-| F10 | Audit purge method | Delete / redact | Redact | Phase 0 | |
-| F11 | SEO plan ownership | `mdfiles/seo-plan/` is authoritative for SEO / or merge it into this roadmap | `mdfiles/seo-plan/` is authoritative; this roadmap references it | Phase 1 | |
+| F1 | Content storage model | A shared entries / B harden per-type tables | A | Phase 3 || Shared entries (A), 2 Nov |
+| F2 | RBAC implementation | Extend current / Spatie | Extend current | Phase 2 || Extend current, 2 Nov |
+| F3 | Editor | Tiptap / Lexical / keep MDXEditor | Tiptap | Phase 4 || Tiptap, 2 Nov |
+| F4 | SEO rendering | Blade head tags / Node SSR | Blade head tags (SSR optional later) | Phase 1 || Blade head tags, 2 Nov |
+| F5 | URL scheme | sd at root + /en, /ur / all prefixed | sd at root | Phase 5 || Sindhi at root plus /en, /ur, 2 Nov |
+| F6 | Self-registration | Keep (default role?) / invitation-only | Invitation-only, or keep with no role until approval | Phase 0/1 || Keep sign-up; no role until approved, 2 Nov |
+| F7 | Retire modules | Page builder, Templates, Teams, Chat, Dev/Docs pages | Retire page builder, templates and dev pages; decide Teams and Chat | Phase 3 || Retire page builder, templates and dev pages; keep Teams and Chat, 2 Nov |
+| F8 | Backups | spatie/laravel-backup / host backups | Install, with an off-site target | Phase 1 || Install spatie/laravel-backup with Google Drive, S3 and Hostinger (local) all offered as destinations, 2 Nov |
+| F9 | Hosting capabilities | Confirm cron, queue worker, Node, SSH on Hostinger. Known (31 Oct): the document root is the project root (root `.htaccess` routes into `public/`); updates are designed to run without shell access. | — | Phase 1 || Cron and SSH available, 2 Nov |
+| F10 | Audit purge method | Delete / redact | Redact | Phase 0 || Redact (applied in 0.8) |
+| F11 | SEO plan ownership | `mdfiles/seo-plan/` is authoritative for SEO / or merge it into this roadmap | `mdfiles/seo-plan/` is authoritative; this roadmap references it | Phase 1 || `mdfiles/seo-plan/` authoritative |
 
 ---
 
