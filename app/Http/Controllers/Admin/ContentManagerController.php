@@ -34,7 +34,7 @@ class ContentManagerController extends Controller
      */
     private function authorizeContent(string $ability, ContentType $contentType, mixed ...$arguments): void
     {
-        Gate::authorize("content.{$ability}", [$contentType, ...$arguments]);
+        Gate::authorize("entry.{$ability}", [$contentType, ...$arguments]);
     }
 
     /**
@@ -45,11 +45,11 @@ class ContentManagerController extends Controller
     private function contentAbilities(ContentType $contentType, ?object $entry = null): array
     {
         return [
-            'create' => Gate::allows('content.create', [$contentType]),
-            'publish' => Gate::allows('content.publish', [$contentType]),
-            'update' => $entry ? Gate::allows('content.update', [$contentType, $entry]) : false,
-            'delete' => $entry ? Gate::allows('content.delete', [$contentType, $entry]) : false,
-            'forceDelete' => Gate::allows('content.forceDelete', [$contentType]),
+            'create' => Gate::allows('entry.create', [$contentType]),
+            'publish' => Gate::allows('entry.publish', [$contentType]),
+            'update' => $entry ? Gate::allows('entry.update', [$contentType, $entry]) : false,
+            'delete' => $entry ? Gate::allows('entry.delete', [$contentType, $entry]) : false,
+            'forceDelete' => Gate::allows('entry.forceDelete', [$contentType]),
         ];
     }
 
@@ -1560,7 +1560,7 @@ class ContentManagerController extends Controller
         $status = $data['status'];
 
         // Without publish rights, a new entry is always saved as a draft for an editor to publish.
-        $savedAsDraft = $status === 'published' && Gate::denies('content.publish', [$contentType]);
+        $savedAsDraft = $status === 'published' && Gate::denies('entry.publish', [$contentType]);
         if ($savedAsDraft) {
             $status = 'draft';
         }
@@ -1620,7 +1620,7 @@ class ContentManagerController extends Controller
             $entryData = array_merge($entryData, app(EntryPublishing::class)->columnsFor(
                 null,
                 $status,
-                Gate::allows('content.publish', [$contentType]) ? $request->input('published_at') : null,
+                Gate::allows('entry.publish', [$contentType]) ? $request->input('published_at') : null,
                 $contentType->table_name,
                 Auth::id(),
             ));
@@ -1843,7 +1843,7 @@ class ContentManagerController extends Controller
         unset($data['status']);
 
         // Without publish rights the entry keeps its current status (and publish date).
-        $statusKept = $status !== $entry->status && Gate::denies('content.publish', [$contentType]);
+        $statusKept = $status !== $entry->status && Gate::denies('entry.publish', [$contentType]);
         if ($statusKept) {
             $status = $entry->status;
         }
@@ -1907,7 +1907,7 @@ class ContentManagerController extends Controller
             $entryData = array_merge($entryData, app(EntryPublishing::class)->columnsFor(
                 $entry,
                 $status,
-                Gate::allows('content.publish', [$contentType]) ? $request->input('published_at') : null,
+                Gate::allows('entry.publish', [$contentType]) ? $request->input('published_at') : null,
                 $contentType->table_name,
                 Auth::id(),
             ));

@@ -265,8 +265,9 @@ class RolePermissionSeeder extends Seeder
             }
         }
 
+        // The module.action permissions and the roles added in 2.1, reset to their defaults.
+        \App\Services\Access\DefaultRoles::install(reset: true);
+
         $this->command?->info('Roles and permissions seeded successfully!');
-    
-        app(\App\Services\Access\AccessService::class)->flush();
     }
 }

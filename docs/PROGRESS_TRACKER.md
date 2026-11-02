@@ -31,12 +31,12 @@ One place to see what is finished, what is next and what is waiting on someone. 
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 40 | 1 | 2 | 43 | 98% |
 | 1. Reliability | 57 | 2 | 2 | 61 | 97% |
-| 2. Roles and permissions 2.0 | 2 | 23 | 0 | 25 | 8% |
+| 2. Roles and permissions 2.0 | 4 | 21 | 0 | 25 | 16% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **99** | **46** | **4** | **149** | **68%** |
+| **All** | **101** | **44** | **4** | **149** | **70%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 262 passed, 0 failed |
+| Test suite | 265 passed, 0 failed |
 | Frontend assets (`public/build`) | Rebuilt on the branch (`034f00af`); rebuild after later frontend changes |
 
 ## Waiting on the owner
@@ -298,10 +298,10 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 2.1.1 | `PermissionRegistry` in code: modules × actions (`content.publish`, `media.edit_all` …), labels, and the map from legacy slugs | Plan §4 | ✅ Done | this commit | `App\\Services\\Access\\PermissionRegistry`: 18 modules (fonts separate from languages, so font rights don't grant language management), their actions and labels, and the map from all 65 old slugs; an old slug's check passes only on its main meaning |
-| 2.1.2 | Permissions table gets `module` and `action`; new slugs seeded next to the legacy ones; `RolePermissionSeeder` kept in step | Plan §10.1 | ⬜ To do | | |
-| 2.1.3 | `AccessService::allows()` with a per-user cache, invalidated by a version bump on any role, permission or assignment change; legacy and new slugs resolve to each other | Plan §3 | ✅ Done | this commit | `AccessService` builds each user's roles and permissions once (cached 10 minutes under a version number); roles, permissions and assignments flush it on change, as do migrations. `User::hasPermission()` and `hasRole()` use it for global checks, so old checks keep working and new code can ask for `content.publish`. Denials remove everything that satisfies the denied check; custom slugs still count as themselves. Tests: `AccessServiceTest` (5) |
-| 2.1.4 | The recommended roles and default matrix seeded (plan §6, decision A6) | A6 | ⬜ To do | | |
+| 2.1.1 | `PermissionRegistry` in code: modules × actions (`content.publish`, `media.edit_all` …), labels, and the map from legacy slugs | Plan §4 | ✅ Done | `97d7ae82` | `App\\Services\\Access\\PermissionRegistry`: 18 modules (fonts separate from languages, so font rights don't grant language management), their actions and labels, and the map from all 65 old slugs; an old slug's check passes only on its main meaning |
+| 2.1.2 | Permissions table gets `module` and `action`; new slugs seeded next to the legacy ones; `RolePermissionSeeder` kept in step | Plan §10.1 | ✅ Done | this commit | Migration `2026_11_03_100000` adds `module` and `action` to permissions and installs the 53 new permissions next to the old slugs; `RolePermissionSeeder` resets them too (`DefaultRoles::install`). Content policy gates renamed `entry.*` so they never clash with the `content.*` permissions. Applied locally |
+| 2.1.3 | `AccessService::allows()` with a per-user cache, invalidated by a version bump on any role, permission or assignment change; legacy and new slugs resolve to each other | Plan §3 | ✅ Done | `97d7ae82` | `AccessService` builds each user's roles and permissions once (cached 10 minutes under a version number); roles, permissions and assignments flush it on change, as do migrations. `User::hasPermission()` and `hasRole()` use it for global checks, so old checks keep working and new code can ask for `content.publish`. Denials remove everything that satisfies the denied check; custom slugs still count as themselves. Tests: `AccessServiceTest` (5) |
+| 2.1.4 | The recommended roles and default matrix seeded (plan §6, decision A6) | A6 | ✅ Done | this commit | Managing Editor, Section Editor, Reviewer, Translator, Researcher, Media Manager, SEO Manager and Viewer created with the plan's default permissions and ranks (`DefaultRoles`; `User::ROLE_RANKS` uses the same list). Existing roles move to the new names in 2.4. Tests: `DefaultRolesTest` (3) |
 
 ### 2.2 Policies
 
@@ -395,6 +395,7 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 2.1.2 and 2.1.4: permission modules in the database; recommended roles added. |
 | 2 Nov 2026 | 2.1.1 and 2.1.3: permission registry and cached access service. |
 | 3 Nov 2026 | Decisions A6–A8 recorded; Phase 2 split into steps. Phases 0 and 1 done except owner actions. |
 | 2 Nov 2026 | 0.5.7 Contributor check; Create screen hides Publish for non-publishers. |

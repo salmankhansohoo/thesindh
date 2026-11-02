@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Access\AccessService;
+use App\Services\Access\DefaultRoles;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\AccountStatus;
 use App\Enums\SuspendedContentVisibility;
@@ -287,14 +288,7 @@ class User extends Authenticatable implements Auditable
     /**
      * Rank of the built-in roles: lower is more powerful.
      */
-    public const ROLE_RANKS = [
-        'super-admin' => 1,
-        'admin' => 2,
-        'editor' => 3,
-        'author' => 4,
-        'contributor' => 5,
-        'subscriber' => 6,
-    ];
+    public const ROLE_RANKS = DefaultRoles::RANKS;
 
     /**
      * The one test for Super Admin: holding the active super-admin role.

@@ -33,9 +33,10 @@ class AuthorizationServiceProvider extends ServiceProvider
 
         Gate::policy(User::class, UserPolicy::class);
 
-        // Content entries are table rows, not models, so their abilities are named gates.
+        // Content entries are table rows, not models, so their abilities are named gates. They are
+        // "entry.*" so they never clash with the content.* permissions, which are gates of their own.
         foreach (['create', 'update', 'publish', 'delete', 'forceDelete', 'updateSingle', 'manageCollection', 'manageTaxonomy'] as $ability) {
-            Gate::define("content.{$ability}", [ContentEntryPolicy::class, $ability]);
+            Gate::define("entry.{$ability}", [ContentEntryPolicy::class, $ability]);
         }
 
         // Define a gate for checking permissions

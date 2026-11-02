@@ -51,14 +51,14 @@ class ContentAuthorizationTest extends TestCase
             $gate = Gate::forUser($user);
 
             expect([
-                $gate->allows('content.create', [$type]),
-                $gate->allows('content.publish', [$type]),
-                $gate->allows('content.update', [$type, $own]),
-                $gate->allows('content.update', [$type, $other]),
-                $gate->allows('content.update', [$type, $ownDraft]),
-                $gate->allows('content.delete', [$type, $own]),
-                $gate->allows('content.delete', [$type, $other]),
-                $gate->allows('content.forceDelete', [$type]),
+                $gate->allows('entry.create', [$type]),
+                $gate->allows('entry.publish', [$type]),
+                $gate->allows('entry.update', [$type, $own]),
+                $gate->allows('entry.update', [$type, $other]),
+                $gate->allows('entry.update', [$type, $ownDraft]),
+                $gate->allows('entry.delete', [$type, $own]),
+                $gate->allows('entry.delete', [$type, $other]),
+                $gate->allows('entry.forceDelete', [$type]),
             ])->toBe($abilities, "Unexpected abilities for {$role}");
         }
     }

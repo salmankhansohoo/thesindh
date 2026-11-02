@@ -19,6 +19,8 @@ class Permission extends Model implements Auditable
         'group',
         'is_active',
         'sort_order',
+        'module',
+        'action',
     ];
 
     protected $casts = [
