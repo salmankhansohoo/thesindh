@@ -30,13 +30,13 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 36 | 5 | 2 | 43 | 88% |
-| 1. Reliability | 31 | 28 | 2 | 61 | 53% |
+| 1. Reliability | 32 | 27 | 2 | 61 | 54% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **67** | **59** | **4** | **130** | **53%** |
+| **All** | **68** | **58** | **4** | **130** | **54%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -242,15 +242,15 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.7.1 | Warn before leaving the editor with unsaved changes | U-03 | ✅ Done | `09acbfa2` | `useUnsavedChangesGuard` on Create and Edit: app dialog for in-app links, browser prompt on close or reload; saves never interrupted; text in en, sd, ur, ar. Checked in the browser: untouched form leaves freely, edited form asks, Stay keeps the text, Leave navigates, Save goes through |
 | 1.7.2 | One global flash and toast system | M-21 | ✅ Done | `49bb8e3a` | `FlashToasts` in the admin shell shows every `success` / `error` / `info` message; if the page already showed its own toast for that request, the server's is skipped. `info` added to the shared flash. Checked in the browser: font scan shows the server's message once; saving an entry shows one toast |
 | 1.7.3 | Replace `alert()` / `confirm()` with the app's dialogs; no raw exception text shown to authors | M-21 | ✅ Done | `49bb8e3a` | 24 native calls replaced: confirms and prompts use one shared dialog (`confirmDialog()` / `promptDialog()`), alerts became toasts; 0 left. Roles page's double confirmation removed. `failureMessage()` logs unexpected errors and shows a plain message (content, content types, media, page builder); validation and permission errors still reach the user. Strings in en, sd, ur, ar. Tests: `AuthorFeedbackTest` (3); checked in the browser (delete confirm and cancel, add-file-type prompt) |
-| 1.7.4 | Plain-language sidebar labels | UI plan | ✅ Done | this commit | Content lists each type by name (Posts, History, Culture, Geography); "Content types", "People and access", "Roles", "Web addresses"; sidebar keys now resolve under `admin.navigation.*`, with en, sd, ur, ar labels |
-| 1.7.5 | Hide technical controls from non-admins | UI plan | ✅ Done | this commit | "View Content Type" and the type kind show only with `manage-content-types` (list, single page, create, edit). Checked as the seeded author and as Super Admin |
-| 1.7.6 | "New article" shortcut | UI plan | ✅ Done | this commit | First sidebar item, opens the blog editor; shown with `create-posts` |
+| 1.7.4 | Plain-language sidebar labels | UI plan | ✅ Done | `ef72693e` | Content lists each type by name (Posts, History, Culture, Geography); "Content types", "People and access", "Roles", "Web addresses"; sidebar keys now resolve under `admin.navigation.*`, with en, sd, ur, ar labels |
+| 1.7.5 | Hide technical controls from non-admins | UI plan | ✅ Done | `ef72693e` | "View Content Type" and the type kind show only with `manage-content-types` (list, single page, create, edit). Checked as the seeded author and as Super Admin |
+| 1.7.6 | "New article" shortcut | UI plan | ✅ Done | `ef72693e` | First sidebar item, opens the blog editor; shown with `create-posts` |
 
 ### 1.8 Remaining validation and security
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 1.8.1 | Comments only on existing, public entries that allow comments | M-06 | ⬜ To do | | |
+| 1.8.1 | Comments only on existing, public entries that allow comments | M-06 | ✅ Done | `177308f2` | Comments API accepts and lists comments only for entries visitors can see (`PublicEntryVisibility`) and where comments are on; otherwise 404 or 403 with a plain message (en, sd). Tests: `CommentTargetTest` (4); checked with curl on the local app (draft 404, published 201) |
 | 1.8.2 | Remaining public API input validation | M-07 | ⬜ To do | | Paging bounds already done in 0.3 |
 | 1.8.3 | Save translations when an entry is first created | M-11 | ⬜ To do | | |
 | 1.8.4 | Private chat channels (register `routes/channels.php`) | M-12 | ⬜ To do | | |
@@ -343,6 +343,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 1.8.1 comment targets validated (M-06). |
 | 2 Nov 2026 | 1.7.4–1.7.6 plain sidebar, technical controls hidden from authors, "New article"; milestone 1.7 complete. |
 | 2 Nov 2026 | 1.7.2 global toasts and 1.7.3 dialogs replacing alert/confirm done. |
 | 2 Nov 2026 | 1.7.1 unsaved-changes warning done. |
