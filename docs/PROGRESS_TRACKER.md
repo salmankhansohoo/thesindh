@@ -30,13 +30,13 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 37 | 4 | 2 | 43 | 90% |
-| 1. Reliability | 49 | 10 | 2 | 61 | 83% |
+| 1. Reliability | 50 | 9 | 2 | 61 | 85% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **86** | **40** | **4** | **130** | **68%** |
+| **All** | **87** | **39** | **4** | **130** | **69%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 252 passed, 0 failed |
+| Test suite | 255 passed, 0 failed |
 | Frontend assets (`public/build`) | Not rebuilt yet. The JavaScript changes from 0.5, 1.2, 1.3 and 1.6 reach the browser after the next build. |
 
 ## Waiting on the owner
@@ -140,7 +140,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0.6.2 | Users can only manage lower-ranked users; the last Super Admin is protected | S-02 | ✅ Done | `acfd0777` | |
 | 0.6.3 | Roles validated against `cms_roles`; no granting more than you hold | S-05 | ✅ Done | `acfd0777` | Also fixed the "Undefined array key team_id" crash |
 | 0.6.4 | The same global role can't be stored twice | S-06 | ✅ Done | `acfd0777` | `UserRoleSafetyTest` (13) |
-| 0.6.5 | `SystemUpdateController` still checks `id === 1` | S-07 | ✅ Done | this commit | `SystemUpdateController` now uses `isSuperAdmin()` |
+| 0.6.5 | `SystemUpdateController` still checks `id === 1` | S-07 | ✅ Done | `7540fc96` | `SystemUpdateController` now uses `isSuperAdmin()` |
 
 ### 0.7 Chat
 
@@ -216,7 +216,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.4.1 | Queue runs every minute in short batches; daily housekeeping | L-02 | ✅ Done | `85964638` | `ScheduleTest` |
 | 1.4.2 | Scheduled publishing works without a task | L-02 | ✅ Done | `85964638` | Future entries stay hidden until their time |
 | 1.4.3 | Hostinger cron entry for `schedule:run` | L-02 | ⏸️ Owner | | Action A1; until then queued work never runs |
-| 1.4.4 | Super Admin screen to review and delete audit log, login history and AI activity (by age or by record); nothing is deleted automatically | L-02 | ⬜ To do | | Decision A2 (2 Nov) |
+| 1.4.4 | Super Admin screen to review and delete audit log, login history and AI activity (by age or by record); nothing is deleted automatically | L-02 | ✅ Done | this commit | Super Admins get "Delete old entries" (older than N days) and per-entry delete on Audit Logs and Login History; the AI activity "Clear" is Super Admin only too. Nothing is deleted automatically; each deletion is written to the app log. Tests: `LogCleanupTest` (3); both pages render |
 
 ### 1.5 SEO
 
@@ -273,11 +273,11 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 1.10.1 | Require a recent backup (or take one) before "Run updates" and seeder resets | N-02 | ✅ Done | this commit | Updates and seeder runs need a successful backup from the last 60 minutes (`BACKUP_BEFORE_UPDATE_MINUTES`); otherwise a database backup is taken first, and nothing runs if it fails |
+| 1.10.1 | Require a recent backup (or take one) before "Run updates" and seeder resets | N-02 | ✅ Done | `7540fc96` | Updates and seeder runs need a successful backup from the last 60 minutes (`BACKUP_BEFORE_UPDATE_MINUTES`); otherwise a database backup is taken first, and nothing runs if it fails |
 | 1.10.2 | Audit entry for each run (who, what, result) | N-02 | ✅ Done | `31998686` | Delivered by the adopted Database Updates work: `system_update_runs` records who, what was applied, result and output |
-| 1.10.3 | Generic error text on screen, details in the log | N-02 | ✅ Done | this commit | Failures show a plain message and go to the log; only actionable reasons (another update running, no backup) are shown as is (`UpdateBlocked`) |
-| 1.10.4 | Mark seeder resets "Super Admin only, after backup" | N-02 | ✅ Done | this commit | Reset dialog and run button say: Super Admins only, backup first |
-| 1.10.5 | Let `System/Updates` use the global flash toasts (drop its own flash effect and the `PAGES_WITH_OWN_FLASH` entry) | M-21 | ✅ Done | this commit | The page uses the global toasts; `PAGES_WITH_OWN_FLASH` removed |
+| 1.10.3 | Generic error text on screen, details in the log | N-02 | ✅ Done | `7540fc96` | Failures show a plain message and go to the log; only actionable reasons (another update running, no backup) are shown as is (`UpdateBlocked`) |
+| 1.10.4 | Mark seeder resets "Super Admin only, after backup" | N-02 | ✅ Done | `7540fc96` | Reset dialog and run button say: Super Admins only, backup first |
+| 1.10.5 | Let `System/Updates` use the global flash toasts (drop its own flash effect and the `PAGES_WITH_OWN_FLASH` entry) | M-21 | ✅ Done | `7540fc96` | The page uses the global toasts; `PAGES_WITH_OWN_FLASH` removed |
 
 ### 1.11 Bugs reported during the work
 
@@ -343,6 +343,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 1.4.4 Super Admin log clean-up done. |
 | 2 Nov 2026 | Database Updates work from 31 Oct adopted (owner's choice); milestone 1.10 done; 0.6.5 done. |
 | 2 Nov 2026 | Milestone 1.9 done: backups to this server, Google Drive and S3, with a Backup screen and a daily schedule. |
 | 2 Nov 2026 | 1.8.9 sign-ups get no role until approved (F6); milestone 1.8 complete. |

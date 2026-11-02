@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FileText, Clock, User, Eye, Search } from 'lucide-react';
 import { useTranslation } from '@/contexts/LanguageContext';
+import { DeleteLogEntryButton, LogCleanupButton } from '@/components/log-cleanup';
 import { type BreadcrumbItem } from '@/types';
 
 interface AuditItem {
@@ -143,6 +144,7 @@ export default function AuditLogs({ audits, auth }: Props) {
                     <SelectItem value="restored">Restored</SelectItem>
                   </SelectContent>
                 </Select>
+                <LogCleanupButton log="audit" />
               </div>
             </div>
           </CardHeader>
@@ -213,6 +215,7 @@ export default function AuditLogs({ audits, auth }: Props) {
                       )}
                     </div>
                   </div>
+                  <DeleteLogEntryButton log="audit" id={audit.id} />
                 </div>
               ))}
 

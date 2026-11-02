@@ -363,4 +363,10 @@ return [
         'delete_title' => 'Delete this backup?',
         'delete_help' => 'This can\'t be undone.',
     ],
+    'logs' => [
+        'cleanup_title' => 'Delete old entries',
+        'cleanup_help' => 'Entries older than this many days are deleted for good. Newer entries are kept.',
+        'days' => 'Days',
+        'delete_entry' => 'Delete this entry for good?',
+    ],
 ];

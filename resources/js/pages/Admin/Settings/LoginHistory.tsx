@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Calendar, Clock, Globe, MapPin, Monitor, Smartphone, User, AlertCircle, CheckCircle } from 'lucide-react';
 import { useTranslation } from '@/contexts/LanguageContext';
+import { DeleteLogEntryButton, LogCleanupButton } from '@/components/log-cleanup';
 import { type BreadcrumbItem } from '@/types';
 
 interface DeviceInfo {
@@ -141,6 +142,7 @@ export default function LoginHistory({ loginHistory, auth }: Props) {
                     <SelectItem value="failed">Failed</SelectItem>
                   </SelectContent>
                 </Select>
+                <LogCleanupButton log="login" />
               </div>
             </div>
           </CardHeader>
@@ -203,6 +205,7 @@ export default function LoginHistory({ loginHistory, auth }: Props) {
                           </span>
                         </div>
                       </div>
+                      <DeleteLogEntryButton log="login" id={item.id} />
                     </div>
                   </div>
                 );

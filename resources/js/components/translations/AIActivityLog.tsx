@@ -9,6 +9,7 @@ import {
     Clock, Loader2, Bot, Languages
 } from 'lucide-react';
 import { useConfirmDialog } from '@/components/confirm-dialog';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useTranslation } from '@/contexts/LanguageContext';
 
 interface Activity {
@@ -52,6 +53,7 @@ const PROVIDER_COLORS: Record<string, string> = {
 export default function AIActivityLog({ pollInterval = 4000 }: Props) {
     const { t } = useTranslation();
     const { confirm: confirmDialog } = useConfirmDialog();
+    const { isSuperAdmin } = usePermissions();
     const [activities, setActivities] = useState<Activity[]>([]);
     const [stats, setStats] = useState<Stats>({ total: 0, completed: 0, failed: 0, processing: 0 });
     const [loading, setLoading] = useState(true);
@@ -139,16 +141,19 @@ export default function AIActivityLog({ pollInterval = 4000 }: Props) {
                             <RefreshCw className="h-3 w-3" />
                         </Button>
 
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className="rounded-full text-red-600 hover:bg-red-50 border-red-200"
-                            onClick={() => clearActivities('all')}
-                            disabled={clearing}
-                        >
-                            {clearing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
-                            <span className="ml-1">Clear</span>
-                        </Button>
+                        {/* Logs are kept until a Super Admin removes them. */}
+                        {isSuperAdmin && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="rounded-full text-red-600 hover:bg-red-50 border-red-200"
+                                onClick={() => clearActivities('all')}
+                                disabled={clearing}
+                            >
+                                {clearing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+                                <span className="ms-1">{t('admin.dialogs.clear', 'Clear')}</span>
+                            </Button>
+                        )}
                     </div>
                 </div>
             </CardHeader>

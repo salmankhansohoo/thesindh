@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminAuditController;
+use App\Http\Controllers\Admin\LogCleanupController;
 use App\Http\Controllers\Admin\AdminBackupController;
 use App\Http\Controllers\Admin\AdminChatController;
 use App\Http\Controllers\Admin\CommentController;
@@ -257,6 +258,9 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
             Route::post('security', [AdminSettingController::class, 'updateSecurity'])->name('security.update');
             Route::get('login-history', [AdminLoginHistoryController::class, 'index'])->name('login-history');
             Route::get('audit-logs', [AdminAuditController::class, 'index'])->name('audit-logs');
+            // Super Admin clean-up of audit, login and AI activity logs (log: audit, login, ai)
+            Route::delete('logs/{log}', [LogCleanupController::class, 'purge'])->name('logs.purge');
+            Route::delete('logs/{log}/{id}', [LogCleanupController::class, 'destroy'])->whereNumber('id')->name('logs.destroy');
             Route::get('personalisation', [AdminPersonalisationController::class, 'index'])->name('personalisation');
             Route::post('personalisation', [AdminPersonalisationController::class, 'store'])->name('personalisation.store');
             Route::post('personalisation/upload', [AdminPersonalisationController::class, 'upload'])->name('personalisation.upload');

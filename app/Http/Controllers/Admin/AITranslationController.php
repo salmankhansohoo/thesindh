@@ -293,6 +293,9 @@ class AITranslationController extends Controller
 
     public function clearActivities(Request $request): \Illuminate\Http\JsonResponse
     {
+        // Logs are kept until a Super Admin removes them (owner decision A2).
+        abort_unless($request->user()?->isSuperAdmin(), 403, 'Only a Super Admin can clear the activity log.');
+
         $data = $request->validate([
             'status' => 'nullable|string|in:completed,failed,all',
         ]);
