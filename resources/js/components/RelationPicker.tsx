@@ -1,4 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import { toast } from 'sonner';
+import { useTranslation } from '@/contexts/LanguageContext';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -50,6 +53,7 @@ export default function RelationPicker({
   const [availableContent, setAvailableContent] = useState<RelatedContent[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(false);
+  const { t } = useTranslation();
 
   const selectedContent = multiple
     ? (Array.isArray(value) ? value : [])
@@ -61,19 +65,16 @@ export default function RelationPicker({
     }
   }, [isDialogOpen, targetContentType]);
 
-  const fetchAvailableContent = async () => {
+  // Published entries of the target type, scheduled ones included (marked), searched on the server.
+  const fetchAvailableContent = async (term = searchTerm) => {
     setLoading(true);
     try {
-      // This would make an API call to fetch available content
-      // For now, using mock data
-      const mockData: RelatedContent[] = [
-        { id: 1, [displayField]: `Sample ${targetContentType} 1`, status: 'published' },
-        { id: 2, [displayField]: `Sample ${targetContentType} 2`, status: 'published' },
-        { id: 3, [displayField]: `Sample ${targetContentType} 3`, status: 'draft' },
-      ];
-      setAvailableContent(mockData);
-    } catch (error) {
-      console.error('Failed to fetch content:', error);
+      const { data } = await axios.get(route('api.relations.search', targetContentType), {
+        params: { search: term, per_page: 50 },
+      });
+      setAvailableContent(data.data ?? []);
+    } catch {
+      toast.error(t('admin.relations.load_failed', 'Could not load the entries. Try again.'));
     } finally {
       setLoading(false);
     }
@@ -108,12 +109,15 @@ export default function RelationPicker({
     }
   };
 
-  const filteredContent = availableContent.filter(content => {
-    const fieldValue = content[displayField];
-    return fieldValue ?
-      String(fieldValue).toLowerCase().includes(searchTerm.toLowerCase()) :
-      false;
-  });
+  // Search again a moment after typing stops.
+  useEffect(() => {
+    if (!isDialogOpen) return;
+    const timer = window.setTimeout(() => fetchAvailableContent(searchTerm), 300);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchTerm]);
+
+  const filteredContent = availableContent;
 
   const isSelected = (contentId: number) => {
     return selectedContent.some(c => c.id === contentId);
@@ -209,9 +213,13 @@ export default function RelationPicker({
                           {content[displayField] || `Item ${content.id}`}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={content.status === 'published' ? 'default' : 'secondary'}>
-                            {content.status || 'unknown'}
-                          </Badge>
+                          {content.scheduled ? (
+                            <Badge variant="outline" className="border-amber-300 text-amber-700 dark:text-amber-400">
+                              {t('admin.relations.scheduled', 'Scheduled')}
+                            </Badge>
+                          ) : (
+                            <Badge variant="default">{t('admin.relations.published', 'Published')}</Badge>
+                          )}
                         </TableCell>
                         <TableCell>{content.id}</TableCell>
                         <TableCell>

@@ -45,6 +45,28 @@ class ContentApiController extends Controller
      * Publicly visible entries of a type, limited to its public columns.
      */
     /**
+     * Entries an editor can link to from a relation field: published and not trashed, including
+     * scheduled ones (owner decision, 2 Nov). Public pages still hide those until their date.
+     */
+    protected function linkableEntries(string $table): Builder
+    {
+        $query = DB::table($table)->where("{$table}.status", 'published');
+
+        if (TableSchema::hasColumn($table, 'deleted_at')) {
+            $query->whereNull("{$table}.deleted_at");
+        }
+
+        return $query;
+    }
+
+    protected function markScheduled(object $entry): object
+    {
+        $entry->scheduled = ! empty($entry->published_at) && \Illuminate\Support\Carbon::parse($entry->published_at)->isFuture();
+
+        return $entry;
+    }
+
+    /**
      * 1–100 entries per page (0, negative or non-numeric values can't reach the paginator).
      */
     protected function perPage(Request $request, int $default): int
@@ -391,10 +413,10 @@ class ContentApiController extends Controller
             ]);
         }
 
-        $query = $this->applyPublicEntryFilters(DB::table($tableName), $tableName)
-            ->orderBy('created_at', 'desc');
+        $query = $this->linkableEntries($tableName)->orderBy('created_at', 'desc');
 
         $entries = $query->paginate($perPage);
+        $entries->getCollection()->transform(fn ($entry) => $this->markScheduled($entry));
 
         return response()->json([
             'data' => $entries->items(),
@@ -432,8 +454,7 @@ class ContentApiController extends Controller
             ]);
         }
 
-        $query = $this->applyPublicEntryFilters(DB::table($tableName), $tableName)
-            ->orderBy('created_at', 'desc');
+        $query = $this->linkableEntries($tableName)->orderBy('created_at', 'desc');
 
         // Search the usual label columns this table has
         $columns = array_values(array_filter(['title', 'name', 'slug'], fn (string $column) => TableSchema::hasColumn($tableName, $column)));
@@ -446,6 +467,7 @@ class ContentApiController extends Controller
         }
 
         $entries = $query->paginate($perPage);
+        $entries->getCollection()->transform(fn ($entry) => $this->markScheduled($entry));
 
         return response()->json([
             'data' => $entries->items(),

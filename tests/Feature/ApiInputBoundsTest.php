@@ -47,4 +47,19 @@ class ApiInputBoundsTest extends TestCase
             ->assertJsonPath('meta.query', str_repeat('a', 200));
         $this->getJson('/api/content/history?search='.str_repeat('b', 5000))->assertOk();
     }
+
+    /** Owner decision 2 Nov (0.3.5): editors can link to scheduled entries; drafts and trash stay out. */
+    public function test_relation_pickers_offer_scheduled_entries_marked_as_such(): void
+    {
+        $this->createEntry('history', ['title' => 'Live now']);
+        $this->createEntry('history', ['title' => 'Next week', 'published_at' => now()->addWeek()]);
+        $this->createEntry('history', ['title' => 'A draft', 'status' => 'draft', 'published_at' => null]);
+        $this->createEntry('history', ['title' => 'Binned', 'deleted_at' => now()]);
+
+        $entries = collect($this->actingAs($this->userWithRole('editor'))->getJson('/api/relations/history/search')->assertOk()->json('data'))
+            ->mapWithKeys(fn ($entry) => [$entry['title'] => $entry['scheduled']]);
+
+        expect($entries->sortKeys()->all())->toBe(['Live now' => false, 'Next week' => true]);
+        $this->get('/history')->assertDontSee('Next week');
+    }
 }

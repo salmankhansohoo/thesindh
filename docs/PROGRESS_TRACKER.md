@@ -29,14 +29,14 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
-| 0. Stabilise and secure | 37 | 4 | 2 | 43 | 90% |
+| 0. Stabilise and secure | 38 | 3 | 2 | 43 | 93% |
 | 1. Reliability | 50 | 9 | 2 | 61 | 85% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **87** | **39** | **4** | **130** | **69%** |
+| **All** | **88** | **38** | **4** | **130** | **70%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 255 passed, 0 failed |
+| Test suite | 256 passed, 0 failed |
 | Frontend assets (`public/build`) | Not rebuilt yet. The JavaScript changes from 0.5, 1.2, 1.3 and 1.6 reach the browser after the next build. |
 
 ## Waiting on the owner
@@ -109,7 +109,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0.3.2 | Used by collection pages, blog, dynamic entries, home page, next/previous and related links, sitemaps, public API | S-04 | ✅ Done | `28d59c96` | Two older copies of the rule removed |
 | 0.3.3 | Public API: fixed column list, `is_api_enabled` checked, sorting limited, paging bounds | S-04, M-07 | ✅ Done | `28d59c96` | |
 | 0.3.4 | Unreachable API routes and slug lookup fixed | S-04 | ✅ Done | `28d59c96` | `PublicVisibilityTest` (11); checked with temporary live, trashed and scheduled entries |
-| 0.3.5 | Admin relation pickers also offer scheduled entries, marked as scheduled; public pages still hide them | S-04 | ⬜ To do | | Decision 2 Nov |
+| 0.3.5 | Admin relation pickers also offer scheduled entries, marked as scheduled; public pages still hide them | S-04 | ✅ Done | this commit | Relation endpoints return published entries including scheduled ones (`scheduled: true`), never drafts or trash; public pages still hide scheduled entries. Extra fix: the relation picker showed three hard-coded sample entries; it now loads and searches real entries (marked Published or Scheduled). Test added to `ApiInputBoundsTest` |
 
 ### 0.4 Media
 
@@ -216,7 +216,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.4.1 | Queue runs every minute in short batches; daily housekeeping | L-02 | ✅ Done | `85964638` | `ScheduleTest` |
 | 1.4.2 | Scheduled publishing works without a task | L-02 | ✅ Done | `85964638` | Future entries stay hidden until their time |
 | 1.4.3 | Hostinger cron entry for `schedule:run` | L-02 | ⏸️ Owner | | Action A1; until then queued work never runs |
-| 1.4.4 | Super Admin screen to review and delete audit log, login history and AI activity (by age or by record); nothing is deleted automatically | L-02 | ✅ Done | this commit | Super Admins get "Delete old entries" (older than N days) and per-entry delete on Audit Logs and Login History; the AI activity "Clear" is Super Admin only too. Nothing is deleted automatically; each deletion is written to the app log. Tests: `LogCleanupTest` (3); both pages render |
+| 1.4.4 | Super Admin screen to review and delete audit log, login history and AI activity (by age or by record); nothing is deleted automatically | L-02 | ✅ Done | `a1a768a5` | Super Admins get "Delete old entries" (older than N days) and per-entry delete on Audit Logs and Login History; the AI activity "Clear" is Super Admin only too. Nothing is deleted automatically; each deletion is written to the app log. Tests: `LogCleanupTest` (3); both pages render |
 
 ### 1.5 SEO
 
@@ -343,6 +343,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 0.3.5 scheduled entries in relation pickers; picker connected to real data. |
 | 2 Nov 2026 | 1.4.4 Super Admin log clean-up done. |
 | 2 Nov 2026 | Database Updates work from 31 Oct adopted (owner's choice); milestone 1.10 done; 0.6.5 done. |
 | 2 Nov 2026 | Milestone 1.9 done: backups to this server, Google Drive and S3, with a Backup screen and a daily schedule. |

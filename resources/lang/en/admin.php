@@ -369,4 +369,9 @@ return [
         'days' => 'Days',
         'delete_entry' => 'Delete this entry for good?',
     ],
+    'relations' => [
+        'load_failed' => 'Could not load the entries. Try again.',
+        'scheduled' => 'Scheduled',
+        'published' => 'Published',
+    ],
 ];
