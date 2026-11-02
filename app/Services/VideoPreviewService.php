@@ -15,7 +15,7 @@ class VideoPreviewService
     public function generatePreview(Media $media, string $timeOffset = '00:00:05'): ?string
     {
         try {
-            $videoPath = Storage::disk('public')->path($media->file_path);
+            $videoPath = Storage::disk($media->storage_disk ?: 'public')->path((string) $media->path);
             
             if (!file_exists($videoPath)) {
                 Log::error("Video file not found: {$videoPath}");
@@ -31,7 +31,9 @@ class VideoPreviewService
             $previewPath = Storage::disk('public')->path($previewDir . '/' . $previewFilename);
 
             // FFmpeg command to extract frame at specified time
-            $command = ['ffmpeg', '-i', $videoPath, '-ss', (string) $timeOffset, '-vframes', '1', '-q:v', '2', '-y', $previewPath];
+            // Uploads may be crafted playlists (HLS, concat) that point ffmpeg at URLs or other local files:
+            // only plain local files may be opened, and ffmpeg never waits for input.
+            $command = ['ffmpeg', '-nostdin', '-protocol_whitelist', 'file', '-i', $videoPath, '-ss', (string) $timeOffset, '-vframes', '1', '-q:v', '2', '-y', $previewPath];
 
             $process = Process::timeout(120)->run($command);
             $returnCode = $process->exitCode();
@@ -90,14 +92,14 @@ class VideoPreviewService
     public function getVideoInfo(Media $media): ?array
     {
         try {
-            $videoPath = Storage::disk('public')->path($media->file_path);
+            $videoPath = Storage::disk($media->storage_disk ?: 'public')->path((string) $media->path);
             
             if (!file_exists($videoPath)) {
                 return null;
             }
 
             $output = Process::timeout(60)
-                ->run(['ffprobe', '-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', $videoPath])
+                ->run(['ffprobe', '-v', 'quiet', '-protocol_whitelist', 'file', '-print_format', 'json', '-show_format', '-show_streams', $videoPath])
                 ->output();
             $info = json_decode($output, true);
 

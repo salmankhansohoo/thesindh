@@ -30,13 +30,13 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 36 | 5 | 2 | 43 | 88% |
-| 1. Reliability | 37 | 22 | 2 | 61 | 63% |
+| 1. Reliability | 38 | 21 | 2 | 61 | 64% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **73** | **53** | **4** | **130** | **58%** |
+| **All** | **74** | **52** | **4** | **130** | **59%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 237 passed, 0 failed |
+| Test suite | 238 passed, 0 failed |
 | Frontend assets (`public/build`) | Not rebuilt yet. The JavaScript changes from 0.5, 1.2, 1.3 and 1.6 reach the browser after the next build. |
 
 ## Waiting on the owner
@@ -255,8 +255,8 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.8.3 | Save translations when an entry is first created | M-11 | ✅ Done | `212ec477` | Creating an entry now saves any `locale_translations` sent with it, using the same sync as update. The Create page itself still asks authors to add translations after the first save (locale tabs on Create come with the editor work in 4.3). Test: `TranslationsOnCreateTest` |
 | 1.8.4 | Private chat channels (register `routes/channels.php`) | M-12 | ✅ Done | `78bd08ef` | Visitor channels are named with a key derived from the app secret (`ChatConversation::broadcastChannelFor()`), not the sequential id; `routes/channels.php` is now loaded, and `admin.chat` allows Super Admins and staff with `manage-settings` (its old check called methods that don't exist). Extra fixes: `UserTyping` was missing its `PrivateChannel` import; `AdminAvailable` broadcast to a placeholder channel. The widgets use polling, so nothing subscribes yet. Tests: `ChatChannelsTest` (2) |
 | 1.8.5 | Coming-soon password hashed; constant-time token check | M-24 | ✅ Done | `bb278415` | Password stored with `Hash::make` and checked with `Hash::check`; the settings page no longer receives it (the field says a password is set). Access cookie compared with `hash_equals`. Migration `2026_11_02_100000` converts an existing encrypted password (applied locally; none was set). Tests: `ComingSoonPasswordTest` (3) |
-| 1.8.6 | Magic-link mail queued; same response whether or not the account exists | M-25 | ✅ Done | this commit | Magic-link mail is sent with `defer()` after the response, so known and unknown emails take the same time and get the same message; no queue worker needed. Test: `MagicLinkTimingTest` |
-| 1.8.7 | ffmpeg / fpcalc protocol whitelist and timeouts | M-29 | ⬜ To do | | |
+| 1.8.6 | Magic-link mail queued; same response whether or not the account exists | M-25 | ✅ Done | `70034090` | Magic-link mail is sent with `defer()` after the response, so known and unknown emails take the same time and get the same message; no queue worker needed. Test: `MagicLinkTimingTest` |
+| 1.8.7 | ffmpeg / fpcalc protocol whitelist and timeouts | M-29 | ✅ Done | this commit | ffmpeg and ffprobe run with `-protocol_whitelist file` (and ffmpeg with `-nostdin`), so a crafted playlist can't make them open URLs or other files; timeouts were already set. Extra fixes: the service read a `file_path` column that doesn't exist, so it pointed ffmpeg at the storage folder; it now uses `path` and the media's own disk. Two unused audio services with hard-coded Windows paths (one needing a package that isn't installed) removed. Test added to `VideoPreviewTest` |
 | 1.8.8 | AI provider URLs checked on every request; no redirects; no raw error bodies | M-05 | ⬜ To do | | |
 | 1.8.9 | Sign-ups get no role until an admin approves them | F6 | ⬜ To do | | Decision F6 (2 Nov). Found in 1.8.6: magic-link sign-up currently gives new accounts the Editor role |
 
@@ -343,6 +343,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 1.8.7 ffmpeg limited to local files; video preview path fixed (M-29). |
 | 2 Nov 2026 | 1.8.6 magic-link mail sent after the response (M-25). |
 | 2 Nov 2026 | 1.8.5 coming-soon password hashed (M-24). |
 | 2 Nov 2026 | 1.8.4 chat channels made private or unguessable (M-12). |
