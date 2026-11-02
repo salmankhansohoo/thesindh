@@ -169,7 +169,7 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         Route::resource('content-types', ContentTypeController::class);
         });
 
-        Route::middleware(['permission:content.view'])->group(function () {
+        Route::middleware(['permission:content.view', 'content-type.allocated'])->group(function () {
         // Content Manager main index route (no contentType parameter)
         Route::get('content-manager', [ContentManagerController::class, 'index'])->name('content-manager.index');
         // Add content manager API route

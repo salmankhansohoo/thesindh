@@ -5,6 +5,8 @@ namespace App\Services\Access;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use App\Models\ContentType;
 
 /**
  * Answers "may this user do X?" from one cached summary per user: their active roles and the new
@@ -20,7 +22,7 @@ class AccessService
 
     private const TTL_SECONDS = 600;
 
-    /** @var array<string, array{roles: list<string>, permissions: list<string>}> */
+    /** @var array<string, array{roles: list<string>, permissions: list<string>, allocations: array<string, array{allowed: list<int>|null, denied: list<int>|null}>}> */
     private array $memo = [];
 
     public function allows(User $user, string $permission): bool
@@ -37,6 +39,60 @@ class AccessService
         }
 
         return array_intersect(PermissionRegistry::satisfiedBy($permission), $summary['permissions']) !== [];
+    }
+
+    /**
+     * allows(), and the module is allocated to the user for this content type (roles plan §5.2).
+     * Without a content type it asks whether the user may use the module at all.
+     */
+    public function allowsIn(User $user, string $permission, ContentType|int|null $contentType = null): bool
+    {
+        if (! $this->allows($user, $permission)) {
+            return false;
+        }
+
+        $typeIds = $this->contentTypeIds($user, $this->moduleOf($permission));
+        $typeId = $contentType instanceof ContentType ? $contentType->getKey() : $contentType;
+
+        return $typeIds === null || ($typeId === null ? $typeIds !== [] : in_array($typeId, $typeIds, true));
+    }
+
+    /**
+     * Whether this content type is allocated to the user (anything done to a type's entries,
+     * categories or settings follows the content allocation).
+     */
+    public function mayUseContentType(User $user, ContentType|int $contentType): bool
+    {
+        $typeIds = $this->contentTypeIds($user);
+        $typeId = $contentType instanceof ContentType ? (int) $contentType->getKey() : $contentType;
+
+        return $typeIds === null || in_array($typeId, $typeIds, true);
+    }
+
+    /**
+     * The content types this user may use in a module: null when not limited, otherwise their ids.
+     *
+     * @return list<int>|null
+     */
+    public function contentTypeIds(User $user, string $module = 'content'): ?array
+    {
+        $summary = $this->summary($user);
+
+        if (in_array('super-admin', $summary['roles'], true)) {
+            return null;
+        }
+
+        $allocation = $summary['allocations'][$module] ?? ['allowed' => null, 'denied' => []];
+
+        if ($allocation['denied'] === null) {
+            return []; // the whole module is denied to this user
+        }
+
+        if ($allocation['allowed'] === null) {
+            return $allocation['denied'] === [] ? null : array_values(array_diff($this->allContentTypeIds(), $allocation['denied']));
+        }
+
+        return array_values(array_diff($allocation['allowed'], $allocation['denied']));
     }
 
     public function hasRole(User $user, string $slug): bool
@@ -128,6 +184,60 @@ class AccessService
         return [
             'roles' => $roles->values()->unique()->values()->all(),
             'permissions' => $permissions->diff($denied)->values()->all(),
+            'allocations' => $this->allocations($user, $roles->keys()->all(), $now),
         ];
+    }
+
+    /**
+     * Per module: the content type ids allowed (null = not limited) and denied (null = whole module).
+     * A role with no rows for a module is not limited in it; one row without a type allows all types.
+     *
+     * @param  list<int>  $roleIds
+     * @return array<string, array{allowed: list<int>|null, denied: list<int>|null}>
+     */
+    private function allocations(User $user, array $roleIds, $now): array
+    {
+        if (! Schema::hasTable('module_allocations')) {
+            return [];
+        }
+
+        $rows = DB::table('module_allocations')
+            ->where(fn ($q) => $q->where(fn ($r) => $r->where('subject_type', 'role')->whereIn('subject_id', $roleIds))
+                ->orWhere(fn ($u) => $u->where('subject_type', 'user')->where('subject_id', $user->getKey())))
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', $now))
+            ->get(['subject_type', 'subject_id', 'module', 'content_type_id', 'effect']);
+
+        $result = [];
+        foreach ($rows->groupBy('module') as $module => $moduleRows) {
+            $allows = $moduleRows->where('effect', 'allow');
+            $denies = $moduleRows->where('effect', 'deny');
+
+            // Limited only when every role the user holds is limited in this module.
+            $unlimitedRole = collect($roleIds)->contains(fn ($roleId) => ! $allows->where('subject_type', 'role')->where('subject_id', $roleId)->count()
+                || $allows->where('subject_type', 'role')->where('subject_id', $roleId)->whereNull('content_type_id')->count());
+            $userAll = $allows->where('subject_type', 'user')->whereNull('content_type_id')->count() > 0;
+
+            $result[$module] = [
+                'allowed' => ($unlimitedRole || $userAll) ? null : $allows->pluck('content_type_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all(),
+                'denied' => $denies->whereNull('content_type_id')->count() ? null : $denies->pluck('content_type_id')->map(fn ($id) => (int) $id)->unique()->values()->all(),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function allContentTypeIds(): array
+    {
+        return DB::table('content_types')->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    private function moduleOf(string $permission): string
+    {
+        $main = PermissionRegistry::satisfiedBy($permission)[0] ?? $permission;
+
+        return str_contains($main, '.') ? strstr($main, '.', true) : $main;
     }
 }

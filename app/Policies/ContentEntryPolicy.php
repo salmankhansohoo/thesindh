@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\ContentType;
 use App\Models\User;
+use App\Services\Access\AccessService;
 
 /**
  * Who may do what with content entries, in the permission names of App\Services\Access\PermissionRegistry
@@ -18,24 +19,33 @@ use App\Models\User;
  * | content.delete       | move to trash and restore: any entry with edit_all, else yours  |
  * | content.force_delete | delete permanently                                              |
  *
+ * Every check is limited to the content types allocated to the user (module allocation).
  * Entries are rows of a content table, so they arrive as plain objects with created_by and status.
  * The abilities are registered as "entry.*" gates (AuthorizationServiceProvider).
  */
 class ContentEntryPolicy
 {
+    /**
+     * Open this content type at all (its list, entries and settings), given module allocation.
+     */
+    public function view(User $user, ContentType $contentType): bool
+    {
+        return $this->can($user, $contentType, 'content.view');
+    }
+
     public function create(User $user, ContentType $contentType): bool
     {
-        return $user->hasPermission('content.create');
+        return $this->can($user, $contentType, 'content.create');
     }
 
     public function update(User $user, ContentType $contentType, object $entry): bool
     {
-        if ($user->hasPermission('content.edit_all')) {
+        if ($this->can($user, $contentType, 'content.edit_all')) {
             return true;
         }
 
         return $this->owns($user, $entry)
-            && ($user->hasPermission('content.edit_own') || ($user->hasPermission('content.create') && $this->isDraft($entry)));
+            && ($this->can($user, $contentType, 'content.edit_own') || ($this->can($user, $contentType, 'content.create') && $this->isDraft($entry)));
     }
 
     /**
@@ -43,7 +53,7 @@ class ContentEntryPolicy
      */
     public function publish(User $user, ContentType $contentType): bool
     {
-        return $user->hasPermission('content.publish');
+        return $this->can($user, $contentType, 'content.publish');
     }
 
     /**
@@ -51,17 +61,17 @@ class ContentEntryPolicy
      */
     public function delete(User $user, ContentType $contentType, object $entry): bool
     {
-        if ($user->hasPermission('content.edit_all') && $user->hasPermission('content.delete')) {
+        if ($this->can($user, $contentType, 'content.edit_all') && $this->can($user, $contentType, 'content.delete')) {
             return true;
         }
 
         return $this->owns($user, $entry)
-            && ($user->hasPermission('content.delete') || ($user->hasPermission('content.create') && $this->isDraft($entry)));
+            && ($this->can($user, $contentType, 'content.delete') || ($this->can($user, $contentType, 'content.create') && $this->isDraft($entry)));
     }
 
     public function forceDelete(User $user, ContentType $contentType): bool
     {
-        return $user->hasPermission('content.force_delete');
+        return $this->can($user, $contentType, 'content.force_delete');
     }
 
     /**
@@ -69,7 +79,7 @@ class ContentEntryPolicy
      */
     public function updateSingle(User $user, ContentType $contentType): bool
     {
-        return $user->hasPermission('content.edit_all');
+        return $this->can($user, $contentType, 'content.edit_all');
     }
 
     /**
@@ -77,7 +87,7 @@ class ContentEntryPolicy
      */
     public function manageCollection(User $user, ContentType $contentType): bool
     {
-        return $user->hasPermission('content_types.manage');
+        return $this->can($user, $contentType, 'content_types.manage');
     }
 
     /**
@@ -86,12 +96,22 @@ class ContentEntryPolicy
      */
     public function manageTaxonomy(User $user, ContentType $contentType, string $action, string $taxonomy): bool
     {
-        return $user->hasPermission(match ($action) {
+        return $this->can($user, $contentType, match ($action) {
             'view' => 'taxonomy.view',
             'create' => 'taxonomy.create',
             'edit' => 'taxonomy.edit_all',
             'delete' => 'taxonomy.delete',
         });
+    }
+
+    /**
+     * A permission, limited to the content types allocated to the user (roles plan §5).
+     */
+    private function can(User $user, ContentType $contentType, string $permission): bool
+    {
+        $access = app(AccessService::class);
+
+        return $access->allows($user, $permission) && $access->mayUseContentType($user, $contentType);
     }
 
     private function owns(User $user, object $entry): bool

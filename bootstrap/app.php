@@ -63,6 +63,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'resource.permission.advanced' => AdvancedResourcePermissionMiddleware::class,
             'lang' => LanguageMiddleware::class,
             'account.approved' => EnsureAccountApproved::class,
+            'content-type.allocated' => \App\Http\Middleware\EnsureContentTypeAllocated::class,
         ]);
     })
     ->withProviders([

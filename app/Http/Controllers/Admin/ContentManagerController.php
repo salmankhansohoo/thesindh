@@ -32,6 +32,16 @@ class ContentManagerController extends Controller
     /**
      * Stop with 403 unless the current user may do this (rules in ContentEntryPolicy).
      */
+    /**
+     * Only the content types allocated to the current user (module allocation; everyone else sees all).
+     */
+    private function allocatedTypes(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        $typeIds = app(\App\Services\Access\AccessService::class)->contentTypeIds(Auth::user());
+
+        return $typeIds === null ? $query : $query->whereIn('id', $typeIds);
+    }
+
     private function authorizeContent(string $ability, ContentType $contentType, mixed ...$arguments): void
     {
         Gate::authorize("entry.{$ability}", [$contentType, ...$arguments]);
@@ -62,12 +72,12 @@ class ContentManagerController extends Controller
         $search = $request->get('search', '');
 
         // Separate queries for collection and single types
-        $collectionQuery = ContentType::with(['createdBy', 'updatedBy'])
+        $collectionQuery = $this->allocatedTypes(ContentType::with(['createdBy', 'updatedBy'])
             ->where('kind', 'collection')
-            ->whereNull('deleted_at');
-        $singleQuery = ContentType::with(['createdBy', 'updatedBy'])
+            ->whereNull('deleted_at'));
+        $singleQuery = $this->allocatedTypes(ContentType::with(['createdBy', 'updatedBy'])
             ->where('kind', 'single')
-            ->whereNull('deleted_at');
+            ->whereNull('deleted_at'));
 
         if ($search) {
             $collectionQuery->where(function ($q) use ($search) {
@@ -2513,8 +2523,8 @@ class ContentManagerController extends Controller
     public function sidebarData(): JsonResponse
     {
         // Single query to get all content types with their relationships
-        $allContentTypes = ContentType::with(['createdBy', 'updatedBy', 'contentTypeFields'])
-            ->whereNull('deleted_at')
+        $allContentTypes = $this->allocatedTypes(ContentType::with(['createdBy', 'updatedBy', 'contentTypeFields'])
+            ->whereNull('deleted_at'))
             ->orderBy('order')
             ->orderBy('name')
             ->get();

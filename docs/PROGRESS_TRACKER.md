@@ -31,12 +31,12 @@ One place to see what is finished, what is next and what is waiting on someone. 
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
 | 1. Reliability | 57 | 2 | 2 | 61 | 97% |
-| 2. Roles and permissions 2.0 | 8 | 17 | 0 | 25 | 32% |
+| 2. Roles and permissions 2.0 | 11 | 14 | 0 | 25 | 44% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **106** | **39** | **4** | **149** | **73%** |
+| **All** | **109** | **36** | **4** | **149** | **75%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 267 passed, 0 failed |
+| Test suite | 270 passed, 0 failed |
 | Frontend assets (`public/build`) | Rebuilt on the branch (`034f00af`); rebuild after later frontend changes |
 
 ## Waiting on the owner
@@ -310,15 +310,15 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 | 2.2.1 | Entry policy on the new vocabulary (own / assigned / all, publish, schedule, delete, restore, force delete) | S-01 | ✅ Done | `821e386f` | `ContentEntryPolicy` now asks for `content.create`, `edit_own`, `edit_all`, `publish`, `delete`, `force_delete`, `content_types.manage` and `taxonomy.*`; the existing roles' old slugs resolve to these, so the role matrix test is unchanged and the added roles work too. `edit_assigned` waits for assignments (3.4) |
 | 2.2.2 | Policies for media, users, roles, taxonomy, comments and settings | Plan §10.2 | ✅ Done | `e4814cb6` | `MediaPolicy`: `media.edit_own` now means files you uploaded (new `media.created_by`, filled on upload; older files have no owner), `edit_all` any file. `RolePolicy::change` holds the escalation rules (Super Admin role, roles you hold, granting only what you hold). Comment moderation routes use `comments.manage`. Users already had `UserPolicy` (rank); taxonomy is in the entry policy; settings, languages and the rest keep their route checks, which now resolve through the registry. Test: `MediaPolicyTest` |
 | 2.2.3 | Per-row abilities on content lists (no actions shown that the server would refuse) | 0.5.6 | ✅ Done | `a9c3c03f` | Each list entry carries `can.update` and `can.delete` from the entry policy; Edit, Move to Trash and Restore are only offered where allowed. Test added to `ContentAuthorizationTest` |
-| 2.2.4 | Routes use `can:` and controllers `authorize()`; listings scoped with `visibleTo()` | Plan §10.4 | ✅ Done | this commit | All 45 route permission checks use the new names (`media.create`, `roles.manage`, `content.view` …), same behaviour; `access-admin` stays and means "may use any module". Controllers authorize per record where it matters (entries, media, roles, users). Listings stay visible to everyone with `content.view` (translators, reviewers and SEO need to see all); what each person may change is limited per entry (2.2.3), so no `visibleTo()` scope was added |
+| 2.2.4 | Routes use `can:` and controllers `authorize()`; listings scoped with `visibleTo()` | Plan §10.4 | ✅ Done | `5d9e3678` | All 45 route permission checks use the new names (`media.create`, `roles.manage`, `content.view` …), same behaviour; `access-admin` stays and means "may use any module". Controllers authorize per record where it matters (entries, media, roles, users). Listings stay visible to everyone with `content.view` (translators, reviewers and SEO need to see all); what each person may change is limited per entry (2.2.3), so no `visibleTo()` scope was added |
 
 ### 2.3 Module allocation
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 2.3.1 | `module_allocations` table (role or user, module, optional content type, allow or deny, expiry) | Plan §5 | ⬜ To do | | |
-| 2.3.2 | Allocation checked by `AccessService` (a Section Editor sees only their types, in the sidebar and by URL) | Plan §5.2 | ⬜ To do | | |
-| 2.3.3 | Convert each role's JSON `content_type_permissions` into allocations | Plan §4.4 | ⬜ To do | | 4 roles have them |
+| 2.3.1 | `module_allocations` table (role or user, module, optional content type, allow or deny, expiry) | Plan §5 | ✅ Done | this commit | `module_allocations` (role or user, module, optional content type, allow or deny, expiry) and `ModuleAllocation`; changes flush the access cache. Applied locally |
+| 2.3.2 | Allocation checked by `AccessService` (a Section Editor sees only their types, in the sidebar and by URL) | Plan §5.2 | ✅ Done | this commit | `AccessService::contentTypeIds()` / `mayUseContentType()`: a role with no rows is not limited; rows limit it to their types; user rows add types or deny them, with expiry. The content policy, a `content-type.allocated` middleware on every content-manager URL, the sidebar feed and the Content screen all follow it. Test: `ModuleAllocationTest` (3) |
+| 2.3.3 | Convert each role's JSON `content_type_permissions` into allocations | Plan §4.4 | ✅ Done | this commit | The migration turned the 4 roles' JSON (all `*`) into "all types" rows, so nobody's access changed; the JSON column is dropped in 2.4 |
 
 ### 2.4 Migration to the new permissions
 
@@ -395,6 +395,7 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | Milestone 2.3 done: module allocation. |
 | 2 Nov 2026 | 2.2.4 routes on the new permission names; milestone 2.2 complete. |
 | 2 Nov 2026 | 2.2.3 per-entry actions on content lists (also closes 0.5.6). |
 | 2 Nov 2026 | 2.2.2 media, role and comment policies on the new names. |

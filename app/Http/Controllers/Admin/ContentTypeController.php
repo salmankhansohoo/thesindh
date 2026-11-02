@@ -496,7 +496,11 @@ class ContentTypeController extends Controller
      */
     public function navigation()
     {
+        // The sidebar lists only the content types allocated to this user (module allocation).
+        $typeIds = app(\App\Services\Access\AccessService::class)->contentTypeIds(auth()->user());
+
         $contentTypes = ContentType::orderBy('order')
+            ->when($typeIds !== null, fn ($query) => $query->whereIn('id', $typeIds))
             ->orderBy('name')
             ->get()
             ->map(function ($contentType) {
