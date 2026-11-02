@@ -1,0 +1,1 @@
+import"./rolldown-runtime-BWaJ3C7D.js";import{i as e,t}from"./react-vendor-CAd5IbxH.js";e();var n=t(),r=({message:e,className:t=``})=>e?(0,n.jsx)(`p`,{className:`text-sm text-red-600 dark:text-red-400 ${t}`,children:e}):null;export{r as t};

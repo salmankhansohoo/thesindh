@@ -1,0 +1,1 @@
+import"./rolldown-runtime-BWaJ3C7D.js";import{i as e,t}from"./react-vendor-CAd5IbxH.js";e();var n=t();function r({className:e=``}){return(0,n.jsx)(`span`,{className:`absolute right-3 top-1/2 transform -translate-y-1/2 z-20`,children:(0,n.jsx)(`div`,{className:`animate-spin rounded-full h-4 w-4 border-b-2 border-primary ${e}`})})}export{r as t};
