@@ -1,3 +1,5 @@
+import { ConfirmDialogHost } from '@/components/confirm-dialog';
+import { FlashToasts } from '@/components/flash-toasts';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { SharedData } from '@/types';
 import { usePage } from '@inertiajs/react';
@@ -15,7 +17,9 @@ export function AppShell({ children, variant = 'header' }: AppShellProps) {
         return (
             <div className="flex min-h-screen w-full flex-col">
                 {children}
+                <ConfirmDialogHost />
                 <Toaster />
+                <FlashToasts />
             </div>
         );
     }
@@ -23,7 +27,9 @@ export function AppShell({ children, variant = 'header' }: AppShellProps) {
     return (
         <SidebarProvider defaultOpen={isOpen}>
             {children}
+            <ConfirmDialogHost />
             <Toaster />
+            <FlashToasts />
         </SidebarProvider>
     );
 }

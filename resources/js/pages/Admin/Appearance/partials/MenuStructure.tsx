@@ -7,6 +7,8 @@ import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/component
 import { Toggle } from '@/components/ui/toggle';
 import { router } from '@inertiajs/react';
 import MenuItemComponent from './MenuItem';
+import { useConfirmDialog } from '@/components/confirm-dialog';
+import { useTranslation } from '@/contexts/LanguageContext';
 
 // Using a more comprehensive MenuItem type, assuming MenuItemComponent.tsx has the superset.
 // This should align keyof MenuItem between the two files.
@@ -124,6 +126,8 @@ const DropIndicatorComponent: React.FC<DropIndicatorProps> = ({ level, onDrop, o
 
 
 export default function MenuStructure({ selectedMenu }: { selectedMenu: Menu | null }) {
+    const { t } = useTranslation();
+    const { confirm: confirmDialog } = useConfirmDialog();
     const [menuName, setMenuName] = useState(selectedMenu?.name || '');
     const [isDefault, setIsDefault] = useState(selectedMenu?.default || false);
     const [position, setPosition] = useState(selectedMenu?.position || 'header');
@@ -348,8 +352,8 @@ export default function MenuStructure({ selectedMenu }: { selectedMenu: Menu | n
         );
     }
 
-    function handleDeleteItem(itemId: number) {
-        if (!window.confirm('Are you sure you want to delete this menu item?')) return;
+    async function handleDeleteItem(itemId: number) {
+        if (!(await confirmDialog({ description: t('admin.dialogs.delete_menu_item', 'Delete this menu item?'), destructive: true }))) return;
         setDeletingItemId(itemId);
         router.delete(
             `/admin/menus/items/${itemId}`,

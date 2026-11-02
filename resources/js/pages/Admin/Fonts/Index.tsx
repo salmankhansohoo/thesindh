@@ -16,6 +16,7 @@ import axios from 'axios';
 import { FontFormat } from '@/enums';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { motion } from 'framer-motion';
+import { useConfirmDialog } from '@/components/confirm-dialog';
 
 // Font format constants - using centralized enum
 const FONT_FORMATS = {
@@ -83,6 +84,7 @@ interface ColumnVisibility {
 }
 
 export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }: Props) {
+    const { confirm: confirmDialog } = useConfirmDialog();
     const { t } = useTranslation();
     
     const breadcrumbs: BreadcrumbItem[] = [
@@ -383,8 +385,8 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
         }));
     };
 
-    const handleDelete = (font: Font) => {
-        if (window.confirm(`Are you sure you want to delete "${font.display_name}"?`)) {
+    const handleDelete = async (font: Font) => {
+        if (await confirmDialog({ description: t('admin.dialogs.delete_font', 'Delete ":name"?', { name: font.display_name }), destructive: true })) {
             setLoadingOperations(prev => ({ ...prev, [`delete-${font.id}`]: true }));
             router.delete(route('admin.fonts.destroy', font.id), {
                 onSuccess: () => {
@@ -420,7 +422,7 @@ export default function FontsIndex({ fonts, localFontFiles, systemFonts, auth }:
         setLoadingOperations(prev => ({ ...prev, 'scan-local': true }));
         router.post(route('admin.fonts.scan-local'), {}, {
             onSuccess: () => {
-                toast.success('Local fonts scanned successfully');
+                // The server's message says how many fonts were added (shown by FlashToasts).
                 setLoadingOperations(prev => ({ ...prev, 'scan-local': false }));
             },
             onError: () => {

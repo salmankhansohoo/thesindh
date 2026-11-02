@@ -7,6 +7,9 @@ import { Button } from '@/components/ui/button';
 import { type BreadcrumbItem, type User } from '@/types';
 import { Bot, Plus, Settings, Zap, ArrowLeft } from 'lucide-react';
 import { ProviderCard, type Provider } from './ProviderCard';
+import { useConfirmDialog } from '@/components/confirm-dialog';
+import { useTranslation } from '@/contexts/LanguageContext';
+import { toast } from 'sonner';
 
 interface Props {
     providers: Provider[];
@@ -23,6 +26,8 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 export default function AIProviders({ providers: initialProviders, customProviders: initialCustom, migrationRequired = false, auth }: Props) {
+    const { t } = useTranslation();
+    const { confirm: confirmDialog } = useConfirmDialog();
     const [providers, setProviders] = useState<Provider[]>(initialProviders);
     const [customProviders, setCustomProviders] = useState<Provider[]>(initialCustom);
     const [saving, setSaving] = useState<Record<string, boolean>>({});
@@ -77,12 +82,12 @@ export default function AIProviders({ providers: initialProviders, customProvide
     };
 
     const handleDeleteCustom = async (key: string) => {
-        if (!confirm('Remove this custom provider?')) return;
+        if (!(await confirmDialog({ description: t('admin.dialogs.remove_provider', 'Remove this custom provider?'), confirmLabel: t('admin.dialogs.remove', 'Remove'), destructive: true }))) return;
         try {
             await axios.delete(route('admin.settings.ai-providers.destroy', key));
             setCustomProviders(prev => prev.filter(p => p.key !== key));
         } catch {
-            alert('Failed to remove provider.');
+            toast.error(t('admin.dialogs.remove_provider_failed', 'Failed to remove provider.'));
         }
     };
 
@@ -101,7 +106,7 @@ export default function AIProviders({ providers: initialProviders, customProvide
             setCustomForm({ name: '', base_url: '', api_key: '', model: '' });
             setShowAddCustom(false);
         } catch (err: any) {
-            alert(err.response?.data?.message ?? 'Failed to add provider.');
+            toast.error(err.response?.data?.message ?? t('admin.dialogs.add_provider_failed', 'Failed to add provider.'));
         } finally {
             setAddingCustom(false);
         }

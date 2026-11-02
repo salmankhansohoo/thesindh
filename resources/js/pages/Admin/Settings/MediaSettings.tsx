@@ -16,6 +16,8 @@ import {
   Camera,
   Gauge
 } from 'lucide-react';
+import { useConfirmDialog } from '@/components/confirm-dialog';
+import { useTranslation } from '@/contexts/LanguageContext';
 
 interface MediaSettingsProps {
   uploadSettings: {
@@ -39,6 +41,8 @@ interface MediaSettingsProps {
 }
 
 export default function MediaSettings({ uploadSettings, optimizationSettings, auth }: MediaSettingsProps) {
+  const { t } = useTranslation();
+  const { prompt: promptDialog } = useConfirmDialog();
   const [data, setData] = useState({
     ...uploadSettings,
     ...optimizationSettings,
@@ -62,8 +66,8 @@ export default function MediaSettings({ uploadSettings, optimizationSettings, au
     });
   };
 
-  const addFileType = () => {
-    const newType = prompt('Enter file extension (e.g., jpg):');
+  const addFileType = async () => {
+    const newType = (await promptDialog({ title: t('admin.dialogs.add_file_type', 'Add a file type'), label: t('admin.dialogs.file_extension', 'File extension'), placeholder: 'jpg', confirmLabel: t('admin.dialogs.add', 'Add') }))?.trim().replace(/^\./, '');
     if (newType && !data.allowed_file_types.includes(newType.toLowerCase())) {
       setData({
         ...data,

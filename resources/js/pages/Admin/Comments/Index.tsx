@@ -35,6 +35,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import CmsDateTimePicker from '@/components/CmsDateTimePicker';
 import { toast } from 'sonner';
 import { route } from 'ziggy-js';
+import { useConfirmDialog } from '@/components/confirm-dialog';
+import { useTranslation } from '@/contexts/LanguageContext';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -147,6 +149,8 @@ function nestComments(flat: Comment[]): Array<Comment & { depth: number }> {
 // Main Component
 // ---------------------------------------------------------------------------
 export default function CommentsIndex({ comments, tabCounts, contentTypes, filters }: Props) {
+    const { t } = useTranslation();
+    const { confirm: confirmDialog } = useConfirmDialog();
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dashboard', href: route('admin.dashboard') },
         { title: 'Comments', href: route('admin.comments.index') },
@@ -211,8 +215,8 @@ export default function CommentsIndex({ comments, tabCounts, contentTypes, filte
         doAction('patch', route('admin.comments.pin', id));
     }
 
-    function handleDelete(id: number) {
-        if (!confirm('Delete this comment permanently?')) return;
+    async function handleDelete(id: number) {
+        if (!(await confirmDialog({ description: t('admin.dialogs.delete_comment', 'Delete this comment permanently?'), destructive: true }))) return;
         doAction('delete', route('admin.comments.destroy', id));
     }
 
@@ -248,14 +252,14 @@ export default function CommentsIndex({ comments, tabCounts, contentTypes, filte
     // -----------------------------------------------------------------------
     // Bulk actions
     // -----------------------------------------------------------------------
-    function bulk(action: string) {
+    async function bulk(action: string) {
         if (!selected.length) return;
         if (action === 'reject') {
             setRejectReason('');
             setRejectModal({ open: true, id: null, bulk: true });
             return;
         }
-        if (action === 'delete' && !confirm(`Delete ${selected.length} comment(s)?`)) return;
+        if (action === 'delete' && !(await confirmDialog({ description: t('admin.dialogs.delete_comments', 'Delete :count comment(s)?', { count: String(selected.length) }), destructive: true }))) return;
 
         setProcessing(true);
         router.post(route('admin.comments.bulk'), { action, ids: selected }, {

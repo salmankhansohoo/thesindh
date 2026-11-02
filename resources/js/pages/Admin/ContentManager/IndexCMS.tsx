@@ -419,7 +419,7 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
         label: 'Preview (Disabled)',
         icon: <ExternalLink className="h-4 w-4 mr-2 text-gray-400" />, 
         onClick: () => {
-          alert('Preview is disabled for this content type. Enable frontend display in the content type settings to use preview.');
+          toast.info('Preview is disabled for this content type. Enable frontend display in the content type settings to use preview.');
         },
         className: 'text-gray-400 cursor-not-allowed',
         disabled: true,

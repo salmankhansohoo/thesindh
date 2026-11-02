@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type User as AuthUser } from '@/types';
 import { useTranslation } from '@/contexts/LanguageContext';
+import { useConfirmDialog } from '@/components/confirm-dialog';
 
 interface User {
     id: number;
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export default function Show({ team, auth }: Props) {
+    const { confirm: confirmDialog } = useConfirmDialog();
     const { t } = useTranslation();
     
     const breadcrumbs: BreadcrumbItem[] = [
@@ -32,8 +34,8 @@ export default function Show({ team, auth }: Props) {
         { title: t('teams', 'Teams'), href: route('admin.teams.index') },
         { title: team.name, href: route('admin.teams.show', team.id) },
     ];
-    const handleDelete = () => {
-        if (confirm(t('are_you_sure_delete_team', 'Are you sure you want to delete this team?'))) {
+    const handleDelete = async () => {
+        if (await confirmDialog({ description: t('are_you_sure_delete_team', 'Are you sure you want to delete this team?'), destructive: true })) {
             router.delete(route('admin.teams.destroy', team.id));
         }
     };

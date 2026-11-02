@@ -306,7 +306,7 @@ class ContentTypeController extends Controller
                 ->with('success', 'Content type created successfully!');
         } catch (\Exception $e) {
             return back()->withErrors([
-                'error' => 'Failed to create content type: '.$e->getMessage(),
+                'error' => $this->failureMessage('Failed to create content type.', $e),
             ])->withInput();
         }
     }
@@ -1044,7 +1044,7 @@ class ContentTypeController extends Controller
         } catch (\Throwable $e) {
             \Log::error('Failed to update fields: '.$e->getMessage(), ['trace' => $e->getTraceAsString()]);
 
-            return redirect()->back()->with('error', 'Failed to update fields: '.$e->getMessage());
+            return redirect()->back()->with('error', $this->failureMessage('Failed to update fields.', $e));
         }
     }
 

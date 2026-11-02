@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import axios from 'axios';
 import { route } from 'ziggy-js';
+import { toast } from 'sonner';
 
 interface Message {
     id: number;
@@ -263,7 +264,7 @@ export default function ChatIndex({ conversations: initialConversations }: ChatI
             }
         } catch (error: any) {
             console.error('Failed to send message:', error);
-            alert(error.response?.data?.message || 'Failed to send message. Please try again.');
+            toast.error(error.response?.data?.message || 'Failed to send message. Please try again.');
             setMessage(messageText);
         } finally {
             setIsSending(false);

@@ -4,6 +4,8 @@ import { type BreadcrumbItem } from '@/types';
 import AppLayout from '@/layouts/app-layout';
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
+import { useConfirmDialog } from '@/components/confirm-dialog';
+import { useTranslation } from '@/contexts/LanguageContext';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -19,6 +21,8 @@ type Theme = {
 };
 
 export default function Themes() {
+    const { t } = useTranslation();
+    const { confirm: confirmDialog } = useConfirmDialog();
     const { themes = [] } = usePage().props as { themes: Theme[] };
     const [editing, setEditing] = useState<Theme | null>(null);
 
@@ -51,8 +55,8 @@ export default function Themes() {
         }
     }
 
-    function handleDelete(theme: Theme) {
-        if (confirm('Delete this theme?')) {
+    async function handleDelete(theme: Theme) {
+        if (await confirmDialog({ description: t('admin.dialogs.delete_theme', 'Delete this theme?'), destructive: true })) {
             destroy(`/admin/themes/${theme.id}`);
         }
     }

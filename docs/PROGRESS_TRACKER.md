@@ -30,20 +30,20 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 36 | 5 | 2 | 43 | 88% |
-| 1. Reliability | 26 | 32 | 2 | 60 | 45% |
+| 1. Reliability | 28 | 31 | 2 | 61 | 47% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **62** | **63** | **4** | **129** | **50%** |
+| **All** | **64** | **62** | **4** | **130** | **51%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
 ## Now and next
 
 - **Just finished:** 1.7.1 unsaved-changes warning; before that milestone 1.6 and the two reported bugs (1.11)
-- **Now:** milestone 1.7, author UX quick wins (1.7.1 done)
+- **Now:** milestone 1.7, author UX quick wins (1.7.1–1.7.3 done)
 - **Then:** 1.8 validation and security, 1.10 Database Updates hardening, the rest of 1.2
 
 ## Where the work is
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 221 passed, 0 failed |
+| Test suite | 224 passed, 0 failed |
 | Frontend assets (`public/build`) | Not rebuilt yet. The JavaScript changes from 0.5, 1.2, 1.3 and 1.6 reach the browser after the next build. |
 
 ## Waiting on the owner
@@ -239,9 +239,9 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 1.7.1 | Warn before leaving the editor with unsaved changes | U-03 | ✅ Done | this commit | `useUnsavedChangesGuard` on Create and Edit: app dialog for in-app links, browser prompt on close or reload; saves never interrupted; text in en, sd, ur, ar. Checked in the browser: untouched form leaves freely, edited form asks, Stay keeps the text, Leave navigates, Save goes through |
-| 1.7.2 | One global flash and toast system | M-21 | ⬜ To do | | |
-| 1.7.3 | Replace `alert()` / `confirm()` with the app's dialogs; no raw exception text shown to authors | M-21 | ⬜ To do | | |
+| 1.7.1 | Warn before leaving the editor with unsaved changes | U-03 | ✅ Done | `09acbfa2` | `useUnsavedChangesGuard` on Create and Edit: app dialog for in-app links, browser prompt on close or reload; saves never interrupted; text in en, sd, ur, ar. Checked in the browser: untouched form leaves freely, edited form asks, Stay keeps the text, Leave navigates, Save goes through |
+| 1.7.2 | One global flash and toast system | M-21 | ✅ Done | this commit | `FlashToasts` in the admin shell shows every `success` / `error` / `info` message; if the page already showed its own toast for that request, the server's is skipped. `info` added to the shared flash. Checked in the browser: font scan shows the server's message once; saving an entry shows one toast |
+| 1.7.3 | Replace `alert()` / `confirm()` with the app's dialogs; no raw exception text shown to authors | M-21 | ✅ Done | this commit | 24 native calls replaced: confirms and prompts use one shared dialog (`confirmDialog()` / `promptDialog()`), alerts became toasts; 0 left. Roles page's double confirmation removed. `failureMessage()` logs unexpected errors and shows a plain message (content, content types, media, page builder); validation and permission errors still reach the user. Strings in en, sd, ur, ar. Tests: `AuthorFeedbackTest` (3); checked in the browser (delete confirm and cancel, add-file-type prompt) |
 | 1.7.4 | Plain-language sidebar labels | UI plan | ⬜ To do | | |
 | 1.7.5 | Hide technical controls from non-admins | UI plan | ⬜ To do | | |
 | 1.7.6 | "New article" shortcut | UI plan | ⬜ To do | | |
@@ -277,6 +277,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.10.2 | Audit entry for each run (who, what, result) | N-02 | ⬜ To do | | |
 | 1.10.3 | Generic error text on screen, details in the log | N-02 | ⬜ To do | | |
 | 1.10.4 | Mark seeder resets "Super Admin only, after backup" | N-02 | ⬜ To do | | |
+| 1.10.5 | Let `System/Updates` use the global flash toasts (drop its own flash effect and the `PAGES_WITH_OWN_FLASH` entry) | M-21 | ⬜ To do | | Other session's page |
 
 ### 1.11 Bugs reported during the work
 
@@ -342,6 +343,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 1.7.2 global toasts and 1.7.3 dialogs replacing alert/confirm done. |
 | 2 Nov 2026 | 1.7.1 unsaved-changes warning done. |
 | 2 Nov 2026 | Decisions A2, A3 and 0.3.5 recorded; `.github/workflows` removed (1.1.7). |
 | 2 Nov 2026 | Owner decisions F1–F9 and A4 recorded (backups: Google Drive, S3 and Hostinger). Milestone 1.11 added: dark-mode public pages and blank dashboard after sign-in, both fixed. Step 1.9 split into steps. |

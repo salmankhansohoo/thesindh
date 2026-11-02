@@ -13,6 +13,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ModernToggle } from '@/components/ui/modern-toggle';
+import { useConfirmDialog } from '@/components/confirm-dialog';
+import { useTranslation } from '@/contexts/LanguageContext';
 
 interface ContainerSection {
   id: string;
@@ -52,6 +54,8 @@ export function FieldContainerConfig({
   availableFields, 
   className = '' 
 }: FieldContainerConfigProps) {
+  const { t } = useTranslation();
+  const { prompt: promptDialog } = useConfirmDialog();
   const [newContainerName, setNewContainerName] = useState('');
   const [newSectionName, setNewSectionName] = useState('');
   const [newRowName, setNewRowName] = useState('');
@@ -668,8 +672,8 @@ export function FieldContainerConfig({
                                                                 type="button"
                                                                 variant="ghost"
                                                                 size="sm"
-                                                                onClick={() => {
-                                                                  const newName = prompt('Enter new column name:', section.name);
+                                                                onClick={async () => {
+                                                                  const newName = await promptDialog({ title: t('admin.dialogs.rename_column', 'Rename column'), label: t('admin.dialogs.column_name', 'Column name'), defaultValue: section.name, confirmLabel: t('admin.dialogs.rename', 'Rename') });
                                                                   if (newName !== null) {
                                                                     updateSection(container.id, row.id, section.id, { name: newName });
                                                                   }

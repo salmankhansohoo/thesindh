@@ -94,15 +94,6 @@ export default function UsersShow({ user, available_roles, available_permissions
     userPermissionId: null,
   });
 
-  // Handle flash messages
-  useEffect(() => {
-    if (flash?.success) {
-      toast.success(flash.success);
-    }
-    if (flash?.error) {
-      toast.error(flash.error);
-    }
-  }, [flash]);
 
   const breadcrumbs: BreadcrumbItem[] = [
     { title: t('dashboard', 'Dashboard'), href: route('admin.dashboard') },

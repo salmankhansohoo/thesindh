@@ -268,15 +268,6 @@ export default function ContentTypesIndex({
   const canUndo = history.length > 0;
   const canRedo = future.length > 0;
 
-  // Handle flash messages
-  useEffect(() => {
-    if (flash?.success) {
-      toast.success(flash.success);
-    }
-    if (flash?.error) {
-      toast.error(flash.error);
-    }
-  }, [flash]);
 
   // Keyboard shortcuts for undo/redo
   useEffect(() => {

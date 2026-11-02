@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import axios from 'axios';
+import { toast } from 'sonner';
 import {
     chatStartRules,
     chatMessageRules,
@@ -495,7 +496,7 @@ export default function ChatWidget({ email: initialEmail, name: initialName, fro
             }
         } catch (error) {
             console.error('Failed to check existing conversation:', error);
-            alert('Failed to start chat. Please try again.');
+            toast.error('Failed to start chat. Please try again.');
         } finally {
             setIsStartingChat(false);
         }
@@ -574,7 +575,7 @@ export default function ChatWidget({ email: initialEmail, name: initialName, fro
             if (mapped.fieldErrors.name) setNameError(String(mapped.fieldErrors.name));
             if (mapped.fieldErrors.email) setEmailError(String(mapped.fieldErrors.email));
             if (!mapped.fieldErrors.name && !mapped.fieldErrors.email) {
-                alert(mapped.formError || 'Failed to send message. Please try again.');
+                toast.error(mapped.formError || 'Failed to send message. Please try again.');
             }
             setMessage(messageText);
         } finally {

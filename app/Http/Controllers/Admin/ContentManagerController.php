@@ -310,7 +310,7 @@ class ContentManagerController extends Controller
             DB::rollBack();
 
             return back()->withErrors([
-                'error' => 'Failed to create entry: '.$e->getMessage(),
+                'error' => $this->failureMessage('Failed to create entry.', $e),
             ])->withInput();
         }
     }
@@ -606,7 +606,7 @@ class ContentManagerController extends Controller
             DB::rollBack();
 
             return back()->withErrors([
-                'error' => 'Failed to update entry: '.$e->getMessage(),
+                'error' => $this->failureMessage('Failed to update entry.', $e),
             ])->withInput();
         }
     }
@@ -638,7 +638,7 @@ class ContentManagerController extends Controller
 
         } catch (\Exception $e) {
             return back()->withErrors([
-                'error' => 'Failed to delete entry: '.$e->getMessage(),
+                'error' => $this->failureMessage('Failed to delete entry.', $e),
             ]);
         }
     }
@@ -661,7 +661,7 @@ class ContentManagerController extends Controller
                 ->with('success', ucfirst($contentType->singular_name).' restored successfully!');
         } catch (\Exception $e) {
             return back()->withErrors([
-                'error' => 'Failed to restore entry: '.$e->getMessage(),
+                'error' => $this->failureMessage('Failed to restore entry.', $e),
             ]);
         }
     }
@@ -773,7 +773,7 @@ class ContentManagerController extends Controller
             DB::rollBack();
 
             return back()->withErrors([
-                'error' => 'Failed to perform bulk action: '.$e->getMessage(),
+                'error' => $this->failureMessage('Failed to perform bulk action.', $e),
             ]);
         }
     }
@@ -810,7 +810,7 @@ class ContentManagerController extends Controller
             \Log::error('Duplicate failed: '.$e->getMessage(), ['exception' => $e]);
 
             return redirect()->route('admin.content-manager.index', $contentType)
-                ->with('error', 'Failed to duplicate entry: '.$e->getMessage());
+                ->with('error', $this->failureMessage('Failed to duplicate entry.', $e));
         }
 
         return redirect()->route('admin.content-manager.index', $contentType)
@@ -1551,7 +1551,7 @@ class ContentManagerController extends Controller
             $entryId = DB::table($contentType->table_name)->insertGetId($row);
         } catch (\Throwable $e) {
             return back()->withErrors([
-                'error' => 'Could not create a draft automatically. Use the full create form or check required relations: '.$e->getMessage(),
+                'error' => $this->failureMessage('Could not create a draft automatically. Use the full create form or check required relations.', $e),
             ]);
         }
 
@@ -1768,7 +1768,7 @@ class ContentManagerController extends Controller
             DB::rollBack();
 
             return back()->withErrors([
-                'error' => 'Failed to create entry: '.$e->getMessage(),
+                'error' => $this->failureMessage('Failed to create entry.', $e),
             ])->withInput();
         }
     }
@@ -2067,7 +2067,7 @@ class ContentManagerController extends Controller
             DB::rollBack();
 
             return back()->withErrors([
-                'error' => 'Failed to update entry: '.$e->getMessage(),
+                'error' => $this->failureMessage('Failed to update entry.', $e),
             ])->withInput();
         }
     }
@@ -2106,7 +2106,7 @@ class ContentManagerController extends Controller
 
         } catch (\Exception $e) {
             return back()->withErrors([
-                'error' => 'Failed to delete entry: '.$e->getMessage(),
+                'error' => $this->failureMessage('Failed to delete entry.', $e),
             ]);
         }
     }
@@ -2308,7 +2308,7 @@ class ContentManagerController extends Controller
             return redirect()->back()->with('success', 'Entry duplicated successfully.');
 
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to duplicate entry: '.$e->getMessage());
+            return redirect()->back()->with('error', $this->failureMessage('Failed to duplicate entry.', $e));
         }
     }
 
@@ -2590,7 +2590,7 @@ class ContentManagerController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return back()->withErrors(['error' => 'Failed to save content: '.$e->getMessage()])->withInput();
+            return back()->withErrors(['error' => $this->failureMessage('Failed to save content.', $e)])->withInput();
         }
     }
 

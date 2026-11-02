@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Head, router } from '@inertiajs/react';
+import { toast } from 'sonner';
 import PageBuilderLayout from '@/layouts/page-builder-layout';
 import AdvancedCanvas from '@/components/page-builder-components/AdvancedCanvas';
 
@@ -302,12 +303,12 @@ export default function CustomizeContentManager({ entry, contentType, builderDat
         },
         onError: (errors) => {
           console.error('Error saving page builder data:', errors);
-          alert('Error saving content. Please try again.');
+          toast.error('Error saving content. Please try again.');
         }
       });
     } catch (error) {
       console.error('Error saving content:', error);
-      alert('Error saving content. Please try again.');
+      toast.error('Error saving content. Please try again.');
     } finally {
       setIsSaving(false);
     }

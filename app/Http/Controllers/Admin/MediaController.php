@@ -257,7 +257,7 @@ class MediaController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to delete media file: '.$e->getMessage(),
+                'message' => $this->failureMessage('Failed to delete media file.', $e),
             ], 500);
         }
     }
@@ -350,7 +350,7 @@ class MediaController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to delete folder: '.$e->getMessage(),
+                'message' => $this->failureMessage('Failed to delete folder.', $e),
             ], 500);
         }
     }
@@ -562,7 +562,7 @@ class MediaController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Upload failed: '.$e->getMessage(),
+                'message' => $this->failureMessage('Upload failed.', $e),
             ], 500);
         }
     }

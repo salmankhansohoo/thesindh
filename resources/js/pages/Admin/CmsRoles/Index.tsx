@@ -28,6 +28,7 @@ import {
 import { motion } from 'framer-motion';
 import { type BreadcrumbItem, type User } from '@/types';
 import { useTranslation } from '@/contexts/LanguageContext';
+import { toast } from 'sonner';
 
 interface CmsRoleData {
   id: number;
@@ -66,15 +67,14 @@ export default function CmsRolesIndex({ roles, auth }: Props) {
     setFilteredRoles(filtered);
   }, [searchTerm, roles]);
 
+  // The row's AlertDialog has already asked for confirmation.
   const handleDelete = (role: CmsRoleData) => {
     if (role.is_system_role) {
-      alert('System roles cannot be deleted.');
+      toast.error(t('admin.dialogs.system_role', 'System roles cannot be deleted.'));
       return;
     }
 
-    router.delete(route('admin.cms-roles.destroy', role.id), {
-      onBefore: () => confirm(`Are you sure you want to delete the role "${role.name}"?`),
-    });
+    router.delete(route('admin.cms-roles.destroy', role.id));
   };
 
   const formatDate = (dateString: string) => {

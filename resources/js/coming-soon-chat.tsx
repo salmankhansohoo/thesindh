@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import ChatWidget from '@/components/Chat/ChatWidget';
+import { Toaster } from 'sonner';
 import '../css/app.css';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -24,6 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
     root.render(
         <React.StrictMode>
             <ChatWidget frontendTranslations={frontendTranslations} />
+            <Toaster richColors />
         </React.StrictMode>
     );
 });

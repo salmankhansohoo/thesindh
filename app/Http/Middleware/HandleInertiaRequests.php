@@ -188,6 +188,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [ // <-- ADD THIS BLOCK
                 'success' => fn () => $request->session()->pull('success'), // Changed from get to pull
                 'error' => fn () => $request->session()->pull('error'),     // Changed from get to pull
+                'info' => fn () => $request->session()->pull('info'),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'unreadChatCount' => $request->user() && $isAdmin

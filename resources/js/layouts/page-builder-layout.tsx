@@ -25,6 +25,7 @@ import {
 import { Link } from '@inertiajs/react';
 import ElementsPanelAdvanced from '@/components/page-builder-components/ElementsPanelAdvanced';
 import ElementorSettingsPanel from '@/components/page-builder-components/ElementorSettingsPanel';
+import { Toaster } from 'sonner';
 
 interface CanvasElement {
   id: string;
@@ -452,6 +453,7 @@ export default function PageBuilderLayout({
           </div>
         </div>
       )}
+      <Toaster />
     </div>
   );
 }

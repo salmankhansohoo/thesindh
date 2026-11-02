@@ -29,6 +29,8 @@ import {
 import { toast } from 'sonner';
 import { type BreadcrumbItem, type Language, type User as AuthUser } from '@/types';
 import { motion } from 'framer-motion';
+import { useConfirmDialog } from '@/components/confirm-dialog';
+import { useTranslation } from '@/contexts/LanguageContext';
 
 interface TranslatableItem {
   id: number;
@@ -82,6 +84,8 @@ export default function ModelTranslations({
   progress, 
   auth 
 }: Props) {
+  const { t } = useTranslation();
+  const { confirm: confirmDialog } = useConfirmDialog();
   const pageBreadcrumbs = breadcrumbs(model_type, model_name);
   
   const [selectedItem, setSelectedItem] = useState<TranslatableItem | null>(null);
@@ -158,8 +162,8 @@ export default function ModelTranslations({
     );
   };
 
-  const handleDelete = (item: TranslatableItem, language: string) => {
-    if (confirm('Are you sure you want to delete this translation?')) {
+  const handleDelete = async (item: TranslatableItem, language: string) => {
+    if (await confirmDialog({ description: t('admin.dialogs.delete_translation', 'Delete this translation?'), destructive: true })) {
       router.delete(route('admin.translations.destroy', [model_type, item.id, language]), {
         onSuccess: () => {
           toast.success('Translation deleted successfully');

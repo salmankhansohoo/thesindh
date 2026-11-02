@@ -80,7 +80,7 @@ class BrowserSessionController extends Controller
 
         $this->deleteSessionFromDatabase($request);
 
-        return back()->with('status', 'All other sessions have been terminated successfully.');
+        return back()->with('success', 'All other sessions have been terminated successfully.');
     }
 
     public function destroySession(Request $request, $sessionId)
@@ -89,7 +89,7 @@ class BrowserSessionController extends Controller
 
         $this->deleteSessionFromDatabase($request);
 
-        return back()->with('status', 'Session terminated successfully.');
+        return back()->with('success', 'Session terminated successfully.');
     }
 
 

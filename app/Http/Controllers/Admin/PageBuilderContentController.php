@@ -194,7 +194,7 @@ class PageBuilderContentController extends Controller
             DB::rollBack();
             
             return back()->withErrors([
-                'error' => 'Failed to create entry: ' . $e->getMessage()
+                'error' => $this->failureMessage('Failed to create entry.', $e)
             ])->withInput();
         }
     }
@@ -323,7 +323,7 @@ class PageBuilderContentController extends Controller
             DB::rollBack();
             
             return back()->withErrors([
-                'error' => 'Failed to update entry: ' . $e->getMessage()
+                'error' => $this->failureMessage('Failed to update entry.', $e)
             ])->withInput();
         }
     }

@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { type BreadcrumbItem, type User as AuthUser } from '@/types';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { motion } from 'framer-motion';
+import { useConfirmDialog } from '@/components/confirm-dialog';
 
 interface Role {
     id: number;
@@ -36,6 +37,7 @@ interface Props {
 }
 
 export default function PermissionsShow({ permission, auth }: Props) {
+    const { confirm: confirmDialog } = useConfirmDialog();
     const { t } = useTranslation();
     
     const breadcrumbs: BreadcrumbItem[] = [
@@ -44,8 +46,8 @@ export default function PermissionsShow({ permission, auth }: Props) {
         { title: permission.name, href: route('admin.permissions.show', permission.id) },
     ];
 
-    const handleDelete = () => {
-        if (confirm(t('delete_permission_confirmation', `Are you sure you want to delete the permission "${permission.name}"?`))) {
+    const handleDelete = async () => {
+        if (await confirmDialog({ description: t('delete_permission_confirmation', `Are you sure you want to delete the permission "${permission.name}"?`), destructive: true })) {
             router.delete(route('admin.permissions.destroy', permission.id), {
                 onSuccess: () => {
                     toast.success(t('permission_deleted_successfully', 'Permission deleted successfully'));

@@ -8,6 +8,8 @@ import {
     RefreshCw, Trash2, Filter, CheckCircle2, XCircle,
     Clock, Loader2, Bot, Languages
 } from 'lucide-react';
+import { useConfirmDialog } from '@/components/confirm-dialog';
+import { useTranslation } from '@/contexts/LanguageContext';
 
 interface Activity {
     id: number;
@@ -48,6 +50,8 @@ const PROVIDER_COLORS: Record<string, string> = {
 };
 
 export default function AIActivityLog({ pollInterval = 4000 }: Props) {
+    const { t } = useTranslation();
+    const { confirm: confirmDialog } = useConfirmDialog();
     const [activities, setActivities] = useState<Activity[]>([]);
     const [stats, setStats] = useState<Stats>({ total: 0, completed: 0, failed: 0, processing: 0 });
     const [loading, setLoading] = useState(true);
@@ -76,7 +80,10 @@ export default function AIActivityLog({ pollInterval = 4000 }: Props) {
     }, [fetchActivities, pollInterval]);
 
     const clearActivities = async (status: string) => {
-        if (!confirm(`Clear ${status === 'all' ? 'all' : status} activities?`)) return;
+        const description = status === 'all'
+            ? t('admin.dialogs.clear_all_activities', 'Clear all activities?')
+            : t('admin.dialogs.clear_activities', 'Clear :status activities?', { status });
+        if (!(await confirmDialog({ description, confirmLabel: t('admin.dialogs.clear', 'Clear'), destructive: true }))) return;
         setClearing(true);
         try {
             await axios.delete(route('admin.ai-translations.clear-activities'), { data: { status } });
