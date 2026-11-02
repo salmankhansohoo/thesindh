@@ -1757,6 +1757,15 @@ class ContentManagerController extends Controller
                 }
             }
 
+            // Translations sent with the first save are kept, as on update (M-11).
+            $this->syncContentManagerEntryTranslations(
+                $contentType,
+                (int) $entryId,
+                $request->input('locale_translations'),
+                $fields,
+                $this->resolveDefaultFrontendLanguageCode()
+            );
+
             DB::commit();
 
             return redirect()->route('admin.content-manager.collection.index', $api_id)

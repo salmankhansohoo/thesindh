@@ -155,6 +155,7 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | M-20 | **Partly addressed** | Fonts now configured in 2 places (font library plus per-language settings) instead of 4. The four settings stores remain. |
 | M-21 | **Fixed (1.7)** | No `alert()`/`confirm()`/`prompt()` left: one shared dialog and toasts. Server flash messages show on every admin page. Unexpected errors are logged and authors see a plain message. |
 | M-06 | **Fixed (1.8)** | Comments only for entries visitors can see and where comments are on; listing follows the same rule |
+| M-11 | **Fixed (1.8)** | Translations sent with the first save are kept (same sync as update). The Create page asks for translations after saving; locale tabs on Create come in 4.3 |
 | M-26 | **Partly fixed (0.9)** | `public/.DS_Store` removed from the repository and `.DS_Store` ignored (on `phase-0-hardening`). The other items (screenshots in `public/`, `.bak` and `.vue` files, example and dev pages) remain; the `.bak` tests went in 1.1. |
 | M-27 | Mixed | `tsc` errors 90 → **82**; ESLint errors 1,941 → **2,002** (158 files) |
 | Other M-xx | Open | Files unchanged |
