@@ -31,20 +31,20 @@ One place to see what is finished, what is next and what is waiting on someone. 
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 40 | 1 | 2 | 43 | 98% |
 | 1. Reliability | 57 | 2 | 2 | 61 | 97% |
-| 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
+| 2. Roles and permissions 2.0 | 0 | 25 | 0 | 25 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **97** | **29** | **4** | **130** | **77%** |
+| **All** | **97** | **48** | **4** | **149** | **67%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
 ## Now and next
 
-- **Just finished:** milestone 1.10, Database Updates hardening (the other session's work was adopted first, at the owner's request)
-- **Next:** 1.4.4 log review screen, 0.3.5 scheduled entries in pickers, the remaining 1.2 pages
-- **Then:** 1.9 backups, 1.10 Database Updates hardening, 1.4.4 log clean-up screen, 0.3.5, the rest of 1.2
+- **Just finished:** Phases 0 and 1 (all but the owner actions A1 and A5)
+- **Now:** Phase 2, roles and permissions 2.0 (split into 24 steps)
+- **Then:** Phase 3, content model, revisions and workflow
 
 ## Where the work is
 
@@ -65,6 +65,9 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | A3 | Decide whether the `.github/workflows` files can be deleted (GitHub isn't used) | 1.1 | ✅ Delete (2 Nov) |
 | A4 | Confirm the interim role matrix (Editor: any entry, Author: own, Contributor: own drafts) | 0.5, then Phase 2 | ✅ Kept (2 Nov) |
 | A5 | Push `phase-0-hardening` to GitLab so the first CI pipeline runs (and to review or merge it) | 1.1.6 | ⏸️ Owner |
+| A6 | Phase 2 role list | 2.1, 2.4 | ✅ Full recommended set: Super Admin, Admin, Managing Editor (was Editor), Section Editor, Reviewer, Author, Contributor, Translator, Researcher, Media Manager, SEO Manager, Viewer (Subscriber becomes Viewer) (3 Nov) |
+| A7 | Users holding several roles | 2.4 | ✅ Keep each user's highest role; list the changes first (3 Nov) |
+| A8 | Role pre-selected when approving a sign-up | 2.5 | ✅ Contributor (3 Nov) |
 | F1 | Content storage model: shared entries (recommended) or harden per-type tables | Phase 3 | ✅ Shared entries (2 Nov) |
 | F2 | Roles: extend the current system (recommended) or Spatie | Phase 2 | ✅ Extend current (2 Nov) |
 | F3 | Editor: Tiptap (recommended), Lexical or keep MDXEditor | Phase 4 | ✅ Tiptap (2 Nov) |
@@ -289,14 +292,62 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 ## Phase 2: Roles and permissions 2.0
 
-| Step | What | Status | Notes |
-|---|---|---|---|
-| 2.1 | Permission registry and cached `AccessService` | ⬜ To do | Decision F2: extend the current system |
-| 2.2 | Policies for entries, media, users, roles, taxonomy, comments, settings | ⬜ To do | Includes per-row abilities (0.5.6) |
-| 2.3 | Module allocation (role and user) | ⬜ To do | |
-| 2.4 | Legacy-to-new permission migration | ⬜ To do | |
-| 2.5 | Permission matrix, allocation and effective-permission preview UI | ⬜ To do | |
-| 2.6 | Access-matrix and escalation tests | ⬜ To do | |
+Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.md). Decisions F2, A6, A7, A8.
+
+### 2.1 Permission registry and access service
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 2.1.1 | `PermissionRegistry` in code: modules × actions (`content.publish`, `media.edit_all` …), labels, and the map from legacy slugs | Plan §4 | ⬜ To do | | |
+| 2.1.2 | Permissions table gets `module` and `action`; new slugs seeded next to the legacy ones; `RolePermissionSeeder` kept in step | Plan §10.1 | ⬜ To do | | |
+| 2.1.3 | `AccessService::allows()` with a per-user cache, invalidated by a version bump on any role, permission or assignment change; legacy and new slugs resolve to each other | Plan §3 | ⬜ To do | | |
+| 2.1.4 | The recommended roles and default matrix seeded (plan §6, decision A6) | A6 | ⬜ To do | | |
+
+### 2.2 Policies
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 2.2.1 | Entry policy on the new vocabulary (own / assigned / all, publish, schedule, delete, restore, force delete) | S-01 | ⬜ To do | | Replaces the interim `ContentEntryPolicy` rules |
+| 2.2.2 | Policies for media, users, roles, taxonomy, comments and settings | Plan §10.2 | ⬜ To do | | |
+| 2.2.3 | Per-row abilities on content lists (no actions shown that the server would refuse) | 0.5.6 | ⬜ To do | | |
+| 2.2.4 | Routes use `can:` and controllers `authorize()`; listings scoped with `visibleTo()` | Plan §10.4 | ⬜ To do | | |
+
+### 2.3 Module allocation
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 2.3.1 | `module_allocations` table (role or user, module, optional content type, allow or deny, expiry) | Plan §5 | ⬜ To do | | |
+| 2.3.2 | Allocation checked by `AccessService` (a Section Editor sees only their types, in the sidebar and by URL) | Plan §5.2 | ⬜ To do | | |
+| 2.3.3 | Convert each role's JSON `content_type_permissions` into allocations | Plan §4.4 | ⬜ To do | | 4 roles have them |
+
+### 2.4 Migration to the new permissions
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 2.4.1 | Data migration from legacy slugs to the new ones (reversible, dry-run report first) | Plan §4.4 | ⬜ To do | | |
+| 2.4.2 | One role per user: keep the highest (5 users hold several); the list of changes recorded here first | A7 | ⬜ To do | | |
+| 2.4.3 | Existing roles renamed or mapped (Editor → Managing Editor, Subscriber → Viewer) | A6 | ⬜ To do | | |
+
+### 2.5 Administration screens
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 2.5.1 | Permission matrix per role (modules × actions, own/all) | Plan §9 | ⬜ To do | | |
+| 2.5.2 | Module allocation tab on roles, with a content-type picker | Plan §9 | ⬜ To do | | |
+| 2.5.3 | User access tab: roles, user-level exceptions with expiry | Plan §9 | ⬜ To do | | |
+| 2.5.4 | Effective-permission preview with the source of each answer | Plan §9 | ⬜ To do | | |
+| 2.5.5 | Access change log | Plan §7 | ⬜ To do | | |
+| 2.5.6 | Approving a sign-up pre-selects Contributor | A8 | ⬜ To do | | |
+| 2.5.7 | Free-form Permissions create/edit screens removed (permissions come from code) | Plan §9 | ⬜ To do | | |
+| 2.5.8 | Sidebar and buttons driven by a shared `can` map | Plan §10.6 | ⬜ To do | | |
+
+### 2.6 Access tests
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 2.6.1 | Access-matrix test: every role × every admin route × action | Plan §10.7 | ⬜ To do | | |
+| 2.6.2 | Escalation tests (grant only what you hold, rank, Super Admin protection, no self-escalation) | Plan §7 | ⬜ To do | | |
+| 2.6.3 | CI check: no `id === 1`, role-name or `LIKE` checks | Plan §10 | ⬜ To do | | |
 
 ## Phase 3: Content model, revisions and workflow
 
@@ -344,6 +395,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 3 Nov 2026 | Decisions A6–A8 recorded; Phase 2 split into steps. Phases 0 and 1 done except owner actions. |
 | 2 Nov 2026 | 0.5.7 Contributor check; Create screen hides Publish for non-publishers. |
 | 2 Nov 2026 | 1.6.6 assets rebuilt from the branch. |
 | 2 Nov 2026 | 0.2.6 field saves stop redeclaring columns (D-04). |
