@@ -23,52 +23,16 @@ class TagController extends Controller
         // Old middleware $this->middleware('resource.permission:posts'); removed
     }
 
-    public function index()
+    public function index(): \Illuminate\Http\RedirectResponse
     {
-        $this->checkPermission('view-tags');
-
-        // Define a recursive function for eager loading children with their parents, ordered
-        $loadHierarchy = function ($query) use (&$loadHierarchy) {
-            $query->with([
-                'children' => $loadHierarchy,
-                'parent'
-            ])
-            ->withCount('posts') // Add posts count for children
-            ->orderBy('order', 'asc')
-            ->orderBy('name', 'asc');
-        };
-
-        $displayTags = Tag::whereNull('parent_id')
-            ->with([
-                'children' => $loadHierarchy,
-                'parent'
-            ])
-            ->withCount('posts') // Add posts count for root tags
-            ->orderBy('order', 'asc')
-            ->orderBy('name', 'asc')
-            ->get();
-
-        $allTagsForForm = Tag::select('id', 'name', 'parent_id', 'order') // Ensure these are selected
-                                        ->orderBy('order', 'asc')
-                                        ->orderBy('name', 'asc')
-                                        ->get()
-                                        ->map(fn($tag) => [
-                                            'id' => $tag->id,
-                                            'name' => $tag->name,
-                                            'parent_id' => $tag->parent_id, // Include parent_id
-                                            'order' => $tag->order,       // Include order
-                                        ]);
-
-        return Inertia::render('Admin/Tags/Index', [ // Make sure this is the correct Inertia view
-            'tags' => $displayTags,
-            'allTagsForForm' => $allTagsForForm,
-        ]);
+        // Tags belong to a content type and are managed from its list (Content › type › Tags).
+        return redirect()->route('admin.content-manager.index')->with('info', 'Tags are managed per content type: open a content type and choose Tags.');
     }
 
-    public function create()
+    public function create(): \Illuminate\Http\RedirectResponse
     {
-        $this->checkPermission('create-tags');
-        return Inertia::render('Admin/Tags/Create');
+        // Tags belong to a content type and are managed from its list (Content › type › Tags).
+        return redirect()->route('admin.content-manager.index')->with('info', 'Tags are managed per content type: open a content type and choose Tags.');
     }
 
     public function store(Request $request)
@@ -98,32 +62,16 @@ class TagController extends Controller
         return redirect()->route('admin.tags.index')->with('success', 'Tag created successfully.');
     }
 
-    public function show(Tag $tag)
+    public function show(Tag $tag): \Illuminate\Http\RedirectResponse
     {
-        $this->checkPermission('view-tags');
-
-        // Eager load posts related to this tag.
-        // Paginate posts if you expect many.
-        $tag->load(['posts' => function ($query) {
-            $query->latest()->paginate(15); // Example: Paginate posts
-        }]);
-
-        return Inertia::render('Admin/Tags/Show', [
-            'tag' => $tag, // The 'posts' relationship is loaded onto the $tag object
-        ]);
+        // Tags belong to a content type and are managed from its list (Content › type › Tags).
+        return redirect()->route('admin.content-manager.index')->with('info', 'Tags are managed per content type: open a content type and choose Tags.');
     }
 
-    public function edit(Tag $tag)
+    public function edit(Tag $tag): \Illuminate\Http\RedirectResponse
     {
-        $this->checkPermission('edit-tags');
-
-        $tag->load('parent'); // Eager load parent
-        return Inertia::render('Admin/Tags/Edit', [
-            'tag' => $tag,
-            'tags' => Tag::where('id', '!=', $tag->id)
-                           ->whereNotIn('id', $this->getDescendantIds($tag))
-                           ->get()->map(fn($t) => ['id' => $t->id, 'name' => $t->name]),
-        ]);
+        // Tags belong to a content type and are managed from its list (Content › type › Tags).
+        return redirect()->route('admin.content-manager.index')->with('info', 'Tags are managed per content type: open a content type and choose Tags.');
     }
 
     public function update(Request $request, Tag $tag)

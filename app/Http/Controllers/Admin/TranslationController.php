@@ -116,66 +116,18 @@ class TranslationController extends Controller
     /**
      * Display translations for a specific model type.
      */
-    public function show(Request $request, string $model): Response
+    public function show(Request $request, string $model): \Illuminate\Http\RedirectResponse
     {
-        $modelClass = $this->getModelClass($model);
-
-        if (!$modelClass) {
-            abort(404, 'Model not found');
-        }
-
-        $translationService = app(\App\Services\TranslationService::class);
-        $languages = $translationService->getAdminLanguages();
-        $perPage = $request->get('per_page', 15);
-
-        $items = $modelClass::with('translations.language')
-                          ->paginate($perPage);
-
-        $translatableFields = (new $modelClass)->getTranslatableFields();
-
-        return Inertia::render('Admin/Translations/Show', [
-            'model' => $model,
-            'modelClass' => class_basename($modelClass),
-            'items' => $items,
-            'languages' => $languages,
-            'translatableFields' => $translatableFields,
-        ]);
+        // One entry's translations are edited on its content type's translation page.
+        return redirect()->route('admin.translations.model', $model);
     }
 
     /**
      * Show translation form for a specific item.
      */
-    public function edit(string $model, int $id): Response
+    public function edit(string $model, int $id): \Illuminate\Http\RedirectResponse
     {
-        $modelClass = $this->getModelClass($model);
-
-        if (!$modelClass) {
-            abort(404, 'Model not found');
-        }
-
-        $item = $modelClass::with('translations.language')->findOrFail($id);
-        $translationService = app(\App\Services\TranslationService::class);
-        $languages = $translationService->getAdminLanguages();
-        $translatableFields = $item->getTranslatableFields();
-
-        // Get existing translations organized by field and language
-        $translations = [];
-        foreach ($translatableFields as $field) {
-            $translations[$field] = $item->getFieldTranslations($field);
-        }
-
-        // Get translation completion
-        $completion = $item->getTranslationCompletion($translatableFields);
-
-        return Inertia::render('Admin/Translations/Edit', [
-            'model' => $model,
-            'modelClass' => class_basename($modelClass),
-            'item' => $item,
-            'languages' => $languages,
-            'translatableFields' => $translatableFields,
-            'translations' => $translations,
-            'completion' => $completion,
-        ]);
+        return redirect()->route('admin.translations.model', $model);
     }
 
     /**

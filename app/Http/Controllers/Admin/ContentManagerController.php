@@ -915,30 +915,10 @@ class ContentManagerController extends Controller
     /**
      * Show the form for creating a new category.
      */
-    public function createCategory(ContentType $contentType): Response
+    public function createCategory(ContentType $contentType): \Illuminate\Http\RedirectResponse
     {
-        $this->authorizeContent('manageTaxonomy', $contentType, 'create', 'categories');
-
-        if (! $contentType->supportsCategories()) {
-            abort(404, 'This content type does not support categories.');
-        }
-
-        return Inertia::render('Admin/ContentManager/Categories/Create', [
-            'contentType' => [
-                'id' => $contentType->id,
-                'name' => $contentType->name,
-                'api_id' => $contentType->api_id,
-                'singular_name' => $contentType->singular_name,
-                'plural_name' => $contentType->plural_name,
-            ],
-            'flatCategories' => Category::where('content_type', $contentType->api_id)->orderBy('name')->get()->map(function ($category) {
-                return [
-                    'id' => $category->id,
-                    'name' => $category->name,
-                    'parent_id' => $category->parent_id,
-                ];
-            }),
-        ]);
+        // Adding and editing happen on the categories list itself.
+        return redirect()->route('admin.content-manager.categories.index', $contentType->api_id);
     }
 
     /**
@@ -980,41 +960,10 @@ class ContentManagerController extends Controller
     /**
      * Show the form for editing a category.
      */
-    public function editCategory(ContentType $contentType, Category $category): Response
+    public function editCategory(ContentType $contentType, Category $category): \Illuminate\Http\RedirectResponse
     {
-        $this->authorizeContent('manageTaxonomy', $contentType, 'edit', 'categories');
-
-        if (! $contentType->supportsCategories()) {
-            abort(404, 'This content type does not support categories.');
-        }
-
-        return Inertia::render('Admin/ContentManager/Categories/Edit', [
-            'contentType' => [
-                'id' => $contentType->id,
-                'name' => $contentType->name,
-                'api_id' => $contentType->api_id,
-                'singular_name' => $contentType->singular_name,
-                'plural_name' => $contentType->plural_name,
-            ],
-            'category' => [
-                'id' => $category->id,
-                'name' => $category->name,
-                'slug' => $category->slug,
-                'description' => $category->description,
-                'parent_id' => $category->parent_id,
-                'order' => $category->order,
-            ],
-            'flatCategories' => Category::where('id', '!=', $category->id)
-                ->orderBy('name')
-                ->get()
-                ->map(function ($cat) {
-                    return [
-                        'id' => $cat->id,
-                        'name' => $cat->name,
-                        'parent_id' => $cat->parent_id,
-                    ];
-                }),
-        ]);
+        // Adding and editing happen on the categories list itself.
+        return redirect()->route('admin.content-manager.categories.index', $contentType->api_id);
     }
 
     /**
@@ -1145,30 +1094,10 @@ class ContentManagerController extends Controller
     /**
      * Show the form for creating a new tag.
      */
-    public function createTag(ContentType $contentType): Response
+    public function createTag(ContentType $contentType): \Illuminate\Http\RedirectResponse
     {
-        $this->authorizeContent('manageTaxonomy', $contentType, 'create', 'tags');
-
-        if (! $contentType->supportsTags()) {
-            abort(404, 'This content type does not support tags.');
-        }
-
-        return Inertia::render('Admin/ContentManager/Tags/Create', [
-            'contentType' => [
-                'id' => $contentType->id,
-                'name' => $contentType->name,
-                'api_id' => $contentType->api_id,
-                'singular_name' => $contentType->singular_name,
-                'plural_name' => $contentType->plural_name,
-            ],
-            'flatTags' => Tag::where('content_type', $contentType->api_id)->orderBy('name')->get()->map(function ($tag) {
-                return [
-                    'id' => $tag->id,
-                    'name' => $tag->name,
-                    'parent_id' => $tag->parent_id,
-                ];
-            }),
-        ]);
+        // Adding and editing happen on the tags list itself.
+        return redirect()->route('admin.content-manager.tags.index', $contentType->api_id);
     }
 
     /**
@@ -1210,41 +1139,10 @@ class ContentManagerController extends Controller
     /**
      * Show the form for editing a tag.
      */
-    public function editTag(ContentType $contentType, Tag $tag): Response
+    public function editTag(ContentType $contentType, Tag $tag): \Illuminate\Http\RedirectResponse
     {
-        $this->authorizeContent('manageTaxonomy', $contentType, 'edit', 'tags');
-
-        if (! $contentType->supportsTags()) {
-            abort(404, 'This content type does not support tags.');
-        }
-
-        return Inertia::render('Admin/ContentManager/Tags/Edit', [
-            'contentType' => [
-                'id' => $contentType->id,
-                'name' => $contentType->name,
-                'api_id' => $contentType->api_id,
-                'singular_name' => $contentType->singular_name,
-                'plural_name' => $contentType->plural_name,
-            ],
-            'tag' => [
-                'id' => $tag->id,
-                'name' => $tag->name,
-                'slug' => $tag->slug,
-                'description' => $tag->description,
-                'parent_id' => $tag->parent_id,
-                'order' => $tag->order,
-            ],
-            'flatTags' => Tag::where('id', '!=', $tag->id)
-                ->orderBy('name')
-                ->get()
-                ->map(function ($t) {
-                    return [
-                        'id' => $t->id,
-                        'name' => $t->name,
-                        'parent_id' => $t->parent_id,
-                    ];
-                }),
-        ]);
+        // Adding and editing happen on the tags list itself.
+        return redirect()->route('admin.content-manager.tags.index', $contentType->api_id);
     }
 
     /**

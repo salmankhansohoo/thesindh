@@ -30,13 +30,13 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 38 | 3 | 2 | 43 | 93% |
-| 1. Reliability | 50 | 9 | 2 | 61 | 85% |
+| 1. Reliability | 56 | 3 | 2 | 61 | 95% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **88** | **38** | **4** | **130** | **70%** |
+| **All** | **94** | **32** | **4** | **130** | **75%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 256 passed, 0 failed |
+| Test suite | 257 passed, 0 failed |
 | Frontend assets (`public/build`) | Not rebuilt yet. The JavaScript changes from 0.5, 1.2, 1.3 and 1.6 reach the browser after the next build. |
 
 ## Waiting on the owner
@@ -109,7 +109,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0.3.2 | Used by collection pages, blog, dynamic entries, home page, next/previous and related links, sitemaps, public API | S-04 | ✅ Done | `28d59c96` | Two older copies of the rule removed |
 | 0.3.3 | Public API: fixed column list, `is_api_enabled` checked, sorting limited, paging bounds | S-04, M-07 | ✅ Done | `28d59c96` | |
 | 0.3.4 | Unreachable API routes and slug lookup fixed | S-04 | ✅ Done | `28d59c96` | `PublicVisibilityTest` (11); checked with temporary live, trashed and scheduled entries |
-| 0.3.5 | Admin relation pickers also offer scheduled entries, marked as scheduled; public pages still hide them | S-04 | ✅ Done | this commit | Relation endpoints return published entries including scheduled ones (`scheduled: true`), never drafts or trash; public pages still hide scheduled entries. Extra fix: the relation picker showed three hard-coded sample entries; it now loads and searches real entries (marked Published or Scheduled). Test added to `ApiInputBoundsTest` |
+| 0.3.5 | Admin relation pickers also offer scheduled entries, marked as scheduled; public pages still hide them | S-04 | ✅ Done | `6daa023d` | Relation endpoints return published entries including scheduled ones (`scheduled: true`), never drafts or trash; public pages still hide scheduled entries. Extra fix: the relation picker showed three hard-coded sample entries; it now loads and searches real entries (marked Published or Scheduled). Test added to `ApiInputBoundsTest` |
 
 ### 0.4 Media
 
@@ -191,12 +191,12 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.2.3 | "Edit content type" and dashboard quick links open working screens | U-01 | ✅ Done | `857b8cc2` | |
 | 1.2.4 | Media Settings "Reset to Defaults" button removed (no server action) | U-01 | ✅ Done | `857b8cc2` | |
 | 1.2.5 | Unreachable UserAccount, Navigation and Templates screens removed | U-01 | ✅ Done | `857b8cc2` | |
-| 1.2.6 | Global Categories and Tags pages | U-01 | 🚧 Blocked | | Needs `routes/web.php`, which the other session is editing |
-| 1.2.7 | ContentTypes Create, Edit and LayoutEdit pages | U-01 | 🚧 Blocked | | Same; direct URLs only |
-| 1.2.8 | Languages Create, Edit and Show pages | U-01 | 🚧 Blocked | | Same |
-| 1.2.9 | Translations Edit and Show pages | U-01 | 🚧 Blocked | | Same |
-| 1.2.10 | ContentManager Categories and Tags Create and Edit pages | U-01 | 🚧 Blocked | | Same |
-| 1.2.11 | `Auth/ChangePassword` page | U-01 | 🚧 Blocked | | Same |
+| 1.2.6 | Global Categories and Tags pages | U-01 | ✅ Done | this commit | Global Categories and Tags had no screens and categories now belong to content types: their URLs open Content with a note to use the type's Categories or Tags |
+| 1.2.7 | ContentTypes Create, Edit and LayoutEdit pages | U-01 | ✅ Done | this commit | Create opens the builder list; Edit and Layout open the content type's builder page |
+| 1.2.8 | Languages Create, Edit and Show pages | U-01 | ✅ Done | this commit | Create, Edit and Show open the Languages list, which adds and edits in dialogs |
+| 1.2.9 | Translations Edit and Show pages | U-01 | ✅ Done | this commit | Open the content type's translation page |
+| 1.2.10 | ContentManager Categories and Tags Create and Edit pages | U-01 | ✅ Done | this commit | Open the Categories or Tags list, which adds and edits on the page |
+| 1.2.11 | `Auth/ChangePassword` page | U-01 | ✅ Done | this commit | `ForcePasswordChangeController` removed: it had no route, needed Laravel Fortify (not installed) and read a column that doesn't exist. Test: `RedirectedScreensTest`; no unknown route names on the branch |
 | 1.2.12 | PageBuilderContent Create, Edit and Show pages | U-01 | ➖ Not doing | | Retired in 3.7 |
 | 1.2.13 | Backup creation calls `backup:run`, which isn't installed | U-01 | ✅ Done | `94b16ed9` | Fixed by 1.9.2 (the package is installed) |
 
@@ -343,6 +343,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | Rest of 1.2: URLs without a page now open the screen that does the job; dead forced-password controller removed. |
 | 2 Nov 2026 | 0.3.5 scheduled entries in relation pickers; picker connected to real data. |
 | 2 Nov 2026 | 1.4.4 Super Admin log clean-up done. |
 | 2 Nov 2026 | Database Updates work from 31 Oct adopted (owner's choice); milestone 1.10 done; 0.6.5 done. |

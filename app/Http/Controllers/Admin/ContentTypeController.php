@@ -81,27 +81,10 @@ class ContentTypeController extends Controller
     /**
      * Show the form for creating a new content type.
      */
-    public function create(): Response
+    public function create(): \Illuminate\Http\RedirectResponse
     {
-        $fieldTypes = ContentTypeField::getAvailableTypes();
-        $defaultCategorySettings = [
-            'allow_multiple' => true,
-            'required' => false,
-            'hierarchical' => true,
-            'shared_categories' => true,
-        ];
-        $defaultTagSettings = [
-            'allow_multiple' => true,
-            'required' => false,
-            'auto_create' => true,
-            'shared_tags' => true,
-        ];
-
-        return Inertia::render('Admin/ContentTypes/Create', [
-            'fieldTypes' => $fieldTypes,
-            'defaultCategorySettings' => $defaultCategorySettings,
-            'defaultTagSettings' => $defaultTagSettings,
-        ]);
+        // New content types are created in the builder on the list page.
+        return redirect()->route('admin.content-types.index');
     }
 
     /**
@@ -360,65 +343,10 @@ class ContentTypeController extends Controller
     /**
      * Show the form for editing the specified content type.
      */
-    public function edit(ContentType $contentType): Response
+    public function edit(ContentType $contentType): \Illuminate\Http\RedirectResponse
     {
-        $contentType->load(['contentTypeFields' => function ($query) {
-            $query->orderBy('order');
-        }]);
-        $fieldTypes = ContentTypeField::getAvailableTypes();
-        $defaultCategorySettings = [
-            'allow_multiple' => true,
-            'required' => false,
-            'hierarchical' => true,
-            'shared_categories' => true,
-        ];
-        $defaultTagSettings = [
-            'allow_multiple' => true,
-            'required' => false,
-            'auto_create' => true,
-            'shared_tags' => true,
-        ];
-
-        return Inertia::render('Admin/ContentTypes/Edit', [
-            'contentType' => [
-                'id' => $contentType->id,
-                'name' => $contentType->name,
-                'api_id' => $contentType->api_id,
-                'singular_name' => $contentType->singular_name,
-                'plural_name' => $contentType->plural_name,
-                'kind' => $contentType->kind,
-                'description' => $contentType->description,
-                'icon' => $contentType->icon,
-                'is_translatable' => $contentType->is_translatable,
-                'order' => $contentType->order ?? 0,
-                'fields' => $contentType->contentTypeFields->map(function ($field) {
-                    return [
-                        'id' => (string) $field->id,
-                        'name' => $field->name,
-                        'api_id' => $field->api_id,
-                        'type' => $field->type,
-                        'options' => $field->options,
-                        'validations' => $field->validations,
-                        'order' => $field->order,
-                        'is_required' => $field->is_required,
-                        'is_unique' => $field->is_unique,
-                        'is_translatable' => $field->is_translatable,
-                        'is_default' => $field->is_default,
-                    ];
-                }),
-                'supports_categories' => $contentType->supports_categories,
-                'supports_tags' => $contentType->supports_tags,
-                'category_settings' => $contentType->category_settings ?? $defaultCategorySettings,
-                'tag_settings' => $contentType->tag_settings ?? $defaultTagSettings,
-                'related_content_types' => $contentType->related_content_types ?? [],
-                'filter_settings' => $contentType->filter_settings ?? [],
-                'collection_settings' => $contentType->collection_settings ?? [],
-                'container_settings' => $contentType->container_settings ?? [],
-            ],
-            'fieldTypes' => $fieldTypes,
-            'defaultCategorySettings' => $defaultCategorySettings,
-            'defaultTagSettings' => $defaultTagSettings,
-        ]);
+        // Fields and settings are edited in the builder on the content type's page.
+        return redirect()->route('admin.content-types.show', $contentType);
     }
 
     /**
@@ -861,37 +789,10 @@ class ContentTypeController extends Controller
     /**
      * Show the layout management page for editing ->container_settings
      */
-    public function editLayout($id)
+    public function editLayout($id): \Illuminate\Http\RedirectResponse
     {
-        $contentType = ContentType::findOrFail($id);
-
-        // Load fields from content_type_fields table with proper ordering
-        $contentType->load(['contentTypeFields' => function ($query) {
-            $query->orderBy('order');
-        }]);
-
-        return Inertia::render('Admin/ContentTypes/LayoutEdit', [
-            'contentType' => [
-                'id' => $contentType->id,
-                'name' => $contentType->name,
-                'api_id' => $contentType->api_id,
-                'fields' => $contentType->contentTypeFields->map(function ($field) {
-                    return [
-                        'id' => $field->id,
-                        'name' => $field->name,
-                        'api_id' => $field->api_id,
-                        'type' => $field->type,
-                        'is_required' => $field->is_required,
-                        'is_unique' => $field->is_unique,
-                        'is_translatable' => $field->is_translatable,
-                        'options' => $field->options,
-                        'validations' => $field->validations,
-                        'order' => $field->order,
-                    ];
-                }),
-                'container_settings' => $contentType->container_settings ?? [],
-            ],
-        ]);
+        // The layout is arranged in the builder on the content type's page.
+        return redirect()->route('admin.content-types.show', $id);
     }
 
     /**

@@ -23,73 +23,16 @@ class CategoryController extends Controller
         // Old middleware $this->middleware('resource.permission:posts'); removed
     }
 
-    public function index()
+    public function index(): \Illuminate\Http\RedirectResponse
     {
-        $this->checkPermission('view-categories'); // view-categories
-
-        // Define a recursive function for eager loading children with their parents, ordered
-        $loadHierarchy = function ($query) use (&$loadHierarchy) {
-            $query->with([
-                // Recursively load children using the same logic
-                'children' => $loadHierarchy,
-                // Load the parent for each category in the current level of the hierarchy
-                'parent'
-            ])
-            ->withCount('posts') // Add posts count for children
-            // Order children at the current level
-            ->orderBy('order', 'asc')
-            ->orderBy('name', 'asc');
-        };
-
-        // Fetch root categories (where parent_id is null)
-        // Eager load their children (and subsequent descendants) using the defined hierarchy loader
-        // Also load the parent for the root categories (which will be null but consistent)
-        $displayCategories = Category::whereNull('parent_id')
-            ->with([
-                'children' => $loadHierarchy, // Start the recursive loading for children of root categories
-                'parent'                      // Load parent for root categories
-            ])
-            ->withCount('posts') // Add posts count
-            // Order the root categories themselves
-            ->orderBy('order', 'asc')
-            ->orderBy('name', 'asc')
-            ->get();
-
-        // All categories for the parent selection dropdown in the create/edit form
-        $allCategoriesForForm = Category::select('id', 'name', 'parent_id', 'order')
-                                        ->orderBy('order', 'asc')
-                                        ->orderBy('name', 'asc')
-                                        ->get()
-                                        ->map(fn($category) => [
-                                            'id' => $category->id,
-                                            'name' => $category->name,
-                                            'parent_id' => $category->parent_id,
-                                            'order' => $category->order,
-                                        ]);
-
-        return Inertia::render('Admin/Categories/Index', [
-            'categories' => $displayCategories,
-            'allCategoriesForForm' => $allCategoriesForForm,
-        ]);
+        // Categories belong to a content type and are managed from its list (Content › type › Categories).
+        return redirect()->route('admin.content-manager.index')->with('info', 'Categories are managed per content type: open a content type and choose Categories.');
     }
 
-    public function create()
+    public function create(): \Illuminate\Http\RedirectResponse
     {
-        $this->checkPermission('create-categories'); // create-categories
-
-        $allCategoriesForForm = Category::select('id', 'name', 'parent_id', 'order')
-                                        ->orderBy('order', 'asc')
-                                        ->orderBy('name', 'asc')
-                                        ->get()
-                                        ->map(fn($category) => [
-                                            'id' => $category->id,
-                                            'name' => $category->name,
-                                            'parent_id' => $category->parent_id,
-                                            'order' => $category->order,
-                                        ]);
-        return Inertia::render('Admin/Categories/Create', [
-            'categories' => $allCategoriesForForm,
-        ]);
+        // Categories belong to a content type and are managed from its list (Content › type › Categories).
+        return redirect()->route('admin.content-manager.index')->with('info', 'Categories are managed per content type: open a content type and choose Categories.');
     }
 
     public function store(Request $request)
@@ -119,42 +62,16 @@ class CategoryController extends Controller
         return redirect()->route('admin.categories.index')->with('success', 'Category created successfully.');
     }
 
-    public function show(Category $category)
+    public function show(Category $category): \Illuminate\Http\RedirectResponse
     {
-        $this->checkPermission('view-categories'); // view-categories
-
-        // Eager load posts related to this category.
-        // Paginate posts if you expect many.
-        $category->load(['posts' => function ($query) {
-            $query->latest()->paginate(15); // Example: Paginate posts
-        }]);
-
-        // Pass the category model. The 'posts' relationship is now loaded onto it.
-        return Inertia::render('Admin/Categories/Show', [
-            'category' => $category,
-        ]);
+        // Categories belong to a content type and are managed from its list (Content › type › Categories).
+        return redirect()->route('admin.content-manager.index')->with('info', 'Categories are managed per content type: open a content type and choose Categories.');
     }
 
-    public function edit(Category $category)
+    public function edit(Category $category): \Illuminate\Http\RedirectResponse
     {
-        $this->checkPermission('edit-categories'); // edit-categories
-
-        $category->load('parent'); // Eager load parent for display
-        $allCategoriesForForm = Category::select('id', 'name', 'parent_id', 'order')
-                                      ->where('id', '!=', $category->id)
-                                      ->whereNotIn('id', $this->getDescendantIds($category))
-                                      ->orderBy('order', 'asc')
-                                      ->orderBy('name', 'asc')
-                                      ->get()->map(fn($cat) => [
-                                          'id' => $cat->id,
-                                          'name' => $cat->name,
-                                          'parent_id' => $cat->parent_id,
-                                          'order' => $cat->order,
-                                      ]);
-        return Inertia::render('Admin/Categories/Edit', [
-            'category' => $category,
-            'categories' => $allCategoriesForForm,
-        ]);
+        // Categories belong to a content type and are managed from its list (Content › type › Categories).
+        return redirect()->route('admin.content-manager.index')->with('info', 'Categories are managed per content type: open a content type and choose Categories.');
     }
 
     public function update(Request $request, Category $category)

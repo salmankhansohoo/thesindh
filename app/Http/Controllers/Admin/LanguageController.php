@@ -73,14 +73,10 @@ class LanguageController extends Controller
     /**
      * Show the form for creating a new language.
      */
-    public function create(): Response
+    public function create(): \Illuminate\Http\RedirectResponse
     {
-        return Inertia::render('Admin/Languages/Create', [
-            'displayModes' => collect(LanguageDisplayMode::cases())->map(fn ($mode) => [
-                'value' => $mode->value,
-                'label' => $mode->displayName(),
-            ]),
-        ]);
+        // Languages are added and edited in dialogs on the list.
+        return redirect()->route('admin.languages.index');
     }
 
     /**
@@ -118,73 +114,19 @@ class LanguageController extends Controller
     /**
      * Display the specified language.
      */
-    public function show(Language $language): Response
+    public function show(Language $language): \Illuminate\Http\RedirectResponse
     {
-        return Inertia::render('Admin/Languages/Show', [
-            'language' => [
-                'id' => $language->id,
-                'name' => $language->name,
-                'native_name' => $language->native_name,
-                'code' => $language->code,
-                'locale' => $language->locale,
-                'flag_emoji' => $language->flag_emoji,
-                'flag_icon' => $language->flag_icon,
-                'is_rtl' => $language->is_rtl,
-                'is_active' => $language->is_active,
-                'is_default' => $language->is_default,
-                'is_admin_active' => $language->is_admin_active,
-                'is_frontend_active' => $language->is_frontend_active,
-                'is_admin_default' => $language->is_admin_default,
-                'is_frontend_default' => $language->is_frontend_default,
-                'sort_order' => $language->sort_order,
-                'meta' => $language->meta,
-                'direction' => $language->getDirection(),
-                'css_class' => $language->getCssClass(),
-                'flag_display' => $language->getFlagDisplay(),
-                'created_at' => $language->created_at,
-                'updated_at' => $language->updated_at,
-                'created_by' => $language->createdBy,
-                'updated_by' => $language->updatedBy,
-            ],
-            'stats' => [
-                'total_translations' => $language->translatableContents()->count(),
-                'models_with_translations' => $language->translatableContents()
-                    ->select('translatable_type')
-                    ->distinct()
-                    ->count(),
-            ],
-        ]);
+        // Languages are added and edited in dialogs on the list.
+        return redirect()->route('admin.languages.index');
     }
 
     /**
      * Show the form for editing the specified language.
      */
-    public function edit(Language $language): Response
+    public function edit(Language $language): \Illuminate\Http\RedirectResponse
     {
-        return Inertia::render('Admin/Languages/Edit', [
-            'language' => [
-                'id' => $language->id,
-                'name' => $language->name,
-                'native_name' => $language->native_name,
-                'code' => $language->code,
-                'locale' => $language->locale,
-                'flag_emoji' => $language->flag_emoji,
-                'flag_icon' => $language->flag_icon,
-                'is_rtl' => $language->is_rtl,
-                'is_active' => $language->is_active,
-                'is_default' => $language->is_default,
-                'is_admin_active' => $language->is_admin_active,
-                'is_frontend_active' => $language->is_frontend_active,
-                'is_admin_default' => $language->is_admin_default,
-                'is_frontend_default' => $language->is_frontend_default,
-                'sort_order' => $language->sort_order,
-                'meta' => $language->meta,
-            ],
-            'displayModes' => collect(LanguageDisplayMode::cases())->map(fn ($mode) => [
-                'value' => $mode->value,
-                'label' => $mode->displayName(),
-            ]),
-        ]);
+        // Languages are added and edited in dialogs on the list.
+        return redirect()->route('admin.languages.index');
     }
 
     /**
