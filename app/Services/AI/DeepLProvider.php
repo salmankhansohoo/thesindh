@@ -3,7 +3,6 @@
 namespace App\Services\AI;
 
 use App\Contracts\AIProviderInterface;
-use Illuminate\Support\Facades\Http;
 
 class DeepLProvider implements AIProviderInterface
 {
@@ -42,12 +41,12 @@ class DeepLProvider implements AIProviderInterface
             $params['source_lang'] = strtoupper($sourceLanguage);
         }
 
-        $response = Http::withHeaders([
+        $response = OutboundHttp::client()->withHeaders([
             'Authorization' => "DeepL-Auth-Key {$this->apiKey}",
         ])->timeout(30)->post("{$this->baseUrl}/translate", $params);
 
         if (!$response->successful()) {
-            throw new \RuntimeException("DeepL API error: " . $response->body());
+            throw OutboundHttp::failure('DeepL', $response);
         }
 
         $translations = $response->json('translations') ?? [];

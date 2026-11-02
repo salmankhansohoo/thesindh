@@ -3,7 +3,6 @@
 namespace App\Services\AI;
 
 use App\Contracts\AIProviderInterface;
-use Illuminate\Support\Facades\Http;
 
 class OpenAIProvider implements AIProviderInterface
 {
@@ -29,7 +28,7 @@ class OpenAIProvider implements AIProviderInterface
 
     public function translate(string $text, string $targetLanguage, string $sourceLanguage = 'en'): string
     {
-        $response = Http::withToken($this->apiKey)->timeout(30)->post(
+        $response = OutboundHttp::client()->withToken($this->apiKey)->timeout(30)->post(
             "{$this->baseUrl}/chat/completions",
             [
                 'model' => $this->model,
@@ -45,7 +44,7 @@ class OpenAIProvider implements AIProviderInterface
         );
 
         if (!$response->successful()) {
-            throw new \RuntimeException("OpenAI API error: " . $response->body());
+            throw OutboundHttp::failure('OpenAI', $response);
         }
 
         return trim($response->json('choices.0.message.content') ?? '');
@@ -61,7 +60,7 @@ class OpenAIProvider implements AIProviderInterface
 
         $prompt = implode("\n", $numbered);
 
-        $response = Http::withToken($this->apiKey)->timeout(60)->post(
+        $response = OutboundHttp::client()->withToken($this->apiKey)->timeout(60)->post(
             "{$this->baseUrl}/chat/completions",
             [
                 'model' => $this->model,
@@ -78,7 +77,7 @@ class OpenAIProvider implements AIProviderInterface
         );
 
         if (!$response->successful()) {
-            throw new \RuntimeException("OpenAI API error: " . $response->body());
+            throw OutboundHttp::failure('OpenAI', $response);
         }
 
         $raw = $response->json('choices.0.message.content') ?? '';

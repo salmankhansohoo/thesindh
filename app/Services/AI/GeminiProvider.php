@@ -3,7 +3,6 @@
 namespace App\Services\AI;
 
 use App\Contracts\AIProviderInterface;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class GeminiProvider implements AIProviderInterface
@@ -32,7 +31,7 @@ class GeminiProvider implements AIProviderInterface
     {
         $prompt = $this->buildPrompt($text, $targetLanguage, $sourceLanguage);
 
-        $response = Http::timeout(30)->post(
+        $response = OutboundHttp::client()->timeout(30)->post(
             "{$this->baseUrl}/{$this->model}:generateContent?key={$this->apiKey}",
             [
                 'contents' => [[
@@ -46,7 +45,7 @@ class GeminiProvider implements AIProviderInterface
         );
 
         if (!$response->successful()) {
-            throw new \RuntimeException("Gemini API error: " . $response->body());
+            throw OutboundHttp::failure('Gemini', $response);
         }
 
         return trim($response->json('candidates.0.content.parts.0.text') ?? '');
@@ -65,7 +64,7 @@ class GeminiProvider implements AIProviderInterface
             . "Do not add any explanations.\n\n"
             . implode("\n", $numbered);
 
-        $response = Http::timeout(60)->post(
+        $response = OutboundHttp::client()->timeout(60)->post(
             "{$this->baseUrl}/{$this->model}:generateContent?key={$this->apiKey}",
             [
                 'contents' => [[
@@ -76,7 +75,7 @@ class GeminiProvider implements AIProviderInterface
         );
 
         if (!$response->successful()) {
-            throw new \RuntimeException("Gemini API error: " . $response->body());
+            throw OutboundHttp::failure('Gemini', $response);
         }
 
         $raw = $response->json('candidates.0.content.parts.0.text') ?? '';

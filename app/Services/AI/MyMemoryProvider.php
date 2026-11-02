@@ -3,7 +3,6 @@
 namespace App\Services\AI;
 
 use App\Contracts\AIProviderInterface;
-use Illuminate\Support\Facades\Http;
 
 class MyMemoryProvider implements AIProviderInterface
 {
@@ -33,10 +32,10 @@ class MyMemoryProvider implements AIProviderInterface
             $params['key'] = $this->apiKey;
         }
 
-        $response = Http::timeout(30)->get("{$this->baseUrl}/get", $params);
+        $response = OutboundHttp::client()->timeout(30)->get("{$this->baseUrl}/get", $params);
 
         if (!$response->successful()) {
-            throw new \RuntimeException("MyMemory error: " . $response->body());
+            throw OutboundHttp::failure('MyMemory', $response);
         }
 
         $data = $response->json();

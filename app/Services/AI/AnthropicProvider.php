@@ -3,7 +3,6 @@
 namespace App\Services\AI;
 
 use App\Contracts\AIProviderInterface;
-use Illuminate\Support\Facades\Http;
 
 class AnthropicProvider implements AIProviderInterface
 {
@@ -29,7 +28,7 @@ class AnthropicProvider implements AIProviderInterface
 
     public function translate(string $text, string $targetLanguage, string $sourceLanguage = 'en'): string
     {
-        $response = Http::withHeaders([
+        $response = OutboundHttp::client()->withHeaders([
             'x-api-key'         => $this->apiKey,
             'anthropic-version' => '2023-06-01',
         ])->timeout(30)->post("{$this->baseUrl}/messages", [
@@ -42,7 +41,7 @@ class AnthropicProvider implements AIProviderInterface
         ]);
 
         if (!$response->successful()) {
-            throw new \RuntimeException("Anthropic API error: " . $response->body());
+            throw OutboundHttp::failure('Anthropic', $response);
         }
 
         return trim($response->json('content.0.text') ?? '');
@@ -60,7 +59,7 @@ class AnthropicProvider implements AIProviderInterface
             . "Return ONLY the numbered translated lines.\n\n"
             . implode("\n", $numbered);
 
-        $response = Http::withHeaders([
+        $response = OutboundHttp::client()->withHeaders([
             'x-api-key'         => $this->apiKey,
             'anthropic-version' => '2023-06-01',
         ])->timeout(60)->post("{$this->baseUrl}/messages", [
@@ -70,7 +69,7 @@ class AnthropicProvider implements AIProviderInterface
         ]);
 
         if (!$response->successful()) {
-            throw new \RuntimeException("Anthropic API error: " . $response->body());
+            throw OutboundHttp::failure('Anthropic', $response);
         }
 
         $raw = $response->json('content.0.text') ?? '';

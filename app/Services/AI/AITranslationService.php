@@ -98,7 +98,7 @@ class AITranslationService
     public function translateItem(
         object $item,
         Language $targetLanguage,
-        string $providerKey = null,
+        ?string $providerKey = null,
         string $sourceLanguage = 'en'
     ): array {
         $provider = $this->getProvider($providerKey);
@@ -163,7 +163,7 @@ class AITranslationService
     public function translateAll(
         string $modelClass,
         Language $targetLanguage,
-        string $providerKey = null,
+        ?string $providerKey = null,
         string $sourceLanguage = 'en',
         bool $skipExisting = true
     ): array {

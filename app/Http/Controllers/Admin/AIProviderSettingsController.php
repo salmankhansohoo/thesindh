@@ -295,7 +295,7 @@ class AIProviderSettingsController extends Controller
     private function fetchGeminiModels(string $apiKey): array
     {
         $baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
-        $response = \Illuminate\Support\Facades\Http::timeout(10)
+        $response = \App\Services\AI\OutboundHttp::client()->timeout(10)
             ->get($baseUrl, ['key' => $apiKey, 'pageSize' => 100]);
 
         if (!$response->successful()) {
@@ -313,7 +313,7 @@ class AIProviderSettingsController extends Controller
     private function fetchOpenAIModels(string $apiKey, ?string $baseUrl): array
     {
         $url = rtrim($baseUrl ?? 'https://api.openai.com/v1', '/') . '/models';
-        $response = \Illuminate\Support\Facades\Http::withToken($apiKey)->timeout(10)->get($url);
+        $response = \App\Services\AI\OutboundHttp::client()->withToken($apiKey)->timeout(10)->get($url);
 
         if (!$response->successful()) {
             throw new \RuntimeException('OpenAI API error: ' . $response->json('error.message', 'HTTP '.$response->status()));
@@ -330,7 +330,7 @@ class AIProviderSettingsController extends Controller
     private function fetchAnthropicModels(string $apiKey, ?string $baseUrl): array
     {
         $url = rtrim($baseUrl ?? 'https://api.anthropic.com/v1', '/') . '/models';
-        $response = \Illuminate\Support\Facades\Http::withHeaders([
+        $response = \App\Services\AI\OutboundHttp::client()->withHeaders([
             'x-api-key'         => $apiKey,
             'anthropic-version' => '2023-06-01',
         ])->timeout(10)->get($url);

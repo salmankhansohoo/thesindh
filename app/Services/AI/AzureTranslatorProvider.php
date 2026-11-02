@@ -3,7 +3,6 @@
 namespace App\Services\AI;
 
 use App\Contracts\AIProviderInterface;
-use Illuminate\Support\Facades\Http;
 
 class AzureTranslatorProvider implements AIProviderInterface
 {
@@ -37,7 +36,7 @@ class AzureTranslatorProvider implements AIProviderInterface
     {
         $body = array_map(fn($t) => ['Text' => $t], array_values($texts));
 
-        $response = Http::withHeaders([
+        $response = OutboundHttp::client()->withHeaders([
             'Ocp-Apim-Subscription-Key'    => $this->apiKey,
             'Ocp-Apim-Subscription-Region' => $this->region,
         ])->timeout(30)->post("{$this->baseUrl}/translate", $body, [
@@ -49,7 +48,7 @@ class AzureTranslatorProvider implements AIProviderInterface
         ]);
 
         if (!$response->successful()) {
-            throw new \RuntimeException("Azure Translator API error: " . $response->body());
+            throw OutboundHttp::failure('Azure Translator', $response);
         }
 
         $data = $response->json() ?? [];

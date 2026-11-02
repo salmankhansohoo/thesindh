@@ -160,6 +160,7 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | M-24 | **Fixed (1.8)** | Password hashed one-way (existing value converted by migration) and never sent to the browser; access cookie compared in constant time |
 | M-25 | **Fixed (1.8)** | Magic-link mail sent after the response; same message for known and unknown emails |
 | M-29 | **Fixed (1.8)** | ffmpeg/ffprobe limited to local files (`-protocol_whitelist file`, `-nostdin`); video previews now read the right path; unused audio services removed |
+| M-05 | **Fixed (1.8)** | Every AI request's URL checked as it is sent; no redirects; error bodies logged, not shown |
 | M-26 | **Partly fixed (0.9)** | `public/.DS_Store` removed from the repository and `.DS_Store` ignored (on `phase-0-hardening`). The other items (screenshots in `public/`, `.bak` and `.vue` files, example and dev pages) remain; the `.bak` tests went in 1.1. |
 | M-27 | Mixed | `tsc` errors 90 → **82**; ESLint errors 1,941 → **2,002** (158 files) |
 | Other M-xx | Open | Files unchanged |

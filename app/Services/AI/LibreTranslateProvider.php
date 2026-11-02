@@ -3,7 +3,6 @@
 namespace App\Services\AI;
 
 use App\Contracts\AIProviderInterface;
-use Illuminate\Support\Facades\Http;
 
 class LibreTranslateProvider implements AIProviderInterface
 {
@@ -38,10 +37,10 @@ class LibreTranslateProvider implements AIProviderInterface
             $payload['api_key'] = $this->apiKey;
         }
 
-        $response = Http::timeout(30)->post("{$this->baseUrl}/translate", $payload);
+        $response = OutboundHttp::client()->timeout(30)->post("{$this->baseUrl}/translate", $payload);
 
         if (!$response->successful()) {
-            throw new \RuntimeException("LibreTranslate error: " . $response->body());
+            throw OutboundHttp::failure('LibreTranslate', $response);
         }
 
         return $response->json('translatedText') ?? '';

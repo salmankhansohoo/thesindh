@@ -4,7 +4,6 @@ namespace App\Services\AI;
 
 use App\Contracts\AIProviderInterface;
 use App\Models\AIProviderConfig;
-use Illuminate\Support\Facades\Http;
 
 /**
  * Generic OpenAI-compatible HTTP provider for custom endpoints.
@@ -37,7 +36,7 @@ class GenericHttpProvider implements AIProviderInterface
 
     public function translate(string $text, string $targetLanguage, string $sourceLanguage = 'en'): string
     {
-        $response = Http::withToken($this->apiKey)
+        $response = OutboundHttp::client()->withToken($this->apiKey)
             ->timeout(30)
             ->post("{$this->baseUrl}/chat/completions", [
                 'model'    => $this->model,
@@ -49,7 +48,7 @@ class GenericHttpProvider implements AIProviderInterface
             ]);
 
         if (!$response->successful()) {
-            throw new \RuntimeException("Custom provider error: " . $response->body());
+            throw OutboundHttp::failure('Custom provider', $response);
         }
 
         return trim($response->json('choices.0.message.content') ?? '');
