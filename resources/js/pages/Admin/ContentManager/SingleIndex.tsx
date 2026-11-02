@@ -22,6 +22,7 @@ import RichTextareaMarkdownField from './partials/fields/richtextarea-markdown';
 import ContentTypeSidebar from './partials/sidebar';
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { TagPicker } from '@/components/TagPicker';
+import { usePermissions } from '@/hooks/usePermissions';
 
 interface Props {
   contentType: any;
@@ -36,6 +37,8 @@ interface Props {
 }
 
 export default function SingleIndex({ contentType, fields, entry, contentTypes, auth, categories, tags, selectedCategoryIds, selectedTagIds }: Props) {
+  // Technical details (type kind, schema link) are for people who manage content types.
+  const canManageTypes = usePermissions().hasPermission('manage-content-types');
   const [formData, setFormData] = useState<Record<string, any>>({
     ...(entry || {}),
     category_ids: selectedCategoryIds || [],
@@ -368,13 +371,15 @@ export default function SingleIndex({ contentType, fields, entry, contentTypes, 
             </Button>
           )}
 
-          <Button variant="outline" asChild size="sm">
-            <a href={route('admin.content-types.show', contentType.id)} target="_blank" rel="noopener noreferrer">
-              <LinkIcon className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">View Content Type</span>
-              <span className="sm:hidden">Type</span>
-            </a>
-          </Button>
+          {canManageTypes && (
+            <Button variant="outline" asChild size="sm">
+              <a href={route('admin.content-types.show', contentType.id)} target="_blank" rel="noopener noreferrer">
+                <LinkIcon className="h-4 w-4 mr-2" />
+                <span className="hidden sm:inline">View Content Type</span>
+                <span className="sm:hidden">Type</span>
+              </a>
+            </Button>
+          )}
         </div>
       </div>
 

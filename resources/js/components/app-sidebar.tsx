@@ -29,6 +29,7 @@ import {
   Layers3,
   MessageCircle,
   MessagesSquare,
+  SquarePen,
 } from 'lucide-react';
 import AppLogo from './app-logo';
 import ContentTypeService, { refreshContentTypeNavigation } from '@/services/contentTypeService';
@@ -104,34 +105,58 @@ export function AppSidebar() {
             .filter(item => item.isVisible);
     }
 
+    // Each content type gets its own entry ("Articles", "History") instead of one technical "Content Manager" screen.
+    const contentNavItems: NavItem[] = dynamicContentTypes
+        .filter((type) => type.show_in_content_manager !== false)
+        .map((type) => ({
+            title: type.plural_name || type.name,
+            href:
+                type.kind === 'single'
+                    ? route('admin.content-manager.single.index', type.api_id)
+                    : route('admin.content-manager.collection.index', type.api_id),
+            icon: Newspaper,
+            isVisible: hasPermission('access-content-manager'),
+        }));
+
+    // "New article" opens the editor of the blog collection directly.
+    const articleType = dynamicContentTypes.find((type) => type.kind !== 'single' && ['posts', 'post', 'blogs', 'blog'].includes(type.api_id));
+
     const mainNavItems: NavItem[] = filterNavItems([
+        {
+            title: t('admin.navigation.new_article', 'New article'),
+            href: articleType ? route('admin.content-manager.collection.create', articleType.api_id) : '#',
+            icon: SquarePen,
+            isVisible: !!articleType && hasPermission('create-posts'),
+        },
+
         // Dashboard - requires access-admin
         {
-            title: t('navigation.dashboard', 'Dashboard'),
+            title: t('admin.navigation.dashboard', 'Dashboard'),
             href: route('admin.dashboard'),
             icon: LayoutGrid,
             isVisible: hasPermission('access-admin'),
         },
 
-        // Content-Type Builder
+        // Content, one entry per type
         {
-            title: 'Content-Type Builder',
+            title: t('admin.navigation.content', 'Content'),
+            href: route('admin.content-manager.index'),
+            icon: Database,
+            isVisible: hasPermission('access-content-manager'),
+            ...(contentNavItems.length > 0 ? { children: contentNavItems } : {}),
+        },
+
+        // Defining content types and their fields is an admin task
+        {
+            title: t('admin.navigation.content_types', 'Content types'),
             href: route('admin.content-types.index'),
             icon: Layout,
             isVisible: hasPermission('manage-content-types'),
         },
 
-        // Content Manager (single item, no dynamic children)
-        {
-            title: 'Content Manager',
-            href: route('admin.content-manager.index'),
-            icon: Database,
-            isVisible: hasPermission('access-content-manager'),
-        },
-
         // Media Library - requires view-media
         {
-            title: t('navigation.media', 'Media Library'),
+            title: t('admin.navigation.media', 'Media Library'),
             href: route('admin.media.index'),
             icon: Image,
             isVisible: hasPermission('view-media'),
@@ -139,7 +164,7 @@ export function AppSidebar() {
 
         // Chat Management
         {
-            title: 'Chat',
+            title: t('admin.navigation.chat', 'Chat'),
             href: route('admin.chat.index'),
             icon: MessageCircle,
             isVisible: hasPermission('manage-settings'),
@@ -148,7 +173,7 @@ export function AppSidebar() {
 
         // Comment Moderation
         {
-            title: 'Comments',
+            title: t('admin.navigation.comments', 'Comments'),
             href: route('admin.comments.index'),
             icon: MessagesSquare,
             isVisible: canAccess(['publish-posts', 'publish-pages']),
@@ -157,31 +182,31 @@ export function AppSidebar() {
 
         // Legacy Content (keeping existing structure)
         // {
-        //     title: t('navigation.pages', 'Pages'),
+        //     title: t('admin.navigation.pages', 'Pages'),
         //     href: route('admin.pages.index'),
         //     icon: FileText,
         //     isVisible: hasPermission('view-pages'),
         // },
         // {
-        //     title: t('navigation.posts', 'Posts'),
+        //     title: t('admin.navigation.posts', 'Posts'),
         //     href: '#',
         //     icon: Newspaper,
         //     isVisible: hasPermission('view-posts'),
         //     children: [
         //         {
-        //             title: t('navigation.posts', 'All Posts'),
+        //             title: t('admin.navigation.posts', 'All Posts'),
         //             href: route('admin.posts.index'),
         //             icon: Newspaper,
         //             isVisible: hasPermission('view-posts'),
         //         },
         //         {
-        //             title: t('navigation.categories', 'Categories'),
+        //             title: t('admin.navigation.categories', 'Categories'),
         //             href: route('admin.categories.index'),
         //             icon: List,
         //             isVisible: hasPermission('view-categories'),
         //         },
         //         {
-        //             title: t('navigation.tags', 'Tags'),
+        //             title: t('admin.navigation.tags', 'Tags'),
         //             href: route('admin.tags.index'),
         //             icon: TagIcon,
         //             isVisible: hasPermission('view-tags'),
@@ -191,25 +216,25 @@ export function AppSidebar() {
 
         // Administration Section
         {
-            title: 'Administration',
+            title: t('admin.navigation.administration', 'People and access'),
             href: '#',
             icon: Shield,
             isVisible: canAccess(['manage-users', 'view-users', 'manage-roles', 'view-roles', 'view-permissions', 'manage-permissions']),
             children: [
                 {
-                    title: 'CMS Roles',
+                    title: t('admin.navigation.roles', 'Roles'),
                     href: route('admin.cms-roles.index'),
                     icon: Shield,
                     isVisible: canAccess(['manage-roles', 'view-roles']),
                 },
                 {
-                    title: t('navigation.users_list', 'Users'),
+                    title: t('admin.navigation.users_list', 'Users'),
                     href: route('admin.users.index'),
                     icon: Users,
                     isVisible: canAccess(['manage-users', 'view-users']),
                 },
                 {
-                    title: t('navigation.permissions', 'Permissions'),
+                    title: t('admin.navigation.permissions', 'Permissions'),
                     href: route('admin.permissions.index'),
                     icon: UserCheck,
                     isVisible: canAccess(['view-permissions', 'manage-permissions']),
@@ -219,25 +244,25 @@ export function AppSidebar() {
 
         // Languages & Translations
         {
-            title: t('navigation.languages', 'Languages'),
+            title: t('admin.navigation.languages', 'Languages'),
             href: '#',
             icon: Languages,
             isVisible: canAccess(['manage-languages', 'view-languages', 'manage-translations', 'view-translations']),
             children: [
                 {
-                    title: t('navigation.languages', 'Languages'),
+                    title: t('admin.navigation.languages', 'Languages'),
                     href: route('admin.languages.index'),
                     icon: Languages,
                     isVisible: canAccess(['manage-languages', 'view-languages']),
                 },
                 {
-                    title: t('navigation.language_files', 'Language Files'),
+                    title: t('admin.navigation.language_files', 'Language Files'),
                     href: route('admin.language-files.index'),
                     icon: Globe,
                     isVisible: hasPermission('manage-languages'),
                 },
                 {
-                    title: t('navigation.translations', 'Translations'),
+                    title: t('admin.navigation.translations', 'Translations'),
                     href: route('admin.translations.index'),
                     icon: Globe,
                     isVisible: canAccess(['manage-translations', 'view-translations']),
@@ -247,31 +272,31 @@ export function AppSidebar() {
 
         // Appearance
         {
-            title: t('navigation.appearance', 'Appearance'),
+            title: t('admin.navigation.appearance', 'Appearance'),
             href: '#',
             icon: Palette,
             isVisible: hasPermission('manage-appearance'),
             children: [
                 {
-                    title: t('navigation.themes', 'Themes'),
+                    title: t('admin.navigation.themes', 'Themes'),
                     href: '/admin/appearance/themes',
                     icon: Palette,
                     isVisible: hasPermission('manage-appearance'),
                 },
                 {
-                    title: t('navigation.menus', 'Menus'),
+                    title: t('admin.navigation.menus', 'Menus'),
                     href: '/admin/appearance/menus',
                     icon: MenuIcon,
                     isVisible: hasPermission('manage-appearance'),
                 },
                 {
-                    title: t('navigation.fonts', 'Fonts'),
+                    title: t('admin.navigation.fonts', 'Fonts'),
                     href: route('admin.fonts.index'),
                     icon: Type,
                     isVisible: hasPermission('manage-appearance'),
                 },
                 {
-                    title: 'Templates',
+                    title: t('admin.navigation.templates', 'Templates'),
                     href: route('admin.appearance.templates.index'),
                     icon: Layout,
                     isVisible: hasPermission('manage-appearance'),
@@ -282,49 +307,49 @@ export function AppSidebar() {
 
     // Settings nav item for the footer
     const settingsNavItem: NavItem = {
-        title: t('navigation.settings', 'Settings'),
+        title: t('admin.navigation.settings', 'Settings'),
         href: route('admin.settings.index'),
         icon: Settings,
         isVisible: hasPermission('view-settings'),
         children: [
             {
-                title: t('navigation.general', 'General'),
+                title: t('admin.navigation.general', 'General'),
                 href: route('admin.settings.index'),
                 icon: Settings,
                 isVisible: hasPermission('view-settings'),
             },
             {
-                title: 'Media Settings',
+                title: t('admin.navigation.media_settings', 'Media'),
                 href: route('admin.media-settings.index'),
                 icon: Image,
                 isVisible: hasPermission('view-settings'),
             },
             {
-                title: 'URL Structure',
+                title: t('admin.navigation.url_structure', 'Web addresses'),
                 href: route('admin.settings.url-structure'),
                 icon: Globe,
                 isVisible: hasPermission('view-settings'),
             },
             {
-                title: t('navigation.backup', 'Backup'),
+                title: t('admin.navigation.backup', 'Backup'),
                 href: route('admin.backup.index'),
                 icon: FileText,
                 isVisible: hasPermission('view-settings'),
             },
             {
-                title: t('navigation.login_history', 'Login History'),
+                title: t('admin.navigation.login_history', 'Login History'),
                 href: route('admin.settings.login-history'),
                 icon: UserCheck,
                 isVisible: hasPermission('view-settings'),
             },
             {
-                title: t('navigation.personalisation', 'Personalisation'),
+                title: t('admin.navigation.personalisation', 'Personalisation'),
                 href: route('admin.settings.personalisation'),
                 icon: Palette,
                 isVisible: hasPermission('view-settings'),
             },
             {
-                title: t('navigation.audit_logs', 'Audit Logs'),
+                title: t('admin.navigation.audit_logs', 'Audit Logs'),
                 href: route('admin.settings.audit-logs'),
                 icon: FileText,
                 isVisible: hasPermission('view-settings'),
@@ -336,7 +361,7 @@ export function AppSidebar() {
                 isVisible: isSuperAdmin,
             },
             {
-                title: t('navigation.security', 'Security Settings'),
+                title: t('admin.navigation.security', 'Security Settings'),
                 href: route('admin.settings.security'),
                 icon: Shield,
                 isVisible: hasPermission('view-settings'),

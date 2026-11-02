@@ -31,6 +31,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { TagPicker } from '@/components/TagPicker';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { usePermissions } from '@/hooks/usePermissions';
 
 const MdxRichTextEditor = lazy(() => import('@/components/MdxRichTextEditor'));
 
@@ -236,6 +237,8 @@ export default function EditContentManager({
   entry_supports_comments_override = false,
   abilities,
 }: Props) {
+  // Technical details (type kind, schema link) are for people who manage content types.
+  const canManageTypes = usePermissions().hasPermission('manage-content-types');
   // Without publish rights the entry keeps its status: one Save button, no Publish/Unpublish.
   const canPublish = abilities?.publish ?? true;
   const canDelete = abilities?.delete ?? true;
@@ -1325,7 +1328,7 @@ export default function EditContentManager({
                 <div>
                   <Label className="text-xs font-medium text-slate-600 dark:text-slate-400 uppercase tracking-wide">Content Type</Label>
                   <p className="text-xs text-slate-900 dark:text-slate-100 mt-1 font-medium">
-                    {contentType.name} ({contentType.kind})
+                    {contentType.name}{canManageTypes && ` (${contentType.kind})`}
                   </p>
                 </div>
 

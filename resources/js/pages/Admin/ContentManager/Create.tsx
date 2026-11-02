@@ -39,6 +39,7 @@ import RichTextareaMarkdownField from './partials/fields/richtextarea-markdown';
 import ContentTypeSidebar from './partials/sidebar';
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { TagPicker } from '@/components/TagPicker';
+import { usePermissions } from '@/hooks/usePermissions';
 
 const MdxRichTextEditor = lazy(() => import('@/components/MdxRichTextEditor'));
 
@@ -108,6 +109,8 @@ interface Props {
 }
 
 export default function CreateContentManager({ contentType, fields, container_settings, contentTypes, categories, tags, auth }: Props) {
+  // Technical details (type kind, schema link) are for people who manage content types.
+  const canManageTypes = usePermissions().hasPermission('manage-content-types');
   const [formData, setFormData] = useState<Record<string, unknown>>({
     status: 'draft',
     featured_image: null,
@@ -777,7 +780,7 @@ export default function CreateContentManager({ contentType, fields, container_se
                 <div>
                   <Label className="text-xs font-medium text-slate-600 dark:text-slate-400 uppercase tracking-wide">Content Type</Label>
                   <p className="text-xs text-slate-900 dark:text-slate-100 mt-1 font-medium">
-                    {contentType.name} ({contentType.kind})
+                    {contentType.name}{canManageTypes && ` (${contentType.kind})`}
                   </p>
                 </div>
 

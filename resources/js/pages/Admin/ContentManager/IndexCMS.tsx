@@ -40,6 +40,7 @@ import {
 import ContentTypeSidebar from './partials/sidebar';
 import { toast } from 'sonner';
 import { ModernToggle } from '@/components/ui/modern-toggle';
+import { usePermissions } from '@/hooks/usePermissions';
 
 interface ContentTypeData {
   id: number;
@@ -154,6 +155,8 @@ type BulkAction = {
 };
 
 export default function ContentManagerIndex({ contentType, entries, pagination, search, category, tag, per_page = 10, tabCounts, contentTypes, abilities, auth }: Props) {
+  // Technical details (type kind, schema link) are for people who manage content types.
+  const canManageTypes = usePermissions().hasPermission('manage-content-types');
   const canPublish = abilities?.publish ?? true;
   const canForceDelete = abilities?.forceDelete ?? true;
   const getInitialTab = () => {
@@ -667,18 +670,20 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
           <div>
             <h1 className="text-lg sm:text-xl lg:text-2xl font-bold">{contentType.plural_name}</h1>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-              Manage content for {contentType.name.toLowerCase()} (type: {contentType.kind})
+              Manage content for {contentType.name.toLowerCase()}{canManageTypes && ` (type: ${contentType.kind})`}
             </p>
           </div>
           
           {/* Action Buttons - Always in one row */}
           <div className="flex gap-2 shrink-0">
-            <Button variant="outline" asChild size="sm">
-              <Link href={route('admin.content-types.show', contentType.id)}>
-                <span className="hidden sm:inline">View Content Type</span>
-                <span className="sm:hidden">Type</span>
-              </Link>
-            </Button>
+            {canManageTypes && (
+              <Button variant="outline" asChild size="sm">
+                <Link href={route('admin.content-types.show', contentType.id)}>
+                  <span className="hidden sm:inline">View Content Type</span>
+                  <span className="sm:hidden">Type</span>
+                </Link>
+              </Button>
+            )}
             {filters.tab !== 'trash' && contentType.kind === 'collection' && (
               <>
                 {contentType.supports_categories && (
