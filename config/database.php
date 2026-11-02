@@ -68,6 +68,12 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 $pdo_mysql_attr_ssl_ca => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // Used by backups (spatie/db-dumper). Leave DB_DUMP_BINARY_PATH empty when mysqldump is on the PATH.
+            'dump' => [
+                'dump_binary_path' => env('DB_DUMP_BINARY_PATH', ''),
+                'use_single_transaction' => true,
+                'timeout' => 300,
+            ],
         ],
 
         'mariadb' => [

@@ -42,6 +42,23 @@ return [
             'throw' => false,
         ],
 
+        // Backups kept on this server (Hostinger), outside the public web folder.
+        'backups' => [
+            'driver' => 'local',
+            'root' => storage_path('app/backups'),
+            'throw' => false,
+        ],
+
+        // Google Drive backups (driver registered in AppServiceProvider). Create an OAuth client in
+        // Google Cloud, get a refresh token for the Drive account, and set these in .env.
+        'google' => [
+            'driver' => 'google',
+            'clientId' => env('GOOGLE_DRIVE_CLIENT_ID'),
+            'clientSecret' => env('GOOGLE_DRIVE_CLIENT_SECRET'),
+            'refreshToken' => env('GOOGLE_DRIVE_REFRESH_TOKEN'),
+            'folder' => env('GOOGLE_DRIVE_FOLDER', 'TheSindh backups'),
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

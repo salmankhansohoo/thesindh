@@ -30,20 +30,20 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 36 | 5 | 2 | 43 | 88% |
-| 1. Reliability | 40 | 19 | 2 | 61 | 68% |
+| 1. Reliability | 44 | 15 | 2 | 61 | 75% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **76** | **50** | **4** | **130** | **60%** |
+| **All** | **80** | **46** | **4** | **130** | **63%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
 ## Now and next
 
-- **Just finished:** milestones 1.7 (author UX) and 1.8 (validation and security)
-- **Next:** milestone 1.9, backups to Google Drive, S3 and Hostinger
+- **Just finished:** milestone 1.9, backups (this server, Google Drive, S3)
+- **Next:** 1.10 Database Updates hardening, then 1.4.4 log clean-up screen and 0.3.5
 - **Then:** 1.9 backups, 1.10 Database Updates hardening, 1.4.4 log clean-up screen, 0.3.5, the rest of 1.2
 
 ## Where the work is
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 244 passed, 0 failed |
+| Test suite | 250 passed, 0 failed |
 | Frontend assets (`public/build`) | Not rebuilt yet. The JavaScript changes from 0.5, 1.2, 1.3 and 1.6 reach the browser after the next build. |
 
 ## Waiting on the owner
@@ -198,7 +198,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.2.10 | ContentManager Categories and Tags Create and Edit pages | U-01 | 🚧 Blocked | | Same |
 | 1.2.11 | `Auth/ChangePassword` page | U-01 | 🚧 Blocked | | Same |
 | 1.2.12 | PageBuilderContent Create, Edit and Show pages | U-01 | ➖ Not doing | | Retired in 3.7 |
-| 1.2.13 | Backup creation calls `backup:run`, which isn't installed | U-01 | ⬜ To do | | Fixed by 1.9.2 |
+| 1.2.13 | Backup creation calls `backup:run`, which isn't installed | U-01 | ✅ Done | this commit | Fixed by 1.9.2 (the package is installed) |
 
 ### 1.3 Publishing dates
 
@@ -258,16 +258,16 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.8.6 | Magic-link mail queued; same response whether or not the account exists | M-25 | ✅ Done | `70034090` | Magic-link mail is sent with `defer()` after the response, so known and unknown emails take the same time and get the same message; no queue worker needed. Test: `MagicLinkTimingTest` |
 | 1.8.7 | ffmpeg / fpcalc protocol whitelist and timeouts | M-29 | ✅ Done | `5f704260` | ffmpeg and ffprobe run with `-protocol_whitelist file` (and ffmpeg with `-nostdin`), so a crafted playlist can't make them open URLs or other files; timeouts were already set. Extra fixes: the service read a `file_path` column that doesn't exist, so it pointed ffmpeg at the storage folder; it now uses `path` and the media's own disk. Two unused audio services with hard-coded Windows paths (one needing a package that isn't installed) removed. Test added to `VideoPreviewTest` |
 | 1.8.8 | AI provider URLs checked on every request; no redirects; no raw error bodies | M-05 | ✅ Done | `913db251` | `OutboundHttp` client for all eight providers and the model lists: each request's URL is checked as it is sent (public https only), redirects are never followed, and error bodies go to the log (the message shows only the status). Also fixed two PHP 8.4 deprecations in `AITranslationService`. Tests: `AiOutboundSafetyTest` (3) |
-| 1.8.9 | Sign-ups get no role until an admin approves them | F6 | ✅ Done | this commit | Password and magic-link sign-ups no longer get the Editor role; approving an account without a role tells the admin to assign one. Extra fix: magic-link sign-up always failed (required `first_name`, `last_name` and `password` were never filled); it now splits the name and sets an unusable random password. Tests: `SignUpRoleTest` (3) |
+| 1.8.9 | Sign-ups get no role until an admin approves them | F6 | ✅ Done | `80b6b04e` | Password and magic-link sign-ups no longer get the Editor role; approving an account without a role tells the admin to assign one. Extra fix: magic-link sign-up always failed (required `first_name`, `last_name` and `password` were never filled); it now splits the name and sets an unusable random password. Tests: `SignUpRoleTest` (3) |
 
 ### 1.9 Backups
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
 | 1.9.1 | Choose the backup approach | F8 | ✅ Done | | Decision F8 (2 Nov): `spatie/laravel-backup`, with Google Drive, S3 and Hostinger (local) all offered |
-| 1.9.2 | Install `spatie/laravel-backup`; Backup screen creates, lists, downloads and deletes backups | F8 | ⬜ To do | | |
-| 1.9.3 | Destinations: Hostinger (local disk), Google Drive and S3-compatible, chosen in settings; credentials in `.env` | F8 | ⬜ To do | | |
-| 1.9.4 | Scheduled daily backup and clean-up of old backups | F8 | ⬜ To do | | Runs through the cron entry (A1) |
+| 1.9.2 | Install `spatie/laravel-backup`; Backup screen creates, lists, downloads and deletes backups | F8 | ✅ Done | this commit | `spatie/laravel-backup` 10.3: the database plus uploaded files (`storage/app/public`, `storage/app/private`), not the whole project. The Backup screen backs up now (full or database only, run after the response), lists, downloads and deletes per destination, and shows the last result. Archive URLs use the file name only (encoded slashes broke downloads). Checked in the browser: a database backup started from the page succeeded and downloaded (64 KB) |
+| 1.9.3 | Destinations: Hostinger (local disk), Google Drive and S3-compatible, chosen in settings; credentials in `.env` | F8 | ✅ Done | this commit | Destinations: this server (`storage/app/backups`), Google Drive (`masbug/flysystem-google-drive-ext`, only the Drive API kept: 208 MB → 0.7 MB) and S3-compatible; switched on in Admin › Backup once their `.env` keys are set (listed on screen and in `.env.example`). Every backup command uses the chosen ones |
+| 1.9.4 | Scheduled daily backup and clean-up of old backups | F8 | ✅ Done | this commit | Daily `backup:run` 02:00, `backup:clean` 03:30, `backup:monitor` 04:00 (needs the cron entry, A1). Failures are emailed to `BACKUP_NOTIFY_EMAIL`. Tests: `BackupTest` (6) |
 
 ### 1.10 Database Updates hardening
 
@@ -343,6 +343,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | Milestone 1.9 done: backups to this server, Google Drive and S3, with a Backup screen and a daily schedule. |
 | 2 Nov 2026 | 1.8.9 sign-ups get no role until approved (F6); milestone 1.8 complete. |
 | 2 Nov 2026 | 1.8.8 AI provider calls checked at send time (M-05). |
 | 2 Nov 2026 | 1.8.7 ffmpeg limited to local files; video preview path fixed (M-29). |

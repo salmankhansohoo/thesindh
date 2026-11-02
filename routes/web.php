@@ -267,6 +267,7 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         Route::prefix('backup')->name('backup.')->group(function () {
             Route::get('/', [AdminBackupController::class, 'index'])->name('index');
             Route::post('create', [AdminBackupController::class, 'createBackup'])->name('create');
+            Route::post('destinations', [AdminBackupController::class, 'saveDestinations'])->name('destinations');
             Route::get('download/{file}', [AdminBackupController::class, 'download'])->name('download');
             Route::delete('delete/{file}', [AdminBackupController::class, 'delete'])->name('delete');
         }

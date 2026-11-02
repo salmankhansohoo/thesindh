@@ -3,187 +3,180 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\GlobalSetting;
+use App\Services\BackupDestinations;
 use App\Traits\HasPermissionChecking;
-use Exception;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
-use League\Flysystem\Local\LocalFilesystemAdapter;
-use Illuminate\Filesystem\FilesystemAdapter;
+use Throwable;
 
+use function Illuminate\Support\defer;
+
+/**
+ * Backups of the database and uploaded files (spatie/laravel-backup) to this server, Google Drive
+ * and S3. The schedule runs them daily (routes/console.php); this screen runs one on demand, lists,
+ * downloads and deletes them, and chooses the destinations.
+ */
 class AdminBackupController extends Controller
 {
     use HasPermissionChecking;
 
     protected string $permissionResourceName = 'backups';
 
-    private function getDisk()
-    {
-        return Storage::disk('local');
-    }
-
-    /**
-     * Only .zip archives inside the backup folder can be downloaded or deleted.
-     */
-    private function backupPath(string $path): string
-    {
-        $path = urldecode($path);
-        $backupName = config('backup.backup.name') ?? env('APP_NAME', 'laravel-backup');
-
-        abort_if(
-            str_contains($path, '..') || ! str_starts_with($path, $backupName.'/') || ! str_ends_with($path, '.zip'),
-            404
-        );
-
-        return $path;
-    }
+    public function __construct(private BackupDestinations $destinations) {}
 
     public function index()
     {
         $this->checkPermission(['manage-backups']);
 
+        $enabled = $this->destinations->enabled();
+
         return Inertia::render('Admin/Backup/Index', [
-            'backupInfo' => $this->fetchBackupInfo(),
+            'destinations' => array_values(array_map(fn (array $destination) => $destination + [
+                'enabled' => in_array($destination['disk'], $enabled, true),
+            ], $this->destinations->all())),
+            'backupInfo' => array_map(fn (string $disk) => $this->diskInfo($disk), $enabled),
+            'lastResult' => json_decode((string) GlobalSetting::getSetting(BackupDestinations::LAST_RESULT, ''), true),
         ]);
     }
 
-    public function createBackup()
+    public function createBackup(Request $request)
     {
         $this->checkPermission(['manage-backups']);
 
-        $exitCode = Artisan::call('backup:run', ['--quiet' => true]);
+        $onlyDatabase = $request->boolean('only_db');
+        $this->destinations->apply();
 
-        $message = $exitCode === 0
-            ? 'Backup completed successfully'
-            : 'Backup failed: ' . Artisan::output();
+        // Runs after the response, so a large backup doesn't hold the page or hit the request timeout.
+        defer(function () use ($onlyDatabase) {
+            @set_time_limit(0);
+            Artisan::call('backup:run', $onlyDatabase ? ['--only-db' => true] : []);
+        });
 
-        session()->flash($exitCode === 0 ? 'success' : 'error', $message);
-
-        return redirect()->back();
+        return redirect()->back()->with('success', $onlyDatabase
+            ? 'Database backup started. It appears below when it has finished; refresh the page in a minute.'
+            : 'Backup started. It appears below when it has finished; large media folders can take several minutes.');
     }
 
-
-    public function fetchBackupInfo()
-    {
-        $disk = $this->getDisk();
-        $backupName = config('backup.backup.name') ?? env('APP_NAME', 'laravel-backup');
-        $files = $disk->allFiles($backupName);
-
-        $backups = [];
-        foreach ($files as $file) {
-            if (substr($file, -4) === '.zip') {
-                $backups[] = [
-                    'path' => $file,
-                    'date' => date('M d, Y g:i A', $disk->lastModified($file)),
-                    'size' => $this->formatBytes($disk->size($file)),
-                ];
-            }
-        }
-
-        usort($backups, fn($a, $b) => strtotime($b['date']) - strtotime($a['date']));
-
-        $totalSize = array_reduce($backups, fn($carry, $backup) => $carry + $disk->size($backup['path']), 0);
-
-        // Determine storage type more safely
-        $storageType = 'other';
-        try {
-            $diskConfig = config('filesystems.disks.local.driver');
-            if ($diskConfig === 'local') {
-                $storageType = 'local';
-            }
-        } catch (\Exception $e) {
-            // If we can't determine the adapter, just use the default value
-        }
-
-        return [[
-            'name' => $backupName,
-            'disk' => config('backup.backup.destination.disks')[0] ?? 'local',
-            'storageType' => $storageType,
-            'reachable' => true,
-            'healthy' => true,
-            'count' => count($backups),
-            'storageSpace' => $this->formatBytes($totalSize),
-            'backups' => $backups,
-        ]];
-    }
-
-    public function download(string $path)
+    public function saveDestinations(Request $request)
     {
         $this->checkPermission(['manage-backups']);
 
-        $disk = $this->getDisk();
-        $path = $this->backupPath($path);
+        $destinations = $this->destinations->all();
+        $validated = $request->validate([
+            'disks' => ['required', 'array', 'min:1'],
+            'disks.*' => ['string', Rule::in(array_keys($destinations))],
+        ]);
 
-        if (!$disk->exists($path)) {
-            session()->flash('error', 'Unable to locate backup file');
-            return redirect()->back();
+        $notSetUp = array_values(array_filter($validated['disks'], fn (string $disk) => ! $destinations[$disk]['configured']));
+        if ($notSetUp !== []) {
+            return redirect()->back()->with('error', 'Add the missing .env settings before switching on: '.implode(', ', $notSetUp).'.');
         }
 
-        return response()->streamDownload(function() use ($disk, $path) {
-            echo $disk->get($path);
+        $this->destinations->save($validated['disks']);
+
+        return redirect()->back()->with('success', 'Backup destinations saved.');
+    }
+
+    public function download(Request $request, string $file)
+    {
+        $this->checkPermission(['manage-backups']);
+
+        $disk = $this->disk($request);
+        $path = $this->backupPath($file);
+
+        if (! $disk->exists($path)) {
+            return redirect()->back()->with('error', 'Unable to locate backup file.');
+        }
+
+        return response()->streamDownload(function () use ($disk, $path) {
+            $stream = $disk->readStream($path);
+            fpassthru($stream);
+            fclose($stream);
         }, basename($path));
     }
 
-    public function delete(string $path)
+    public function delete(Request $request, string $file)
     {
         $this->checkPermission(['manage-backups']);
 
-        try {
-            $disk = $this->getDisk();
-            $path = $this->backupPath($path);
-            
-            if (!$disk->exists($path)) {
-                return response()->json(['message' => 'Backup file not found'], 404);
-            }
-            
-            $disk->delete($path);
-            session()->flash('success', 'Backup deleted successfully');
-            
-            return redirect()->back();
-        } catch (\Exception $e) {
-            report($e);
-            return response()->json(['message' => 'Failed to delete: ' . $e->getMessage()], 500);
+        $disk = $this->disk($request);
+        $path = $this->backupPath($file);
+
+        if (! $disk->exists($path)) {
+            return redirect()->back()->with('error', 'Backup file not found.');
         }
+
+        $disk->delete($path);
+
+        return redirect()->back()->with('success', 'Backup deleted.');
     }
 
-    public function destroy(string $path)
+    /**
+     * The destination named by ?disk= (this server when omitted); only the supported ones.
+     */
+    private function disk(Request $request): Filesystem
     {
-        $this->checkPermission(['manage-backups']);
+        $name = (string) $request->query('disk', BackupDestinations::DEFAULT);
+        abort_unless(array_key_exists($name, $this->destinations->all()), 404);
 
-        try {
-            $disk = $this->getDisk();
-            $path = $this->backupPath($path);
-            
-            if (!$disk->exists($path)) {
-                return response()->json(['message' => 'Backup file not found'], 404);
-            }
-                    
-            $disk->delete($path);
-            session()->flash('success', 'Backup deleted successfully');
-
-            return redirect()->back();
-        } catch (\Exception $e) {
-            report($e);
-            return response()->json(['message' => 'Failed to delete backup'], 500);
-        }
+        return Storage::disk($name);
     }
 
-
-    private function formatBytes($bytes)
+    /**
+     * The archive's path from its file name: only .zip names, always inside the backup folder.
+     * (A full path with encoded slashes doesn't survive web servers or routing.)
+     */
+    private function backupPath(string $file): string
     {
-        if ($bytes >= 1073741824) {
-            return number_format($bytes / 1073741824, 2) . ' GB';
-        } elseif ($bytes >= 1048576) {
-            return number_format($bytes / 1048576, 2) . ' MB';
-        } elseif ($bytes >= 1024) {
-            return number_format($bytes / 1024, 2) . ' KB';
-        } elseif ($bytes > 1) {
-            return $bytes . ' bytes';
-        } elseif ($bytes == 1) {
-            return $bytes . ' byte';
-        } else {
-            return '0 bytes';
+        $file = basename(urldecode($file));
+        abort_unless(preg_match('/^[\w.-]+\.zip$/', $file) === 1, 404);
+
+        return config('backup.backup.name').'/'.$file;
+    }
+
+    /**
+     * @return array{disk: string, reachable: bool, count: int, storageSpace: string, backups: list<array{path: string, date: string, size: string}>}
+     */
+    private function diskInfo(string $diskName): array
+    {
+        try {
+            $disk = Storage::disk($diskName);
+            $backups = collect($disk->allFiles((string) config('backup.backup.name')))
+                ->filter(fn (string $file) => str_ends_with($file, '.zip'))
+                ->map(fn (string $file) => ['path' => $file, 'modified' => $disk->lastModified($file), 'bytes' => $disk->size($file)])
+                ->sortByDesc('modified')
+                ->values();
+        } catch (Throwable $e) {
+            report($e);
+
+            return ['disk' => $diskName, 'reachable' => false, 'count' => 0, 'storageSpace' => '0 bytes', 'backups' => []];
         }
+
+        return [
+            'disk' => $diskName,
+            'reachable' => true,
+            'count' => $backups->count(),
+            'storageSpace' => $this->formatBytes($backups->sum('bytes')),
+            'backups' => $backups->map(fn (array $backup) => [
+                'path' => $backup['path'],
+                'date' => date('M d, Y g:i A', $backup['modified']),
+                'size' => $this->formatBytes($backup['bytes']),
+            ])->all(),
+        ];
+    }
+
+    private function formatBytes(int|float $bytes): string
+    {
+        return match (true) {
+            $bytes >= 1073741824 => number_format($bytes / 1073741824, 2).' GB',
+            $bytes >= 1048576 => number_format($bytes / 1048576, 2).' MB',
+            $bytes >= 1024 => number_format($bytes / 1024, 2).' KB',
+            default => ((int) $bytes).' bytes',
+        };
     }
 }

@@ -1,254 +1,241 @@
 import React, { useState } from 'react';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AlertTriangle, Database, Download, HardDrive, Server, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { AlertTriangle, CheckCircle2, Cloud, Database, Download, HardDrive, Server, Trash2, XCircle } from 'lucide-react';
 import { useTranslation } from '@/contexts/LanguageContext';
-import { type BreadcrumbItem } from '@/types';
+import { type BreadcrumbItem, type User } from '@/types';
 
-interface BackupInfo {
+interface Destination {
   disk: string;
-  storageType: string;
+  configured: boolean;
+  missing: string[];
+  enabled: boolean;
+}
+
+interface Backup {
+  path: string;
+  date: string;
+  size: string;
+}
+
+interface DiskInfo {
+  disk: string;
+  reachable: boolean;
+  count: number;
   storageSpace: string;
-  healthy: boolean;
-  backups?: Array<{
-    path: string;
-    date: string;
-    size: string;
-  }>;
+  backups: Backup[];
 }
 
 interface Props {
-  backupInfo: BackupInfo[];
-  auth: { user: any };
+  destinations: Destination[];
+  backupInfo: DiskInfo[];
+  lastResult: { status: 'success' | 'failed'; disk: string | null; at: string } | null;
+  auth: { user: User };
 }
 
-export default function BackupIndex({ backupInfo, auth }: Props) {
+const DESTINATION_ICONS: Record<string, typeof HardDrive> = { backups: Server, google: Cloud, s3: HardDrive };
+
+export default function BackupIndex({ destinations, backupInfo, lastResult, auth }: Props) {
   const { t } = useTranslation();
-  const { post, delete: destroy, processing } = useForm();
-  
-  const [isBackupRunning, setIsBackupRunning] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [selectedBackup, setSelectedBackup] = useState<any>(null);
+  const [running, setRunning] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [chosen, setChosen] = useState<string[]>(destinations.filter((d) => d.enabled).map((d) => d.disk));
+  const [toDelete, setToDelete] = useState<{ disk: string; backup: Backup } | null>(null);
+
+  const label = (disk: string) =>
+    ({
+      backups: t('admin.backup.destination_server', 'This server (Hostinger)'),
+      google: t('admin.backup.destination_google', 'Google Drive'),
+      s3: t('admin.backup.destination_s3', 'Amazon S3 or compatible'),
+    })[disk] ?? disk;
 
   const breadcrumbs: BreadcrumbItem[] = [
-    { title: t('navigation.dashboard', 'Dashboard'), href: route('admin.dashboard') },
-    { title: t('navigation.settings', 'Settings'), href: route('admin.settings.index') },
-    { title: t('navigation.backup', 'Backup Management'), href: route('admin.backup.index') },
+    { title: t('admin.navigation.dashboard', 'Dashboard'), href: route('admin.dashboard') },
+    { title: t('admin.navigation.settings', 'Settings'), href: route('admin.settings.index') },
+    { title: t('admin.navigation.backup', 'Backup'), href: route('admin.backup.index') },
   ];
 
-  const runBackup = () => {
-    if (isBackupRunning) return;
-
-    setIsBackupRunning(true);
-    post(route('admin.backup.create'), {
-      preserveScroll: true,
-      onError: () => {
-        setIsBackupRunning(false);
-      },
-      onFinish: () => {
-        setIsBackupRunning(false);
-      },
-    });
+  const runBackup = (onlyDatabase: boolean) => {
+    setRunning(true);
+    router.post(route('admin.backup.create'), { only_db: onlyDatabase }, { preserveScroll: true, onFinish: () => setRunning(false) });
   };
 
-  const downloadBackup = (fileName: string) => {
-    if (!fileName || typeof fileName !== 'string') return;
-
-    const encodedPath = encodeURIComponent(fileName.trim());
-    if (!encodedPath.match(/\.(zip|gz|sql)$/i)) return;
-    window.open(route('admin.backup.download', { path: encodedPath }));
+  const saveDestinations = () => {
+    setSaving(true);
+    router.post(route('admin.backup.destinations'), { disks: chosen }, { preserveScroll: true, onFinish: () => setSaving(false) });
   };
 
-  const confirmDelete = (backup: any) => {
-    setSelectedBackup(backup);
-    setShowDeleteModal(true);
-  };
+  const toggle = (disk: string, on: boolean) =>
+    setChosen((current) => (on ? [...new Set([...current, disk])] : current.filter((d) => d !== disk)));
 
-  const closeDeleteModal = () => {
-    setShowDeleteModal(false);
-    setSelectedBackup(null);
-  };
+  const fileUrl = (name: 'admin.backup.download' | 'admin.backup.delete', disk: string, backup: Backup) =>
+    `${route(name, { file: backup.path.split('/').pop() ?? '' })}?disk=${encodeURIComponent(disk)}`;
 
   const deleteBackup = () => {
-    if (!selectedBackup?.path) return;
-
-    const encodedPath = encodeURIComponent(selectedBackup.path.trim());
-    destroy(route('admin.backup.delete', { file: encodedPath }), {
+    if (!toDelete) return;
+    router.delete(fileUrl('admin.backup.delete', toDelete.disk, toDelete.backup), {
       preserveScroll: true,
-      onSuccess: () => {
-        closeDeleteModal();
-      },
-      onError: () => {
-        closeDeleteModal();
-      }
+      onFinish: () => setToDelete(null),
     });
   };
 
-  const getStats = (info: BackupInfo) => {
-    if (!info) return { totalBackups: 0, totalSize: '0 B' };
-    
-    const backups = info.backups || [];
-    const totalBackups = backups.length;
-    const totalSize = backups.reduce((sum, backup) => {
-      const size = parseFloat(backup.size.replace(/[^\d.]/g, ''));
-      return sum + size;
-    }, 0);
-    
-    return {
-      totalBackups,
-      totalSize: `${totalSize.toFixed(2)} MB`
-    };
-  };
-
-  const getStorageIcon = (type: string) => {
-    switch (type.toLowerCase()) {
-      case 'local': return HardDrive;
-      case 'cloud': return Server;
-      default: return Database;
-    }
-  };
+  const unchanged = [...chosen].sort().join() === destinations.filter((d) => d.enabled).map((d) => d.disk).sort().join();
 
   return (
     <AppLayout breadcrumbs={breadcrumbs} auth={auth}>
-      <Head title={t('navigation.backup', 'Backup Management')} />
+      <Head title={t('admin.backup.title', 'Backups')} />
 
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">
-              {t('navigation.backup', 'Backup Management')}
-            </h1>
+            <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t('admin.backup.title', 'Backups')}</h1>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-              Create, manage, and restore system backups
+              {t('admin.backup.intro', 'The database and uploaded files are backed up every night at 02:00. You can also back up now.')}
             </p>
           </div>
-          <Button
-            onClick={runBackup}
-            disabled={isBackupRunning || processing}
-            className="flex items-center gap-2"
-          >
-            <Database className="h-4 w-4" />
-            {isBackupRunning ? 'Creating Backup...' : 'Create Backup'}
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => runBackup(true)} disabled={running}>
+              <Database className="h-4 w-4" />
+              {t('admin.backup.run_database', 'Database only')}
+            </Button>
+            <Button onClick={() => runBackup(false)} disabled={running}>
+              <Database className="h-4 w-4" />
+              {running ? t('admin.backup.starting', 'Starting…') : t('admin.backup.run_full', 'Back up now')}
+            </Button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {backupInfo.map((info, index) => {
-            const stats = getStats(info);
-            const StorageIcon = getStorageIcon(info.storageType);
+        {lastResult && (
+          <div
+            className={`flex items-center gap-2 rounded-lg border p-3 text-sm ${
+              lastResult.status === 'success'
+                ? 'border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300'
+                : 'border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300'
+            }`}
+          >
+            {lastResult.status === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+            {lastResult.status === 'success'
+              ? t('admin.backup.last_success', 'Last backup succeeded (:disk, :date).', { disk: label(lastResult.disk ?? ''), date: new Date(lastResult.at).toLocaleString() })
+              : t('admin.backup.last_failed', 'Last backup failed (:disk, :date). The details are in the error log.', { disk: label(lastResult.disk ?? ''), date: new Date(lastResult.at).toLocaleString() })}
+          </div>
+        )}
 
-            return (
-              <Card key={index}>
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-3">
-                      <div className={`p-2 rounded-lg ${info.healthy ? 'bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400' : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400'}`}>
-                        <StorageIcon className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-lg">{info.disk}</CardTitle>
-                        <p className="text-sm text-gray-500 dark:text-gray-400 capitalize">
-                          {info.storageType} Storage
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('admin.backup.destinations', 'Where backups are stored')}</CardTitle>
+            <CardDescription>
+              {t('admin.backup.destinations_help', 'Choose one or more. Google Drive and S3 need their keys in the .env file first.')}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {destinations.map((destination) => {
+              const Icon = DESTINATION_ICONS[destination.disk] ?? HardDrive;
+              return (
+                <div key={destination.disk} className="flex items-start justify-between gap-4 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                  <div className="flex items-start gap-3">
+                    <Icon className="mt-0.5 h-5 w-5 text-gray-500 dark:text-gray-400" />
+                    <div>
+                      <p className="font-medium text-gray-900 dark:text-white">{label(destination.disk)}</p>
+                      {destination.configured ? (
+                        <Badge variant="outline" className="mt-1">{t('admin.backup.ready', 'Ready')}</Badge>
+                      ) : (
+                        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                          {t('admin.backup.not_set_up', 'Not set up. Add to .env:')} <code>{destination.missing.join(', ')}</code>
                         </p>
-                      </div>
+                      )}
                     </div>
-                    <Badge variant={info.healthy ? 'default' : 'destructive'}>
-                      {info.healthy ? 'Healthy' : 'Unhealthy'}
-                    </Badge>
                   </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <span className="text-gray-500 dark:text-gray-400">Total Backups</span>
-                        <p className="font-medium">{stats.totalBackups}</p>
-                      </div>
-                      <div>
-                        <span className="text-gray-500 dark:text-gray-400">Storage Used</span>
-                        <p className="font-medium">{stats.totalSize}</p>
-                      </div>
-                    </div>
+                  <Switch
+                    checked={chosen.includes(destination.disk)}
+                    disabled={!destination.configured || saving}
+                    onCheckedChange={(on) => toggle(destination.disk, on)}
+                    aria-label={label(destination.disk)}
+                  />
+                </div>
+              );
+            })}
+            <div className="flex justify-end">
+              <Button onClick={saveDestinations} disabled={saving || unchanged || chosen.length === 0}>
+                {t('admin.backup.save_destinations', 'Save destinations')}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
-                    {info.backups && info.backups.length > 0 && (
-                      <div className="space-y-2">
-                        <h4 className="font-medium text-sm text-gray-900 dark:text-white">
-                          Recent Backups
-                        </h4>
-                        <div className="space-y-2 max-h-32 overflow-y-auto">
-                          {info.backups.slice(0, 3).map((backup, backupIndex) => (
-                            <div
-                              key={backupIndex}
-                              className="flex items-center justify-between p-2 rounded-lg border border-gray-200 dark:border-gray-700"
-                            >
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                                  {backup.path.split('/').pop()}
-                                </p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400">
-                                  {backup.date} • {backup.size}
-                                </p>
-                              </div>
-                              <div className="flex items-center space-x-1 ml-2">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => downloadBackup(backup.path)}
-                                  className="h-8 w-8 p-0"
-                                >
-                                  <Download className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => confirmDelete(backup)}
-                                  className="h-8 w-8 p-0 text-red-600 hover:text-red-700"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </div>
-                          ))}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {backupInfo.map((info) => (
+            <Card key={info.disk}>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg">{label(info.disk)}</CardTitle>
+                  <Badge variant={info.reachable ? 'default' : 'destructive'}>
+                    {info.reachable ? t('admin.backup.reachable', 'Connected') : t('admin.backup.unreachable', 'Cannot connect')}
+                  </Badge>
+                </div>
+                <CardDescription>
+                  {t('admin.backup.summary', ':count backups, :size', { count: String(info.count), size: info.storageSpace })}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {info.backups.length === 0 ? (
+                  <p className="text-sm text-gray-500 dark:text-gray-400">{t('admin.backup.none', 'No backups here yet.')}</p>
+                ) : (
+                  <div className="max-h-72 space-y-2 overflow-y-auto">
+                    {info.backups.map((backup) => (
+                      <div key={backup.path} className="flex items-center justify-between rounded-lg border border-gray-200 p-2 dark:border-gray-700">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{backup.path.split('/').pop()}</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">{backup.date} • {backup.size}</p>
+                        </div>
+                        <div className="ms-2 flex items-center gap-1">
+                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0" asChild aria-label={t('admin.backup.download', 'Download')}>
+                            <a href={fileUrl('admin.backup.download', info.disk, backup)}>
+                              <Download className="h-4 w-4" />
+                            </a>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-red-600 hover:text-red-700"
+                            onClick={() => setToDelete({ disk: info.disk, backup })}
+                            aria-label={t('admin.dialogs.delete', 'Delete')}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         </div>
                       </div>
-                    )}
+                    ))}
                   </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+                )}
+              </CardContent>
+            </Card>
+          ))}
         </div>
 
-        <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
+        <Dialog open={toDelete !== null} onOpenChange={(open) => !open && setToDelete(null)}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <AlertTriangle className="h-5 w-5 text-red-600" />
-                Confirm Backup Deletion
+                {t('admin.backup.delete_title', 'Delete this backup?')}
               </DialogTitle>
               <DialogDescription>
-                Are you sure you want to delete this backup? This action cannot be undone.
+                {t('admin.backup.delete_help', "This can't be undone.")}
                 <br />
-                <span className="font-medium text-gray-900 dark:text-white">
-                  {selectedBackup?.path?.split('/').pop()}
-                </span>
+                <span className="font-medium text-gray-900 dark:text-white">{toDelete?.backup.path.split('/').pop()}</span>
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button variant="outline" onClick={closeDeleteModal}>
-                Cancel
+              <Button variant="outline" onClick={() => setToDelete(null)}>
+                {t('admin.dialogs.cancel', 'Cancel')}
               </Button>
-              <Button
-                variant="destructive"
-                onClick={deleteBackup}
-                disabled={processing}
-              >
-                Delete Backup
+              <Button variant="destructive" onClick={deleteBackup}>
+                {t('admin.dialogs.delete', 'Delete')}
               </Button>
             </DialogFooter>
           </DialogContent>

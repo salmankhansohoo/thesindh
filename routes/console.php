@@ -32,3 +32,9 @@ Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')
 // Housekeeping: expired password-reset tokens, and failed jobs older than 30 days.
 Schedule::command('auth:clear-resets')->daily();
 Schedule::command('queue:prune-failed --hours=720')->daily();
+
+// Backups of the database and uploaded files to the destinations chosen in Admin › Backup
+// (this server, Google Drive, S3), then old ones removed and their health checked.
+Schedule::command('backup:run')->dailyAt('02:00')->withoutOverlapping(120);
+Schedule::command('backup:clean')->dailyAt('03:30');
+Schedule::command('backup:monitor')->dailyAt('04:00');
