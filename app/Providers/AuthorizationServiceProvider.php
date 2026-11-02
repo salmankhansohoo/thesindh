@@ -32,6 +32,8 @@ class AuthorizationServiceProvider extends ServiceProvider
         Gate::before(fn (User $user) => $user->isSuperAdmin() ? true : null);
 
         Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(\App\Models\Media::class, \App\Policies\MediaPolicy::class);
+        Gate::policy(\App\Models\CmsRole::class, \App\Policies\RolePolicy::class);
 
         // Content entries are table rows, not models, so their abilities are named gates. They are
         // "entry.*" so they never clash with the content.* permissions, which are gates of their own.

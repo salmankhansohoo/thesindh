@@ -31,12 +31,12 @@ One place to see what is finished, what is next and what is waiting on someone. 
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 40 | 1 | 2 | 43 | 98% |
 | 1. Reliability | 57 | 2 | 2 | 61 | 97% |
-| 2. Roles and permissions 2.0 | 5 | 20 | 0 | 25 | 20% |
+| 2. Roles and permissions 2.0 | 6 | 19 | 0 | 25 | 24% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **102** | **43** | **4** | **149** | **70%** |
+| **All** | **103** | **42** | **4** | **149** | **71%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 265 passed, 0 failed |
+| Test suite | 266 passed, 0 failed |
 | Frontend assets (`public/build`) | Rebuilt on the branch (`034f00af`); rebuild after later frontend changes |
 
 ## Waiting on the owner
@@ -307,8 +307,8 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 2.2.1 | Entry policy on the new vocabulary (own / assigned / all, publish, schedule, delete, restore, force delete) | S-01 | ✅ Done | this commit | `ContentEntryPolicy` now asks for `content.create`, `edit_own`, `edit_all`, `publish`, `delete`, `force_delete`, `content_types.manage` and `taxonomy.*`; the existing roles' old slugs resolve to these, so the role matrix test is unchanged and the added roles work too. `edit_assigned` waits for assignments (3.4) |
-| 2.2.2 | Policies for media, users, roles, taxonomy, comments and settings | Plan §10.2 | ⬜ To do | | |
+| 2.2.1 | Entry policy on the new vocabulary (own / assigned / all, publish, schedule, delete, restore, force delete) | S-01 | ✅ Done | `821e386f` | `ContentEntryPolicy` now asks for `content.create`, `edit_own`, `edit_all`, `publish`, `delete`, `force_delete`, `content_types.manage` and `taxonomy.*`; the existing roles' old slugs resolve to these, so the role matrix test is unchanged and the added roles work too. `edit_assigned` waits for assignments (3.4) |
+| 2.2.2 | Policies for media, users, roles, taxonomy, comments and settings | Plan §10.2 | ✅ Done | this commit | `MediaPolicy`: `media.edit_own` now means files you uploaded (new `media.created_by`, filled on upload; older files have no owner), `edit_all` any file. `RolePolicy::change` holds the escalation rules (Super Admin role, roles you hold, granting only what you hold). Comment moderation routes use `comments.manage`. Users already had `UserPolicy` (rank); taxonomy is in the entry policy; settings, languages and the rest keep their route checks, which now resolve through the registry. Test: `MediaPolicyTest` |
 | 2.2.3 | Per-row abilities on content lists (no actions shown that the server would refuse) | 0.5.6 | ⬜ To do | | |
 | 2.2.4 | Routes use `can:` and controllers `authorize()`; listings scoped with `visibleTo()` | Plan §10.4 | ⬜ To do | | |
 
@@ -395,6 +395,7 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 2.2.2 media, role and comment policies on the new names. |
 | 2 Nov 2026 | 2.2.1 content policy on the new permission names. |
 | 2 Nov 2026 | 2.1.2 and 2.1.4: permission modules in the database; recommended roles added. |
 | 2 Nov 2026 | 2.1.1 and 2.1.3: permission registry and cached access service. |

@@ -293,25 +293,10 @@ class CmsRoleController extends Controller
     }
 
     /**
-     * Stop non-super-admins from granting permissions they don't hold, or from
-     * editing the super-admin role or a role assigned to themselves.
+     * The escalation rules live in RolePolicy::change().
      */
     private function guardAgainstEscalation(array $permissionSlugs, ?CmsRole $role = null, bool $allowHeldRole = false): void
     {
-        $actor = Auth::user();
-
-        if ($actor->isSuperAdmin()) {
-            return;
-        }
-
-        abort_if($role?->slug === 'super-admin', 403, 'Only a super admin can change the super admin role.');
-
-        if ($role && ! $allowHeldRole) {
-            abort_if($role->users()->whereKey($actor->id)->exists(), 403, 'You cannot change a role that is assigned to you.');
-        }
-
-        foreach ($permissionSlugs as $slug) {
-            abort_unless($actor->hasPermission($slug), 403, "You cannot grant the \"{$slug}\" permission because you do not hold it.");
-        }
+        Gate::authorize('change', [CmsRole::class, $role, array_values($permissionSlugs), $allowHeldRole]);
     }
 }

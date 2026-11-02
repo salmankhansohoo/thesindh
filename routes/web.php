@@ -467,7 +467,7 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
     });
 
     // Comment Moderation routes
-    Route::prefix('comments')->name('comments.')->middleware('permission:publish-posts|publish-pages')->group(function () {
+    Route::prefix('comments')->name('comments.')->middleware('permission:comments.manage')->group(function () {
         Route::get('/', [CommentController::class, 'index'])->name('index');
         Route::patch('{comment}/approve', [CommentController::class, 'approve'])->name('approve');
         Route::patch('{comment}/reject', [CommentController::class, 'reject'])->name('reject');

@@ -143,6 +143,7 @@ class MediaController extends Controller
 
                 // Create media record
                 $media = Media::create([
+                    'created_by' => auth()->id(),
                     'uuid' => Str::uuid(),
                     'name' => $name,
                     'file_name' => $fileName,
@@ -200,6 +201,7 @@ class MediaController extends Controller
     public function update(Request $request, $media): JsonResponse
     {
         $media = Media::findOrFail($media);
+        $this->authorize('update', $media);
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
@@ -232,6 +234,8 @@ class MediaController extends Controller
         if (! $media instanceof Media) {
             $media = Media::findOrFail($media);
         }
+        $this->authorize('delete', $media);
+
         try {
             // Delete physical file
             if ($media->path && \Storage::disk($media->storage_disk)->exists($media->path)) {
@@ -521,6 +525,7 @@ class MediaController extends Controller
             $size = $file->getSize();
 
             $media = Media::create([
+                'created_by' => auth()->id(),
                 'uuid' => Str::uuid(),
                 'name' => $name,
                 'file_name' => $fileName,

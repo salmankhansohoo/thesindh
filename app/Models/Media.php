@@ -43,6 +43,7 @@ class Media extends Model implements Auditable
         'order_column',
         'folder_id',
         'preview_path',
+        'created_by',
     ];
 
     /**
