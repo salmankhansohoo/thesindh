@@ -1385,6 +1385,7 @@ class ContentManagerController extends Controller
             'container_settings' => $contentType->container_settings ?? [],
             'categories' => $categories,
             'tags' => $tags,
+            'abilities' => $this->contentAbilities($contentType),
         ]);
     }
 

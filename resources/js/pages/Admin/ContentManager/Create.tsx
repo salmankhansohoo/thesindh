@@ -104,11 +104,14 @@ interface Props {
   contentTypes: ContentTypeData[];
   categories?: any[];
   tags?: any[];
+  abilities?: { publish: boolean };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   auth: any;
 }
 
-export default function CreateContentManager({ contentType, fields, container_settings, contentTypes, categories, tags, auth }: Props) {
+export default function CreateContentManager({ contentType, fields, container_settings, contentTypes, categories, tags, abilities, auth }: Props) {
+  // Without publish rights a new entry is saved as a draft (the server enforces it too).
+  const canPublish = abilities?.publish ?? true;
   // Technical details (type kind, schema link) are for people who manage content types.
   const canManageTypes = usePermissions().hasPermission('manage-content-types');
   const [formData, setFormData] = useState<Record<string, unknown>>({
@@ -758,16 +761,18 @@ export default function CreateContentManager({ contentType, fields, container_se
                   <span className="sm:hidden">Save</span>
                 </Button>
                 
-                <Button
-                  size="sm"
-                  onClick={() => handleSubmit('published')}
-                  disabled={isSubmitting}
-                  className="flex-1 h-8 text-xs font-medium transition-all duration-200"
-                >
-                  <Plus className="h-3 w-3 mr-1" />
-                  <span className="hidden sm:inline">Publish</span>
-                  <span className="sm:hidden">Publish</span>
-                </Button>
+                {canPublish && (
+                  <Button
+                    size="sm"
+                    onClick={() => handleSubmit('published')}
+                    disabled={isSubmitting}
+                    className="flex-1 h-8 text-xs font-medium transition-all duration-200"
+                  >
+                    <Plus className="h-3 w-3 mr-1" />
+                    <span className="hidden sm:inline">Publish</span>
+                    <span className="sm:hidden">Publish</span>
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -797,7 +802,7 @@ export default function CreateContentManager({ contentType, fields, container_se
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="draft">Draft</SelectItem>
-                      <SelectItem value="published">Published</SelectItem>
+                      {canPublish && <SelectItem value="published">Published</SelectItem>}
                     </SelectContent>
                   </Select>
                 </div>

@@ -29,14 +29,14 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
-| 0. Stabilise and secure | 39 | 2 | 2 | 43 | 95% |
-| 1. Reliability | 56 | 3 | 2 | 61 | 95% |
+| 0. Stabilise and secure | 40 | 1 | 2 | 43 | 98% |
+| 1. Reliability | 57 | 2 | 2 | 61 | 97% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **95** | **31** | **4** | **130** | **75%** |
+| **All** | **97** | **29** | **4** | **130** | **77%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -54,7 +54,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Merged into `main` | No |
 | Deployed to production | No |
 | Test suite | 257 passed, 0 failed |
-| Frontend assets (`public/build`) | Not rebuilt yet. The JavaScript changes from 0.5, 1.2, 1.3 and 1.6 reach the browser after the next build. |
+| Frontend assets (`public/build`) | Rebuilt on the branch (`034f00af`); rebuild after later frontend changes |
 
 ## Waiting on the owner
 
@@ -64,6 +64,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | A2 | How long to keep the audit log, login history and AI activity | 1.4: pruning task | ✅ Keep everything; Super Admin can review and delete from the admin panel (2 Nov) |
 | A3 | Decide whether the `.github/workflows` files can be deleted (GitHub isn't used) | 1.1 | ✅ Delete (2 Nov) |
 | A4 | Confirm the interim role matrix (Editor: any entry, Author: own, Contributor: own drafts) | 0.5, then Phase 2 | ✅ Kept (2 Nov) |
+| A5 | Push `phase-0-hardening` to GitLab so the first CI pipeline runs (and to review or merge it) | 1.1.6 | ⏸️ Owner |
 | F1 | Content storage model: shared entries (recommended) or harden per-type tables | Phase 3 | ✅ Shared entries (2 Nov) |
 | F2 | Roles: extend the current system (recommended) or Spatie | Phase 2 | ✅ Extend current (2 Nov) |
 | F3 | Editor: Tiptap (recommended), Lexical or keep MDXEditor | Phase 4 | ✅ Tiptap (2 Nov) |
@@ -99,7 +100,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0.2.3 | Built-in types can't be deleted; soft delete keeps the table | D-03 | ✅ Done | `28d59c96` | Model, single and bulk delete |
 | 0.2.4 | Reserved and duplicate field keys rejected; type creation is atomic; bulk-duplicate crash fixed | D-05 | ✅ Done | `28d59c96` | Create, duplicate, bulk duplicate, import |
 | 0.2.5 | New tables get every system column; repair migration for existing tables and the missing Posts table; unused `ContentTypeService` removed | D-06 | ✅ Done | `28d59c96` | `ContentTypeSafetyTest` (11), checked on local MySQL |
-| 0.2.6 | Stop running `MODIFY` on every column | D-04 | ✅ Done | this commit | Field saves no longer redeclare existing columns (`ALTER … MODIFY` on every column, gated on `env()` so it also behaved differently with cached config): new fields get their column, existing ones are left alone. Checked on local MySQL with a temporary type: an image column kept its type, a required field over NULL rows saved fine, no ALTER on existing columns. Type changes need a data transform (3.2) |
+| 0.2.6 | Stop running `MODIFY` on every column | D-04 | ✅ Done | `cb450f38` | Field saves no longer redeclare existing columns (`ALTER … MODIFY` on every column, gated on `env()` so it also behaved differently with cached config): new fields get their column, existing ones are left alone. Checked on local MySQL with a temporary type: an image column kept its type, a required field over NULL rows saved fine, no ALTER on existing columns. Type changes need a data transform (3.2) |
 
 ### 0.3 Public visibility
 
@@ -130,7 +131,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0.5.4 | Editor and list screens hide actions the user can't take | S-01 | ✅ Done | `364cd7d6` | Needs the asset build to show |
 | 0.5.5 | Seeder defaults guarded by a test | N-01 | ✅ Done | `364cd7d6` | `ContentAuthorizationTest` (13) |
 | 0.5.6 | List screen still shows Move to Trash on others' entries for authors (the server refuses it) | S-01 | ⬜ To do | | Per-row abilities come in 2.2 |
-| 0.5.7 | Visual check as a Contributor | S-01 | ⬜ To do | | Covered by HTTP tests; a local Contributor account can be seeded for this |
+| 0.5.7 | Visual check as a Contributor | S-01 | ✅ Done | this commit | Checked by rendering the list, editor and create screens as the seeded Contributor: no publish or delete on the list, edit and delete only on their own draft. Found and fixed: the Create screen got no abilities, so it offered Publish; it now hides Publish and the Published status (the server already saved a draft) |
 
 ### 0.6 User and role safety
 
@@ -179,7 +180,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.1.3 | Casing import fixed | U-02 | ✅ Done | `b59c88f9` | |
 | 1.1.4 | The 12 outdated tests updated | Q-01 | ✅ Done | `b59c88f9` | Suite green |
 | 1.1.5 | 54 scratch scripts moved to `scripts/legacy-tests/`; stale `.bak` tests removed | Q-01 | ✅ Done | `b59c88f9` | |
-| 1.1.6 | First pipeline run on GitLab | Q-01 | ⬜ To do | | Confirms the CI image setup |
+| 1.1.6 | First pipeline run on GitLab | Q-01 | ⏸️ Owner |  | Needs the branch pushed to GitLab (owner action A5); the pipeline file is ready |
 | 1.1.7 | Delete `.github/workflows` | Q-01 | ✅ Done | `63b0cb9d` | Decision A3 (2 Nov); removed on the branch, the shared folder keeps its copy until merge |
 
 ### 1.2 Broken screens
@@ -233,7 +234,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.6.3 | Listing presenter batching | M-14 | ✅ Done | `5d74fc47` | `PresenterBatchingTest` |
 | 1.6.4 | Blog filters in SQL; real categories, tags and authors | M-15 | ✅ Done | `5d74fc47` | `BlogListingTest` |
 | 1.6.5 | Sitemap cache; author page capped | M-18 | ✅ Done | `5d74fc47` | 30 minutes per host |
-| 1.6.6 | Rebuild frontend assets so the JavaScript changes reach visitors | P-01 | 🚧 Blocked | | Waits for the other session's frontend work to land |
+| 1.6.6 | Rebuild frontend assets so the JavaScript changes reach visitors | P-01 | ✅ Done | `034f00af` | Built from a clean checkout of the branch (so files removed on the branch are left out): code every page loads 120 KB, home 230 KB, blog article 332 KB gzipped. Rebuild again after later frontend changes |
 
 ### 1.7 Author UX quick wins
 
@@ -343,6 +344,8 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 0.5.7 Contributor check; Create screen hides Publish for non-publishers. |
+| 2 Nov 2026 | 1.6.6 assets rebuilt from the branch. |
 | 2 Nov 2026 | 0.2.6 field saves stop redeclaring columns (D-04). |
 | 2 Nov 2026 | Rest of 1.2: URLs without a page now open the screen that does the job; dead forced-password controller removed. |
 | 2 Nov 2026 | 0.3.5 scheduled entries in relation pickers; picker connected to real data. |
