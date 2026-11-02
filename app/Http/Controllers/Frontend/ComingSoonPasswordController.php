@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Frontend;
 use App\Http\Controllers\Controller;
 use App\Models\GlobalSetting;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class ComingSoonPasswordController extends Controller
@@ -26,25 +26,9 @@ class ComingSoonPasswordController extends Controller
             return response()->json(['success' => true]);
         }
 
-        $passwordEncrypted = GlobalSetting::getSetting('coming_soon_password_hash', null);
+        $passwordHash = (string) GlobalSetting::getSetting('coming_soon_password_hash', '');
 
-        if (!$passwordEncrypted) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Incorrect password. Please try again.',
-            ], 422);
-        }
-
-        try {
-            $storedPassword = Crypt::decryptString($passwordEncrypted);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Incorrect password. Please try again.',
-            ], 422);
-        }
-
-        if (! hash_equals($storedPassword, (string) $request->input('password'))) {
+        if (! $this->passwordMatches((string) $request->input('password'), $passwordHash)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Incorrect password. Please try again.',
@@ -80,5 +64,22 @@ class ComingSoonPasswordController extends Controller
         );
 
         return response()->json(['success' => true])->withCookie($cookie);
+    }
+
+    /**
+     * The password is stored as a one-way hash (Hash::make). Anything else, such as an old
+     * encrypted value the migration couldn't convert, never matches.
+     */
+    private function passwordMatches(string $password, string $hash): bool
+    {
+        if ($password === '' || $hash === '') {
+            return false;
+        }
+
+        try {
+            return Hash::check($password, $hash);
+        } catch (\RuntimeException) {
+            return false;
+        }
     }
 }

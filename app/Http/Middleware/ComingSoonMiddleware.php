@@ -72,7 +72,7 @@ class ComingSoonMiddleware
         if ($passwordEnabled) {
             $storedToken = GlobalSetting::getSetting('coming_soon_access_token', null);
             $cookieValue = $request->cookie('coming_soon_access');
-            if ($storedToken && $cookieValue === $storedToken) {
+            if (is_string($storedToken) && $storedToken !== '' && is_string($cookieValue) && hash_equals($storedToken, $cookieValue)) {
                 return $next($request);
             }
             $passwordRequired = true;

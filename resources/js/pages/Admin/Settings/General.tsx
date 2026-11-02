@@ -28,7 +28,6 @@ interface GeneralSettingsProps {
   comingSoonPasswordEnabled: boolean;
   comingSoonPasswordExpiry: string;
   comingSoonPasswordSet: boolean;
-  comingSoonPasswordCurrent?: string | null;
   chatWidgetEnabled: boolean;
   chatWidgetShowOnComingSoon: boolean;
 }
@@ -67,7 +66,6 @@ export default function GeneralSettings({
   comingSoonPasswordEnabled: comingSoonPasswordEnabledProp,
   comingSoonPasswordExpiry: comingSoonPasswordExpiryProp,
   comingSoonPasswordSet: comingSoonPasswordSetProp,
-  comingSoonPasswordCurrent: comingSoonPasswordCurrentProp,
   auth,
 }: GeneralSettingsProps) {
   const breadcrumbs: BreadcrumbItem[] = [
@@ -96,7 +94,8 @@ export default function GeneralSettings({
 
   // Password protection state
   const [passwordEnabled, setPasswordEnabled] = useState(comingSoonPasswordEnabledProp);
-  const [password, setPassword] = useState(comingSoonPasswordCurrentProp || '');
+  // The saved password is only stored as a hash, so the field starts empty; typing replaces it.
+  const [password, setPassword] = useState('');
   const [passwordExpiry, setPasswordExpiry] = useState(comingSoonPasswordExpiryProp || '24h');
   const [passwordSet, setPasswordSet] = useState(comingSoonPasswordSetProp);
   const [passwordSaving, setPasswordSaving] = useState(false);
@@ -229,7 +228,7 @@ export default function GeneralSettings({
       toast.success('Password settings saved.');
       if (password) {
         setPasswordSet(true);
-        // Don't clear — keep showing the password so admin can reference it
+        setPassword('');
       }
     } catch (e) {
       toast.error('Failed to save password settings.');
@@ -352,7 +351,7 @@ export default function GeneralSettings({
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={passwordSet ? '' : 'Enter a password (min. 4 characters)'}
+                    placeholder={passwordSet ? 'A password is set. Type a new one to replace it.' : 'Enter a password (min. 4 characters)'}
                     disabled={passwordSaving}
                   />
                 </div>

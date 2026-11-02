@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use App\Models\GlobalSetting;
 use App\Models\ContentType;
-use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class GeneralSettingsController extends Controller
@@ -27,15 +27,8 @@ class GeneralSettingsController extends Controller
         $chatWidgetShowOnComingSoon = GlobalSetting::getSetting('chat_widget_show_on_coming_soon', true);
         $comingSoonPasswordEnabled = filter_var(GlobalSetting::getSetting('coming_soon_password_enabled', false), FILTER_VALIDATE_BOOLEAN);
         $comingSoonPasswordExpiry = GlobalSetting::getSetting('coming_soon_password_expiry', '24h');
-        $comingSoonPasswordEncrypted = GlobalSetting::getSetting('coming_soon_password_hash', null);
-        $comingSoonPasswordCurrent = null;
-        if ($comingSoonPasswordEncrypted) {
-            try {
-                $comingSoonPasswordCurrent = Crypt::decryptString($comingSoonPasswordEncrypted);
-            } catch (\Exception $e) {
-                $comingSoonPasswordCurrent = null;
-            }
-        }
+        // Only a one-way hash is stored, so the page can say a password is set but never show it.
+        $comingSoonPasswordHash = GlobalSetting::getSetting('coming_soon_password_hash', null);
         return Inertia::render('Admin/Settings/General', [
             'pageBuilderEnabledPages' => (bool) $enabledPages,
             'pageBuilderEnabledPosts' => (bool) $enabledPosts,
@@ -49,8 +42,7 @@ class GeneralSettingsController extends Controller
             'chatWidgetShowOnComingSoon' => (bool) $chatWidgetShowOnComingSoon,
             'comingSoonPasswordEnabled' => $comingSoonPasswordEnabled,
             'comingSoonPasswordExpiry' => $comingSoonPasswordExpiry,
-            'comingSoonPasswordSet' => !empty($comingSoonPasswordEncrypted),
-            'comingSoonPasswordCurrent' => $comingSoonPasswordCurrent,
+            'comingSoonPasswordSet' => !empty($comingSoonPasswordHash),
         ]);
     }
 
@@ -135,7 +127,7 @@ class GeneralSettingsController extends Controller
         GlobalSetting::setSetting('coming_soon_password_enabled', $validated['password_enabled']);
 
         if (!empty($validated['password'])) {
-            GlobalSetting::setSetting('coming_soon_password_hash', Crypt::encryptString($validated['password']));
+            GlobalSetting::setSetting('coming_soon_password_hash', Hash::make($validated['password']));
             // Invalidate all existing access cookies by changing the token
             GlobalSetting::setSetting('coming_soon_access_token', Str::random(40));
         }
