@@ -111,9 +111,28 @@ import('laravel-echo').then((EchoModule) => {
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
+/**
+ * `@routes` prints the route list for whoever first loaded the page, and visitors get public
+ * route names only (config/ziggy.php). Signing in without a full reload would keep that short
+ * list, so take each page's own list before the page renders.
+ */
+declare const Ziggy: { routes: Record<string, unknown> } | undefined; // global const printed by @routes
+
+function syncRouteList(ziggy: unknown): void {
+    const routes = (ziggy as { routes?: Record<string, unknown> } | undefined)?.routes;
+
+    if (routes && typeof Ziggy !== 'undefined') {
+        Ziggy.routes = routes;
+    }
+}
+
 createInertiaApp({
     title: (title) => `${title} | ${appName}`,
-    resolve: (name) => resolvePageComponent(`./pages/${name}.tsx`, import.meta.glob('./pages/**/*.tsx')),
+    resolve: (name, page) => {
+        syncRouteList(page?.props.ziggy);
+
+        return resolvePageComponent(`./pages/${name}.tsx`, import.meta.glob('./pages/**/*.tsx'));
+    },
     setup({ el, App, props }) {
         const root = createRoot(el);
         // Extract initial page props if available
