@@ -1,5 +1,4 @@
 import { cn } from "@/lib/utils"
-import { Typography } from "@/components/Frontend/Typography"
 
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
@@ -24,10 +23,9 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<typeof Typography>) {
+function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <Typography
-      variant="h3"
+    <div
       data-slot="card-title"
       className={cn("leading-none font-semibold", className)}
       {...props}
@@ -35,10 +33,9 @@ function CardTitle({ className, ...props }: React.ComponentProps<typeof Typograp
   )
 }
 
-function CardDescription({ className, ...props }: React.ComponentProps<typeof Typography>) {
+function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <Typography
-      variant="h4"
+    <div
       data-slot="card-description"
       className={cn("text-muted-foreground text-sm", className)}
       {...props}

@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\CmsRole;
+use App\Models\MediaFolder;
 use App\Models\Permission;
+use App\Models\SystemUpdateRun;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -102,5 +104,46 @@ class SystemUpdateTest extends TestCase
             ->post(route('admin.system.updates.migrate'))
             ->assertRedirect(route('admin.system.updates'))
             ->assertSessionMissing('success');
+    }
+
+    public function test_source_is_served_only_for_known_files(): void
+    {
+        $admin = $this->userWithRole('super-admin');
+
+        $this->actingAs($admin)->withSession($this->confirmed())
+            ->getJson(route('admin.system.updates.source', ['type' => 'seeder', 'name' => 'NavigationSeeder']))
+            ->assertOk()
+            ->assertJsonPath('file', 'database/seeders/NavigationSeeder.php');
+
+        foreach ([['seeder', '../../.env'], ['seeder', 'NotASeeder'], ['migration', '../../.env'], ['migration', 'unknown_migration']] as [$type, $name]) {
+            $this->actingAs($admin)->withSession($this->confirmed())
+                ->getJson(route('admin.system.updates.source', ['type' => $type, 'name' => $name]))
+                ->assertNotFound();
+        }
+    }
+
+    public function test_seeder_preview_reports_changes_without_saving_them(): void
+    {
+        $this->assertSame(0, MediaFolder::count());
+
+        $this->actingAs($this->userWithRole('super-admin'))
+            ->postJson(route('admin.system.updates.preview'), ['seeder' => 'media-folders'])
+            ->assertOk()
+            ->assertJsonPath('created.0.model', 'MediaFolder')
+            ->assertJsonPath('created.0.label', 'Media Library');
+
+        $this->assertSame(0, MediaFolder::count());
+    }
+
+    public function test_seeder_runs_are_recorded_in_history(): void
+    {
+        $admin = $this->userWithRole('super-admin');
+
+        $this->actingAs($admin)->withSession($this->confirmed())
+            ->post(route('admin.system.updates.seed'), ['seeder' => 'media-folders'])
+            ->assertRedirect(route('admin.system.updates'));
+
+        $run = SystemUpdateRun::sole();
+        $this->assertSame(['seed', 'media-folders', 'success', $admin->id], [$run->type, $run->target, $run->status, $run->user_id]);
     }
 }

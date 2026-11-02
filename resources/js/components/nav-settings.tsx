@@ -1,18 +1,27 @@
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { SidebarMenu, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { cn } from '@/lib/utils';
 import { type NavItem } from '@/types';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Settings, ChevronsUpDown } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 
 interface NavSettingsProps {
     settingsNavItem: NavItem;
 }
 
+const pathOf = (href: string) => {
+    try {
+        return new URL(href, window.location.origin).pathname.replace(/\/$/, '');
+    } catch {
+        return href;
+    }
+};
+
 export function NavSettings({ settingsNavItem }: NavSettingsProps) {
     const { state } = useSidebar();
     const isMobile = useIsMobile();
+    const currentPath = pathOf(usePage().url);
 
     // Filter settings items by visibility
     const visibleSettingsItems = settingsNavItem.children?.filter(item => item.isVisible) || [];
@@ -30,31 +39,34 @@ export function NavSettings({ settingsNavItem }: NavSettingsProps) {
                             <Settings className="h-4 w-4" />
                             <span>{settingsNavItem.title}</span>
                         </div>
-                        <ChevronsUpDown className="ml-auto size-4" />
+                        <ChevronsUpDown className="ms-auto size-4" />
                     </DropdownMenuTrigger>
+                    {/* Solid popover surface: the old translucent gradient let the dark sidebar bleed through the text. */}
                     <DropdownMenuContent
-                        className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-2xl shadow-xl bg-gradient-to-br from-white/90 via-primary/10 to-gray-100/60 dark:from-neutral-900/90 dark:via-primary/10 dark:to-neutral-900/60 backdrop-blur-xl border-none p-2 animate-fade-in-up"
+                        className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-xl p-1.5"
                         align="end"
-                        side={isMobile ? 'bottom' : state === 'collapsed' ? 'left' : 'bottom'}
-                        asChild
+                        side={isMobile ? 'bottom' : state === 'collapsed' ? 'left' : 'top'}
+                        sideOffset={8}
                     >
-                        <motion.div
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: 10 }}
-                            transition={{ duration: 0.3 }}
-                        >
-                            {visibleSettingsItems.map((item, index) => (
-                                <Link
-                                    key={index}
-                                    href={item.href}
-                                    className="flex items-center gap-2 rounded-xl px-2 py-2 text-sm hover:bg-primary/10 hover:text-primary transition-colors cursor-pointer"
-                                >
-                                    {item.icon && <item.icon className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />}
-                                    <span>{item.title}</span>
-                                </Link>
-                            ))}
-                        </motion.div>
+                        {visibleSettingsItems.map((item) => {
+                            const active = pathOf(item.href) === currentPath;
+
+                            return (
+                                <DropdownMenuItem key={item.href} asChild>
+                                    <Link
+                                        href={item.href}
+                                        aria-current={active ? 'page' : undefined}
+                                        className={cn(
+                                            'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm',
+                                            active && 'bg-primary/10 font-medium text-primary focus:bg-primary/15 focus:text-primary',
+                                        )}
+                                    >
+                                        {item.icon && <item.icon className={cn('h-4 w-4', active ? 'text-primary' : 'text-muted-foreground')} />}
+                                        <span>{item.title}</span>
+                                    </Link>
+                                </DropdownMenuItem>
+                            );
+                        })}
                     </DropdownMenuContent>
                 </DropdownMenu>
             </SidebarMenuItem>

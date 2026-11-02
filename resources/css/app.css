@@ -510,6 +510,11 @@
         font-family: var(--font-serif);
     }
 
+    /* Admin screens are working UI: headings stay in the interface sans unless marked .font-serif. */
+    .admin-content :is(h1, h2, h3, h4, h5, h6):not(.font-serif) {
+        font-family: var(--font-sans);
+    }
+
     a[href],
     button:not(:disabled),
     [role='button']:not([aria-disabled='true']),

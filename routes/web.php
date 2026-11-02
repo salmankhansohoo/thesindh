@@ -325,6 +325,8 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
 
     // Database updates (super admins only; checked in the controller)
     Route::get('system/updates', [SystemUpdateController::class, 'index'])->name('system.updates')->middleware('password.confirm');
+    Route::get('system/updates/source', [SystemUpdateController::class, 'source'])->name('system.updates.source')->middleware('password.confirm');
+    Route::post('system/updates/preview', [SystemUpdateController::class, 'preview'])->name('system.updates.preview')->middleware('throttle:60,1');
     Route::post('system/updates/migrate', [SystemUpdateController::class, 'migrate'])->name('system.updates.migrate')->middleware('throttle:6,1');
     Route::post('system/updates/seed', [SystemUpdateController::class, 'seed'])->name('system.updates.seed')->middleware('throttle:6,1');
 

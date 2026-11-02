@@ -355,7 +355,7 @@ export function AppSidebar() {
                 isVisible: hasPermission('view-settings'),
             },
             {
-                title: 'Database Updates',
+                title: t('admin.navigation.database_updates', 'Database Updates'),
                 href: route('admin.system.updates'),
                 icon: Database,
                 isVisible: isSuperAdmin,

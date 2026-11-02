@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\DatabaseInspector;
+use App\Services\SeederPreview;
 use App\Services\SystemUpdateService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,7 +19,7 @@ use Throwable;
  */
 class SystemUpdateController extends Controller
 {
-    public function __construct(private SystemUpdateService $updates) {}
+    public function __construct(private SystemUpdateService $updates, private DatabaseInspector $inspector) {}
 
     public function index(Request $request): Response
     {
@@ -33,7 +36,50 @@ class SystemUpdateController extends Controller
                 ])
                 ->values(),
             'output' => session('system_update_output'),
+            'migrations' => $this->inspector->migrations(),
+            'seederFiles' => $this->inspector->seeders(),
+            'schemaDrift' => $this->inspector->schemaDrift(),
+            'history' => $this->inspector->history(),
+            'historyEnabled' => $this->inspector->hasRunTable(),
         ]);
+    }
+
+    /**
+     * What a default-data seeder would create or change right now (dry run, always rolled back).
+     */
+    public function preview(Request $request, SeederPreview $preview): JsonResponse
+    {
+        $this->authorizeSuperAdmin($request);
+
+        $validated = $request->validate([
+            'seeder' => ['required', 'string', Rule::in(array_keys($this->updates->seeders()))],
+        ]);
+
+        try {
+            return response()->json($preview->preview($validated['seeder']));
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+    }
+
+    /**
+     * Source of one migration or seeder file, for the expandable rows. Looked up by name only.
+     */
+    public function source(Request $request): JsonResponse
+    {
+        $this->authorizeSuperAdmin($request);
+
+        $validated = $request->validate([
+            'type' => ['required', Rule::in(['migration', 'seeder'])],
+            'name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $file = $this->inspector->source($validated['type'], $validated['name']);
+        abort_unless($file, 404);
+
+        return response()->json($file);
     }
 
     public function migrate(Request $request): RedirectResponse
