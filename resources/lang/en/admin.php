@@ -287,4 +287,12 @@ return [
             'footer_text' => '© 2024 ContentFlow. All rights reserved.',
         ],
     ],
+    'editor' => [
+        'unsaved' => [
+            'title' => 'Leave without saving?',
+            'description' => 'You have changes that haven\'t been saved. If you leave now, they will be lost.',
+            'stay' => 'Stay on this page',
+            'leave' => 'Leave without saving',
+        ],
+    ],
 ];

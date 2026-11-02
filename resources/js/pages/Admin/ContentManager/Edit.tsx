@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { Head, router, Link } from '@inertiajs/react';
 import { toast } from 'sonner';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { ArrowLeft, Save, Eye, Trash2, Link as LinkIcon, Copy, Edit, Columns, MoreHorizontal, ChevronDown, ChevronUp, Menu, Image } from 'lucide-react';
 import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -298,6 +299,8 @@ export default function EditContentManager({
     buildInitialLocaleTranslations(fields, translationLanguages, defaultLanguageCode, entryTranslations, contentType),
   );
 
+  const unsavedChanges = useUnsavedChangesGuard(useMemo(() => ({ formData, localeTranslations }), [formData, localeTranslations]));
+
   useEffect(() => {
     setLocaleTranslations(
       buildInitialLocaleTranslations(fields, translationLanguages, defaultLanguageCode, entryTranslations, contentType),
@@ -457,6 +460,7 @@ export default function EditContentManager({
       },
       onSuccess: () => {
         setIsSubmitting(false);
+        unsavedChanges.markSaved();
 
         const isPublishing = status === 'published' && entry.status !== 'published';
         const isUpdating = status === 'published' && entry.status === 'published';
@@ -474,6 +478,7 @@ export default function EditContentManager({
   const handleDelete = () => {
     router.delete(route('admin.content-manager.collection.destroy', [contentType.api_id, entry.id]), {
       onSuccess: () => {
+        unsavedChanges.markSaved();
         router.visit(route('admin.content-manager.collection.index', contentType.api_id));
       }
     });
@@ -1216,6 +1221,7 @@ export default function EditContentManager({
 
   return (
     <AppLayout breadcrumbs={breadcrumbs} auth={auth}>
+      {unsavedChanges.dialog}
       <Head title={`Edit ${contentType.singular_name}`} />
       <div className="space-y-4">
         <div className="grid gap-4 lg:gap-6 lg:grid-cols-[320px_1fr]">

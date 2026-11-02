@@ -30,20 +30,20 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 36 | 5 | 2 | 43 | 88% |
-| 1. Reliability | 25 | 33 | 2 | 60 | 43% |
+| 1. Reliability | 26 | 32 | 2 | 60 | 45% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **61** | **64** | **4** | **129** | **49%** |
+| **All** | **62** | **63** | **4** | **129** | **50%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
 ## Now and next
 
-- **Just finished:** milestone 1.6, performance (3 commits, 221 tests passing)
-- **Next:** milestone 1.7, author UX quick wins
+- **Just finished:** 1.7.1 unsaved-changes warning; before that milestone 1.6 and the two reported bugs (1.11)
+- **Now:** milestone 1.7, author UX quick wins (1.7.1 done)
 - **Then:** 1.8 validation and security, 1.10 Database Updates hardening, the rest of 1.2
 
 ## Where the work is
@@ -180,7 +180,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.1.4 | The 12 outdated tests updated | Q-01 | ✅ Done | `b59c88f9` | Suite green |
 | 1.1.5 | 54 scratch scripts moved to `scripts/legacy-tests/`; stale `.bak` tests removed | Q-01 | ✅ Done | `b59c88f9` | |
 | 1.1.6 | First pipeline run on GitLab | Q-01 | ⬜ To do | | Confirms the CI image setup |
-| 1.1.7 | Delete `.github/workflows` | Q-01 | ✅ Done | this commit | Decision A3 (2 Nov); removed on the branch, the shared folder keeps its copy until merge |
+| 1.1.7 | Delete `.github/workflows` | Q-01 | ✅ Done | `63b0cb9d` | Decision A3 (2 Nov); removed on the branch, the shared folder keeps its copy until merge |
 
 ### 1.2 Broken screens
 
@@ -239,7 +239,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 1.7.1 | Warn before leaving the editor with unsaved changes | U-03 | ⬜ To do | | |
+| 1.7.1 | Warn before leaving the editor with unsaved changes | U-03 | ✅ Done | this commit | `useUnsavedChangesGuard` on Create and Edit: app dialog for in-app links, browser prompt on close or reload; saves never interrupted; text in en, sd, ur, ar. Checked in the browser: untouched form leaves freely, edited form asks, Stay keeps the text, Leave navigates, Save goes through |
 | 1.7.2 | One global flash and toast system | M-21 | ⬜ To do | | |
 | 1.7.3 | Replace `alert()` / `confirm()` with the app's dialogs; no raw exception text shown to authors | M-21 | ⬜ To do | | |
 | 1.7.4 | Plain-language sidebar labels | UI plan | ⬜ To do | | |
@@ -342,6 +342,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 1.7.1 unsaved-changes warning done. |
 | 2 Nov 2026 | Decisions A2, A3 and 0.3.5 recorded; `.github/workflows` removed (1.1.7). |
 | 2 Nov 2026 | Owner decisions F1–F9 and A4 recorded (backups: Google Drive, S3 and Hostinger). Milestone 1.11 added: dark-mode public pages and blank dashboard after sign-in, both fixed. Step 1.9 split into steps. |
 | 31 Oct 2026 | Tracker created from the roadmap checklist. Phase 0 complete except D-04 and two follow-ups; Phase 1 milestones 1.1, 1.3, 1.4 and 1.6 done, 1.2 partly done. |

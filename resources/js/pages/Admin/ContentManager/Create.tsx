@@ -1,6 +1,7 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { toast } from 'sonner';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { ArrowLeft, Save, Plus, Link, Copy, Edit, ChevronDown, ChevronUp, Eye, Columns, Menu } from 'lucide-react';
 import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -120,6 +121,7 @@ export default function CreateContentManager({ contentType, fields, container_se
   const [manualSlug, setManualSlug] = useState('');
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
   const [isInformationOpen, setIsInformationOpen] = useState(false);
+  const unsavedChanges = useUnsavedChangesGuard(formData);
 
   // Debug: Check if data is being passed correctly
   // console.log('Fields:', fields);
@@ -210,6 +212,7 @@ export default function CreateContentManager({ contentType, fields, container_se
       },
       onSuccess: () => {
         setIsSubmitting(false);
+        unsavedChanges.markSaved();
       }
     });
   };
@@ -714,6 +717,7 @@ export default function CreateContentManager({ contentType, fields, container_se
 
   return (
     <AppLayout breadcrumbs={breadcrumbs} auth={auth}>
+      {unsavedChanges.dialog}
       <Head title={`Create ${contentType.singular_name}`} />
       <div className="space-y-4">
         <div className="grid gap-4 lg:gap-6 lg:grid-cols-[320px_1fr]">
