@@ -27,6 +27,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // One per request, so each user's permissions are read once (see AccessService).
+        $this->app->singleton(\App\Services\Access\AccessService::class);
+
         // Register the TranslationService as a singleton
         $this->app->singleton(TranslationService::class, function ($app) {
             return new TranslationService();
@@ -54,8 +57,11 @@ class AppServiceProvider extends ServiceProvider
             return ContentType::where('api_id', $value)->firstOrFail();
         });
 
-        // Migrations may write settings directly, so the cached copy is dropped after every run.
-        Event::listen(MigrationsEnded::class, fn () => GlobalSetting::flushCache());
+        // Migrations may write settings and role assignments directly, so both caches are dropped after every run.
+        Event::listen(MigrationsEnded::class, function () {
+            GlobalSetting::flushCache();
+            app(\App\Services\Access\AccessService::class)->flush();
+        });
 
         // Channel rules for private broadcasts (admin.chat). /broadcasting/auth itself is in routes/web.php.
         require base_path('routes/channels.php');

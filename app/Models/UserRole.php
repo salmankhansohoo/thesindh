@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesAccessCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UserRole extends Model
 {
+    use FlushesAccessCache;
+
     protected $table = 'user_roles';
     protected $fillable = [
         'user_id',

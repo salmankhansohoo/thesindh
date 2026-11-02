@@ -31,12 +31,12 @@ One place to see what is finished, what is next and what is waiting on someone. 
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 40 | 1 | 2 | 43 | 98% |
 | 1. Reliability | 57 | 2 | 2 | 61 | 97% |
-| 2. Roles and permissions 2.0 | 0 | 25 | 0 | 25 | 0% |
+| 2. Roles and permissions 2.0 | 2 | 23 | 0 | 25 | 8% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **97** | **48** | **4** | **149** | **67%** |
+| **All** | **99** | **46** | **4** | **149** | **68%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 257 passed, 0 failed |
+| Test suite | 262 passed, 0 failed |
 | Frontend assets (`public/build`) | Rebuilt on the branch (`034f00af`); rebuild after later frontend changes |
 
 ## Waiting on the owner
@@ -134,7 +134,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0.5.4 | Editor and list screens hide actions the user can't take | S-01 | ✅ Done | `364cd7d6` | Needs the asset build to show |
 | 0.5.5 | Seeder defaults guarded by a test | N-01 | ✅ Done | `364cd7d6` | `ContentAuthorizationTest` (13) |
 | 0.5.6 | List screen still shows Move to Trash on others' entries for authors (the server refuses it) | S-01 | ⬜ To do | | Per-row abilities come in 2.2 |
-| 0.5.7 | Visual check as a Contributor | S-01 | ✅ Done | this commit | Checked by rendering the list, editor and create screens as the seeded Contributor: no publish or delete on the list, edit and delete only on their own draft. Found and fixed: the Create screen got no abilities, so it offered Publish; it now hides Publish and the Published status (the server already saved a draft) |
+| 0.5.7 | Visual check as a Contributor | S-01 | ✅ Done | `14a887d9` | Checked by rendering the list, editor and create screens as the seeded Contributor: no publish or delete on the list, edit and delete only on their own draft. Found and fixed: the Create screen got no abilities, so it offered Publish; it now hides Publish and the Published status (the server already saved a draft) |
 
 ### 0.6 User and role safety
 
@@ -298,9 +298,9 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 2.1.1 | `PermissionRegistry` in code: modules × actions (`content.publish`, `media.edit_all` …), labels, and the map from legacy slugs | Plan §4 | ⬜ To do | | |
+| 2.1.1 | `PermissionRegistry` in code: modules × actions (`content.publish`, `media.edit_all` …), labels, and the map from legacy slugs | Plan §4 | ✅ Done | this commit | `App\\Services\\Access\\PermissionRegistry`: 18 modules (fonts separate from languages, so font rights don't grant language management), their actions and labels, and the map from all 65 old slugs; an old slug's check passes only on its main meaning |
 | 2.1.2 | Permissions table gets `module` and `action`; new slugs seeded next to the legacy ones; `RolePermissionSeeder` kept in step | Plan §10.1 | ⬜ To do | | |
-| 2.1.3 | `AccessService::allows()` with a per-user cache, invalidated by a version bump on any role, permission or assignment change; legacy and new slugs resolve to each other | Plan §3 | ⬜ To do | | |
+| 2.1.3 | `AccessService::allows()` with a per-user cache, invalidated by a version bump on any role, permission or assignment change; legacy and new slugs resolve to each other | Plan §3 | ✅ Done | this commit | `AccessService` builds each user's roles and permissions once (cached 10 minutes under a version number); roles, permissions and assignments flush it on change, as do migrations. `User::hasPermission()` and `hasRole()` use it for global checks, so old checks keep working and new code can ask for `content.publish`. Denials remove everything that satisfies the denied check; custom slugs still count as themselves. Tests: `AccessServiceTest` (5) |
 | 2.1.4 | The recommended roles and default matrix seeded (plan §6, decision A6) | A6 | ⬜ To do | | |
 
 ### 2.2 Policies
@@ -395,6 +395,7 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 2.1.1 and 2.1.3: permission registry and cached access service. |
 | 3 Nov 2026 | Decisions A6–A8 recorded; Phase 2 split into steps. Phases 0 and 1 done except owner actions. |
 | 2 Nov 2026 | 0.5.7 Contributor check; Create screen hides Publish for non-publishers. |
 | 2 Nov 2026 | 1.6.6 assets rebuilt from the branch. |

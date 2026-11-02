@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Access\AccessService;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\AccountStatus;
 use App\Enums\SuspendedContentVisibility;
@@ -354,6 +355,11 @@ class User extends Authenticatable implements Auditable
             $roleSlug = $role->slug;
         }
 
+        // Global roles come from the cached access summary; team roles are looked up directly.
+        if (! $team) {
+            return app(AccessService::class)->hasRole($this, $roleSlug);
+        }
+
         $query = $this->userRoles()
             ->whereHas('role', function ($query) use ($roleSlug) {
                 $query->where('slug', $roleSlug)->where('is_active', true);
@@ -404,6 +410,12 @@ class User extends Authenticatable implements Auditable
             $permissionSlug = $permission;
         } else {
             $permissionSlug = $permission->slug;
+        }
+
+        // Global checks (old slugs or new module.action permissions) go through AccessService;
+        // team-scoped checks keep the direct lookup below.
+        if (! $team) {
+            return app(AccessService::class)->allows($this, $permissionSlug);
         }
 
         // Super Admin has all permissions (slug is super-admin, not the display name).
@@ -516,6 +528,7 @@ class User extends Authenticatable implements Auditable
         }
 
         $query->delete();
+        app(AccessService::class)->flush(); // query deletes skip model events
 
         return $this;
     }
@@ -567,6 +580,7 @@ class User extends Authenticatable implements Auditable
         }
 
         $query->delete();
+        app(AccessService::class)->flush(); // query deletes skip model events
 
         return $this;
     }
@@ -680,6 +694,7 @@ class User extends Authenticatable implements Auditable
             $query->whereNull('team_id');
         }
         $query->delete();
+        app(AccessService::class)->flush(); // query deletes skip model events
 
         // Add new roles
         foreach ($roles as $role) {

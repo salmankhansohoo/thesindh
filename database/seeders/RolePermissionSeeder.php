@@ -266,5 +266,7 @@ class RolePermissionSeeder extends Seeder
         }
 
         $this->command?->info('Roles and permissions seeded successfully!');
+    
+        app(\App\Services\Access\AccessService::class)->flush();
     }
 }

@@ -39,6 +39,9 @@ return new class extends Migration
                 'updated_at' => now(),
             ]);
         }
+
+        // Role assignments written directly skip model events, so cached access is refreshed here.
+        app(\App\Services\Access\AccessService::class)->flush();
     }
 
     public function down(): void

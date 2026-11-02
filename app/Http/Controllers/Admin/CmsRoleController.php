@@ -112,6 +112,7 @@ class CmsRoleController extends Controller
 
         $permissionIds = Permission::whereIn('slug', $validated['permissions'])->pluck('id');
         $role->permissions()->sync($permissionIds);
+        app(\App\Services\Access\AccessService::class)->flush();
 
         return redirect()->route('admin.cms-roles.index')
             ->with('success', 'CMS role created successfully.');
@@ -220,6 +221,7 @@ class CmsRoleController extends Controller
 
         $permissionIds = Permission::whereIn('slug', $validated['permissions'])->pluck('id');
         $cmsRole->permissions()->sync($permissionIds);
+        app(\App\Services\Access\AccessService::class)->flush();
 
         return redirect()->route('admin.cms-roles.index')
             ->with('success', 'CMS role updated successfully.');
