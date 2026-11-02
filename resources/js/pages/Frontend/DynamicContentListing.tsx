@@ -1,5 +1,6 @@
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
+import { useLightThemeLock } from '@/hooks/use-appearance';
 import { AnimatedSection, FadeIn } from '@/components/Frontend/AnimatedSection';
 
 interface ContentManagerEntry {
@@ -39,6 +40,8 @@ interface Props {
 }
 
 export default function ContentManagerListing({ entries, contentType, url }: Props) {
+  useLightThemeLock();
+
   // Helper function to get display value from data
   const getDisplayValue = (data: Record<string, unknown>): string => {
     const possibleTitleFields = ['title', 'name', 'heading', 'subject'];

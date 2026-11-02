@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 
 export type Appearance = 'light' | 'dark' | 'system';
 
@@ -24,8 +24,16 @@ const setCookie = (name: string, value: string, days = 365) => {
     document.cookie = `${name}=${value};path=/;max-age=${maxAge};SameSite=Lax`;
 };
 
+// Public pages use a fixed light palette, so <html data-theme-lock="light"> keeps the dark class off.
+const isLightLocked = () => document.documentElement.dataset.themeLock === 'light';
+
+const resolveIsDark = (appearance: Appearance) =>
+    !isLightLocked() && (appearance === 'dark' || (appearance === 'system' && prefersDark()));
+
+const savedAppearance = () => (localStorage.getItem('appearance') as Appearance | null) || 'system';
+
 const applyTheme = (appearance: Appearance, options?: ThemeTransitionOptions) => {
-    const isDark = appearance === 'dark' || (appearance === 'system' && prefersDark());
+    const isDark = resolveIsDark(appearance);
     const currentlyDark = document.documentElement.classList.contains('dark');
     
     // Check if there's actually a theme change
@@ -182,6 +190,24 @@ export function initializeTheme() {
 
     // Add the event listener for system theme changes...
     mediaQuery()?.addEventListener('change', handleSystemThemeChange);
+}
+
+/**
+ * Keeps the page in the light palette while the calling component is mounted, whatever the
+ * visitor's appearance setting is. Runs before paint so Inertia visits between admin and
+ * public pages never flash the wrong theme.
+ */
+export function useLightThemeLock() {
+    useLayoutEffect(() => {
+        const root = document.documentElement;
+        root.dataset.themeLock = 'light';
+        root.classList.remove('dark');
+
+        return () => {
+            delete root.dataset.themeLock;
+            root.classList.toggle('dark', resolveIsDark(savedAppearance()));
+        };
+    }, []);
 }
 
 export function useAppearance() {

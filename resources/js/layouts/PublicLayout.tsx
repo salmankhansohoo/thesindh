@@ -1,6 +1,7 @@
 import { usePage, Head } from '@inertiajs/react';
 import { lazy, ReactNode, Suspense, useMemo } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useLightThemeLock } from '@/hooks/use-appearance';
 import { LanguageUpdater } from '@/contexts/InertiaLanguageProvider';
 import Header from '@/components/Public/Header';
 import Footer from '@/components/Public/Footer';
@@ -29,6 +30,7 @@ function absoluteUrl(path: string | undefined, fallback: string): string {
 }
 
 export default function PublicLayout({ children, seo: localSeo, chatWidgetSuppressed = false }: PublicLayoutProps) {
+    useLightThemeLock();
     const { currentLanguage: contextLanguage, direction: contextDirection } = useLanguage();
     const { translations, currentLanguage, frontendSettings, url, languages } = usePage<SharedData>().props;
     const chatEnabled = frontendSettings?.chat_widget_enabled ?? true;

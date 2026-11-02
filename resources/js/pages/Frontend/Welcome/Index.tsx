@@ -3,6 +3,7 @@ import { type SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
 import LanguageSwitcher from '@/components/Frontend/LanguageSwitcher';
 import { getTranslation } from '@/utils/translation';
+import { useLightThemeLock } from '@/hooks/use-appearance';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { 
     Layout, 
@@ -80,6 +81,7 @@ function ParallaxSection({ children, className = '', delay = 0, strength = 60 }:
 }
 
 export default function Welcome({}: Props) {
+    useLightThemeLock();
     const { auth, languages = [], currentLanguage, translations = {}, frontendSettings } = usePage<SharedData>().props;
     
     // Get font settings with fallbacks

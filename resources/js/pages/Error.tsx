@@ -2,6 +2,7 @@ import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import AppLayout from '@/layouts/app-layout';
+import { useLightThemeLock } from '@/hooks/use-appearance';
 import { Button } from '@/components/ui/button';
 import {
   ArrowLeft,
@@ -272,6 +273,7 @@ function ErrorHero({
 }
 
 function PublicErrorPage({ status, message }: Props) {
+  useLightThemeLock();
   const config = getConfig(status);
 
   return (

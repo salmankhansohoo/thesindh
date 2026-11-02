@@ -4,8 +4,13 @@
     $currentLang = $translationService->getCurrentLanguage();
     $direction = $currentLang && $currentLang->is_rtl ? 'rtl' : 'ltr';
     $locale = $currentLang ? $currentLang->code : app()->getLocale();
+    // Public pages use a fixed light palette; dark mode only applies to the admin area.
+    $component = $page['component'] ?? '';
+    $lightLocked = str_starts_with($component, 'Public/')
+        || str_starts_with($component, 'Frontend/')
+        || ($component === 'Error' && ($page['props']['context'] ?? null) !== 'admin');
 @endphp
-<html lang="{{ str_replace('_', '-', $locale) }}" dir="{{ $direction }}" @class(['dark' => ($appearance ?? 'system') == 'dark'])>
+<html lang="{{ str_replace('_', '-', $locale) }}" dir="{{ $direction }}" @class(['dark' => ! $lightLocked && ($appearance ?? 'system') == 'dark']) @if ($lightLocked) data-theme-lock="light" @endif>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,7 +22,7 @@
             (function() {
                 const appearance = '{{ $appearance ?? "system" }}';
 
-                if (appearance === 'system') {
+                if (appearance === 'system' && document.documentElement.dataset.themeLock !== 'light') {
                     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
                     if (prefersDark) {

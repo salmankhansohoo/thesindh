@@ -1,6 +1,7 @@
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
+import { useLightThemeLock } from '@/hooks/use-appearance';
 import { Home, ArrowLeft, Ghost } from 'lucide-react';
 import AnimatedSection, { FadeIn } from '@/components/Frontend/AnimatedSection';
 
@@ -9,6 +10,8 @@ interface Props {
 }
 
 export default function NotFound({ error = 'The sands have shifted.' }: Props) {
+  useLightThemeLock();
+
   return (
     <>
       <Head title="404 - Essence Not Found" />
