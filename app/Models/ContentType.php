@@ -464,35 +464,18 @@ class ContentType extends Model implements Auditable
             }
         }
 
-        // 2. Add new columns in the correct order, and reorder existing columns if needed (MySQL only)
+        // 2. Add columns for new fields, each after the previous field. Existing columns are never
+        //    redeclared: doing that on every save (ALTER ... MODIFY) turned image columns into TEXT,
+        //    failed on NULLs once a field was required, stacked UNIQUE indexes and truncated enums
+        //    (D-04). Column order doesn't matter to the app; field order comes from the fields.
+        //    Changing an existing field's type needs a data transform (planned for Phase 3.2).
         $lastColumn = null;
         foreach ($fields as $fieldData) {
             $api_id = $fieldData['api_id'];
-            if (!Schema::hasColumn($this->table_name, $api_id)) {
-                // Add new column after $lastColumn
+            if (! Schema::hasColumn($this->table_name, $api_id)) {
                 Schema::table($this->table_name, function ($table) use ($fieldData, $lastColumn) {
                     $this->addFieldToTableFromArray($table, $fieldData, $lastColumn);
                 });
-            } else {
-                // Reorder existing column if needed (MySQL only)
-                if (env('DB_CONNECTION') === 'mysql' && $lastColumn) {
-                    $type = $fieldData['type'];
-                    $options = $fieldData['options'] ?? [];
-                    $is_required = $fieldData['is_required'] ?? false;
-                    $is_unique = $fieldData['is_unique'] ?? false;
-                    $sqlType = $this->getMySQLColumnType($type, $options);
-                    $nullable = $is_required ? 'NOT NULL' : 'NULL';
-                    $unique = $is_unique ? 'UNIQUE' : '';
-                    $default = isset($options['default']) ? (is_string($options['default']) ? "DEFAULT '" . addslashes($options['default']) . "'" : "DEFAULT " . $options['default']) : '';
-                    $after = $lastColumn ? "AFTER `$lastColumn`" : '';
-                    foreach ([$this->table_name, $api_id, $lastColumn] as $identifier) {
-                        if (! preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', (string) $identifier)) {
-                            throw new \InvalidArgumentException("Unsafe column or table name: {$identifier}");
-                        }
-                    }
-                    $sql = "ALTER TABLE `{$this->table_name}` MODIFY COLUMN `{$api_id}` {$sqlType} {$nullable} {$unique} {$default} {$after}";
-                    DB::statement($sql);
-                }
             }
             $lastColumn = $api_id;
         }
@@ -540,55 +523,6 @@ class ContentType extends Model implements Auditable
     }
 
     // Helper to get MySQL column type string for reordering
-    private function getMySQLColumnType($type, $options = [])
-    {
-        switch ($type) {
-            case 'text':
-            case 'string':
-                $maxLength = $options['max_length'] ?? 255;
-                return "varchar($maxLength)";
-            case 'textarea':
-            case 'longtext':
-                return "text";
-            case 'richtext':
-            case 'markdown':
-                return "longtext";
-            case 'number':
-            case 'integer':
-                return "int";
-            case 'decimal':
-            case 'float':
-                $precision = $options['precision'] ?? 8;
-                $scale = $options['scale'] ?? 2;
-                return "decimal($precision,$scale)";
-            case 'boolean':
-                return "tinyint(1)";
-            case 'date':
-                return "date";
-            case 'datetime':
-                return "datetime";
-            case 'time':
-                return "time";
-            case 'json':
-                return "json";
-            case 'email':
-                return "varchar(255)";
-            case 'url':
-                return "varchar(2048)";
-            case 'media':
-                return "varchar(255)";
-            case 'relation':
-                return "bigint unsigned";
-            case 'slug':
-                return "varchar(255)";
-            case 'enumeration':
-                $values = $options['values'] ?? ['active', 'inactive'];
-                $enumVals = implode(",", array_map(function($v) { return "'".addslashes($v)."'"; }, $values));
-                return "enum($enumVals)";
-            default:
-                return "text";
-        }
-    }
 
     /**
      * Drop the dynamic table.
@@ -1054,7 +988,7 @@ class ContentType extends Model implements Auditable
     /**
      * Generate a unique slug for an entry.
      */
-    public function generateSlug(string $title, int $excludeId = null): string
+    public function generateSlug(string $title, ?int $excludeId = null): string
     {
         $baseSlug = Str::slug($title);
         $slug = $baseSlug;
@@ -1071,7 +1005,7 @@ class ContentType extends Model implements Auditable
     /**
      * Check if a slug exists.
      */
-    private function slugExists(string $slug, int $excludeId = null): bool
+    private function slugExists(string $slug, ?int $excludeId = null): bool
     {
         if (!Schema::hasTable($this->table_name)) {
             return false;

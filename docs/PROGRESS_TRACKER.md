@@ -29,14 +29,14 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
-| 0. Stabilise and secure | 38 | 3 | 2 | 43 | 93% |
+| 0. Stabilise and secure | 39 | 2 | 2 | 43 | 95% |
 | 1. Reliability | 56 | 3 | 2 | 61 | 95% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **94** | **32** | **4** | **130** | **75%** |
+| **All** | **95** | **31** | **4** | **130** | **75%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -99,7 +99,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0.2.3 | Built-in types can't be deleted; soft delete keeps the table | D-03 | ✅ Done | `28d59c96` | Model, single and bulk delete |
 | 0.2.4 | Reserved and duplicate field keys rejected; type creation is atomic; bulk-duplicate crash fixed | D-05 | ✅ Done | `28d59c96` | Create, duplicate, bulk duplicate, import |
 | 0.2.5 | New tables get every system column; repair migration for existing tables and the missing Posts table; unused `ContentTypeService` removed | D-06 | ✅ Done | `28d59c96` | `ContentTypeSafetyTest` (11), checked on local MySQL |
-| 0.2.6 | Stop running `MODIFY` on every column | D-04 | ⬜ To do | | Not part of 0.2; still open |
+| 0.2.6 | Stop running `MODIFY` on every column | D-04 | ✅ Done | this commit | Field saves no longer redeclare existing columns (`ALTER … MODIFY` on every column, gated on `env()` so it also behaved differently with cached config): new fields get their column, existing ones are left alone. Checked on local MySQL with a temporary type: an image column kept its type, a required field over NULL rows saved fine, no ALTER on existing columns. Type changes need a data transform (3.2) |
 
 ### 0.3 Public visibility
 
@@ -191,12 +191,12 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.2.3 | "Edit content type" and dashboard quick links open working screens | U-01 | ✅ Done | `857b8cc2` | |
 | 1.2.4 | Media Settings "Reset to Defaults" button removed (no server action) | U-01 | ✅ Done | `857b8cc2` | |
 | 1.2.5 | Unreachable UserAccount, Navigation and Templates screens removed | U-01 | ✅ Done | `857b8cc2` | |
-| 1.2.6 | Global Categories and Tags pages | U-01 | ✅ Done | this commit | Global Categories and Tags had no screens and categories now belong to content types: their URLs open Content with a note to use the type's Categories or Tags |
-| 1.2.7 | ContentTypes Create, Edit and LayoutEdit pages | U-01 | ✅ Done | this commit | Create opens the builder list; Edit and Layout open the content type's builder page |
-| 1.2.8 | Languages Create, Edit and Show pages | U-01 | ✅ Done | this commit | Create, Edit and Show open the Languages list, which adds and edits in dialogs |
-| 1.2.9 | Translations Edit and Show pages | U-01 | ✅ Done | this commit | Open the content type's translation page |
-| 1.2.10 | ContentManager Categories and Tags Create and Edit pages | U-01 | ✅ Done | this commit | Open the Categories or Tags list, which adds and edits on the page |
-| 1.2.11 | `Auth/ChangePassword` page | U-01 | ✅ Done | this commit | `ForcePasswordChangeController` removed: it had no route, needed Laravel Fortify (not installed) and read a column that doesn't exist. Test: `RedirectedScreensTest`; no unknown route names on the branch |
+| 1.2.6 | Global Categories and Tags pages | U-01 | ✅ Done | `46525389` | Global Categories and Tags had no screens and categories now belong to content types: their URLs open Content with a note to use the type's Categories or Tags |
+| 1.2.7 | ContentTypes Create, Edit and LayoutEdit pages | U-01 | ✅ Done | `46525389` | Create opens the builder list; Edit and Layout open the content type's builder page |
+| 1.2.8 | Languages Create, Edit and Show pages | U-01 | ✅ Done | `46525389` | Create, Edit and Show open the Languages list, which adds and edits in dialogs |
+| 1.2.9 | Translations Edit and Show pages | U-01 | ✅ Done | `46525389` | Open the content type's translation page |
+| 1.2.10 | ContentManager Categories and Tags Create and Edit pages | U-01 | ✅ Done | `46525389` | Open the Categories or Tags list, which adds and edits on the page |
+| 1.2.11 | `Auth/ChangePassword` page | U-01 | ✅ Done | `46525389` | `ForcePasswordChangeController` removed: it had no route, needed Laravel Fortify (not installed) and read a column that doesn't exist. Test: `RedirectedScreensTest`; no unknown route names on the branch |
 | 1.2.12 | PageBuilderContent Create, Edit and Show pages | U-01 | ➖ Not doing | | Retired in 3.7 |
 | 1.2.13 | Backup creation calls `backup:run`, which isn't installed | U-01 | ✅ Done | `94b16ed9` | Fixed by 1.9.2 (the package is installed) |
 
@@ -343,6 +343,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | 0.2.6 field saves stop redeclaring columns (D-04). |
 | 2 Nov 2026 | Rest of 1.2: URLs without a page now open the screen that does the job; dead forced-password controller removed. |
 | 2 Nov 2026 | 0.3.5 scheduled entries in relation pickers; picker connected to real data. |
 | 2 Nov 2026 | 1.4.4 Super Admin log clean-up done. |

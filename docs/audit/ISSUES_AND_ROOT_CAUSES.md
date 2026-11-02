@@ -125,7 +125,7 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | D-01 | **Fixed (0.2)** | Shared `ContentType::SYSTEM_COLUMNS`; field saves never drop columns |
 | D-02 | **Fixed (0.2)** | Key changes refused once entries exist; removed or renamed fields keep their column and content |
 | D-03 | **Fixed (0.2)** | Built-in types refused by the model and in single and bulk delete; soft delete keeps the table |
-| D-04 | Open | `MODIFY` per column on MySQL unchanged. Note: that path is gated by `env('DB_CONNECTION')`, which returns null when config is cached, so on a cached production config it may never run. Verify before fixing. |
+| D-04 | **Fixed (0.2.6)** | Existing columns are no longer redeclared on field saves; only new fields add columns. Changing a field's type waits for the schema service (3.2) |
 | D-05 | **Fixed (0.2)** | System-column keys rejected for new fields; type creation is atomic; the Posts table was created by the repair migration |
 | D-06 | **Fixed (0.2)** | New tables get every system column; the repair migration backfills existing ones; `ContentTypeService` removed |
 | B-01 | **Fixed (0.4)** | Only single media URLs are re-signed; embedded URLs in text are re-signed in place; external URLs untouched |
