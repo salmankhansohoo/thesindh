@@ -199,4 +199,17 @@ class ContentAuthorizationTest extends TestCase
                 ->where('abilities.publish', false)
                 ->where('abilities.forceDelete', false));
     }
+
+    /** 2.2.3 / 0.5.6: the list says per entry what the user may do, so it offers no refused actions. */
+    public function test_the_list_marks_each_entry_with_what_the_user_may_do(): void
+    {
+        $author = $this->userWithRole('author');
+        $mine = $this->createEntry('history', ['created_by' => $author->id, 'title' => 'Mine']);
+        $theirs = $this->createEntry('history', ['created_by' => $this->userWithRole('author')->id, 'title' => 'Theirs']);
+
+        $entries = collect($this->actingAs($author)->get($this->collectionUrl('history'))->viewData('page')['props']['entries'])->keyBy('id');
+
+        expect($entries[$mine]['can'])->toBe(['update' => true, 'delete' => true])
+            ->and($entries[$theirs]['can'])->toBe(['update' => false, 'delete' => false]);
+    }
 }

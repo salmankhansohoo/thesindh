@@ -435,7 +435,8 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
         icon: <Eye className="h-4 w-4 mr-2" />, 
         asLink: route('admin.content-manager.collection.show', [contentType.api_id, row.id]),
       });
-      actions.push({
+      // row.can comes from the server per entry; older responses without it keep the action.
+      if (row.can?.update ?? true) actions.push({
         label: 'Edit',
         icon: <Edit className="h-4 w-4 mr-2" />, 
         asLink: route('admin.content-manager.collection.edit', [contentType.api_id, row.id]),
@@ -472,14 +473,14 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
           asLink: `/admin/pagebuilder/content-manager/${contentType.api_id}/${row.id}`,
         });
       }
-      actions.push({
+      if (row.can?.delete ?? true) actions.push({
         label: 'Move to Trash',
         icon: <Trash2 className="h-4 w-4 mr-2 text-red-600" />, 
         className: 'text-red-600',
         onClick: () => router.post(route('admin.content-manager.collection.bulk-action', contentType.api_id), { action: 'delete', entries: [row.id] }, { preserveScroll: true }),
       });
     }
-    if (isTrashed) {
+    if (isTrashed && (row.can?.delete ?? true)) {
       actions.push({
         label: 'Restore',
         icon: <RotateCcw className="h-4 w-4 mr-2 text-blue-600" />, 

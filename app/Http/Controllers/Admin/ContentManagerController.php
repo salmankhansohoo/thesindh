@@ -1333,10 +1333,15 @@ class ContentManagerController extends Controller
                     'allow_comments' => (bool) data_get($contentType->collection_settings, 'allow_comments', true),
                 ],
             ],
-            'entries' => $entries->getCollection()->map(function ($entry) use ($categoriesByEntry, $tagsByEntry) {
+            'entries' => $entries->getCollection()->map(function ($entry) use ($categoriesByEntry, $tagsByEntry, $contentType) {
                 $entryArr = (array) $entry;
                 $entryArr['categories'] = $categoriesByEntry[$entry->id] ?? [];
                 $entryArr['tags'] = $tagsByEntry[$entry->id] ?? [];
+                // Per-entry rights, so the list only offers what the server allows (0.5.6).
+                $entryArr['can'] = [
+                    'update' => Gate::allows('entry.update', [$contentType, $entry]),
+                    'delete' => Gate::allows('entry.delete', [$contentType, $entry]),
+                ];
 
                 return $entryArr;
             }),
