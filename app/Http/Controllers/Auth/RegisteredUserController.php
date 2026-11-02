@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Enums\AccountStatus;
-use App\Models\CmsRole;
 use App\Models\User;
 use App\Services\AuthRedirectService;
 use Illuminate\Auth\Events\Registered;
@@ -49,9 +48,7 @@ class RegisteredUserController extends Controller
             'account_status' => AccountStatus::Pending->value,
         ]);
 
-        if ($editorRole = CmsRole::where('slug', 'editor')->where('is_active', true)->first()) {
-            $user->assignRole($editorRole);
-        }
+        // No role until an admin approves the account and chooses one (decision F6).
 
         event(new Registered($user));
 

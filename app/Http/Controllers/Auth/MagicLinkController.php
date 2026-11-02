@@ -5,12 +5,12 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Enums\AccountStatus;
 use App\Mail\MagicLoginLink;
-use App\Models\CmsRole;
 use App\Models\User;
 use App\Services\AuthRedirectService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -54,17 +54,21 @@ class MagicLinkController extends Controller
             'email' => ['required', 'email', 'unique:users,email'],
         ]);
 
+        // first_name is required; the magic-link form asks for one name, so split it.
+        [$firstName, $lastName] = array_pad(preg_split('/\s+/', trim($validated['name']), 2) ?: [], 2, '');
+
         $user = User::create([
             'name' => $validated['name'],
+            'first_name' => $firstName,
+            'last_name' => $lastName,
             'email' => $validated['email'],
+            // The column is required; this account signs in by email link, so nobody knows this one.
+            'password' => Hash::make(Str::random(64)),
             'email_verified_at' => now(),
             'account_status' => AccountStatus::Pending->value,
         ]);
 
-        if ($editorRole = CmsRole::where('slug', 'editor')->where('is_active', true)->first()) {
-            $user->assignRole($editorRole);
-        }
-
+        // No role until an admin approves the account and chooses one (decision F6).
         $this->sendLoginLink($user, true);
 
         session()->flash('success', 'Account created! Check your email for the login link.');

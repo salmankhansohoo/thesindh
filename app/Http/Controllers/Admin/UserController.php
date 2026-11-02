@@ -429,8 +429,11 @@ class UserController extends Controller
 
         app(UserAccountStatusService::class)->approve($user, Auth::id());
 
+        // New sign-ups have no role (decision F6), so the approver is reminded to give them one.
         return redirect()->back()
-            ->with('success', 'User approved successfully.');
+            ->with('success', $user->roles()->exists()
+                ? 'User approved successfully.'
+                : 'User approved. They have no role yet: assign one so they can start working.');
     }
 
     public function reject(Request $request, User $user)
