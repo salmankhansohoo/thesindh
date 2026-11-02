@@ -29,21 +29,21 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
-| 0. Stabilise and secure | 36 | 5 | 2 | 43 | 88% |
-| 1. Reliability | 44 | 15 | 2 | 61 | 75% |
+| 0. Stabilise and secure | 37 | 4 | 2 | 43 | 90% |
+| 1. Reliability | 49 | 10 | 2 | 61 | 83% |
 | 2. Roles and permissions 2.0 | 0 | 6 | 0 | 6 | 0% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **80** | **46** | **4** | **130** | **63%** |
+| **All** | **86** | **40** | **4** | **130** | **68%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
 ## Now and next
 
-- **Just finished:** milestone 1.9, backups (this server, Google Drive, S3)
-- **Next:** 1.10 Database Updates hardening, then 1.4.4 log clean-up screen and 0.3.5
+- **Just finished:** milestone 1.10, Database Updates hardening (the other session's work was adopted first, at the owner's request)
+- **Next:** 1.4.4 log review screen, 0.3.5 scheduled entries in pickers, the remaining 1.2 pages
 - **Then:** 1.9 backups, 1.10 Database Updates hardening, 1.4.4 log clean-up screen, 0.3.5, the rest of 1.2
 
 ## Where the work is
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 250 passed, 0 failed |
+| Test suite | 252 passed, 0 failed |
 | Frontend assets (`public/build`) | Not rebuilt yet. The JavaScript changes from 0.5, 1.2, 1.3 and 1.6 reach the browser after the next build. |
 
 ## Waiting on the owner
@@ -140,7 +140,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0.6.2 | Users can only manage lower-ranked users; the last Super Admin is protected | S-02 | ✅ Done | `acfd0777` | |
 | 0.6.3 | Roles validated against `cms_roles`; no granting more than you hold | S-05 | ✅ Done | `acfd0777` | Also fixed the "Undefined array key team_id" crash |
 | 0.6.4 | The same global role can't be stored twice | S-06 | ✅ Done | `acfd0777` | `UserRoleSafetyTest` (13) |
-| 0.6.5 | `SystemUpdateController` still checks `id === 1` | S-07 | 🚧 Blocked | | Other session's file; switch to `isSuperAdmin()` when it lands |
+| 0.6.5 | `SystemUpdateController` still checks `id === 1` | S-07 | ✅ Done | this commit | `SystemUpdateController` now uses `isSuperAdmin()` |
 
 ### 0.7 Chat
 
@@ -198,7 +198,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.2.10 | ContentManager Categories and Tags Create and Edit pages | U-01 | 🚧 Blocked | | Same |
 | 1.2.11 | `Auth/ChangePassword` page | U-01 | 🚧 Blocked | | Same |
 | 1.2.12 | PageBuilderContent Create, Edit and Show pages | U-01 | ➖ Not doing | | Retired in 3.7 |
-| 1.2.13 | Backup creation calls `backup:run`, which isn't installed | U-01 | ✅ Done | this commit | Fixed by 1.9.2 (the package is installed) |
+| 1.2.13 | Backup creation calls `backup:run`, which isn't installed | U-01 | ✅ Done | `94b16ed9` | Fixed by 1.9.2 (the package is installed) |
 
 ### 1.3 Publishing dates
 
@@ -265,19 +265,19 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
 | 1.9.1 | Choose the backup approach | F8 | ✅ Done | | Decision F8 (2 Nov): `spatie/laravel-backup`, with Google Drive, S3 and Hostinger (local) all offered |
-| 1.9.2 | Install `spatie/laravel-backup`; Backup screen creates, lists, downloads and deletes backups | F8 | ✅ Done | this commit | `spatie/laravel-backup` 10.3: the database plus uploaded files (`storage/app/public`, `storage/app/private`), not the whole project. The Backup screen backs up now (full or database only, run after the response), lists, downloads and deletes per destination, and shows the last result. Archive URLs use the file name only (encoded slashes broke downloads). Checked in the browser: a database backup started from the page succeeded and downloaded (64 KB) |
-| 1.9.3 | Destinations: Hostinger (local disk), Google Drive and S3-compatible, chosen in settings; credentials in `.env` | F8 | ✅ Done | this commit | Destinations: this server (`storage/app/backups`), Google Drive (`masbug/flysystem-google-drive-ext`, only the Drive API kept: 208 MB → 0.7 MB) and S3-compatible; switched on in Admin › Backup once their `.env` keys are set (listed on screen and in `.env.example`). Every backup command uses the chosen ones |
-| 1.9.4 | Scheduled daily backup and clean-up of old backups | F8 | ✅ Done | this commit | Daily `backup:run` 02:00, `backup:clean` 03:30, `backup:monitor` 04:00 (needs the cron entry, A1). Failures are emailed to `BACKUP_NOTIFY_EMAIL`. Tests: `BackupTest` (6) |
+| 1.9.2 | Install `spatie/laravel-backup`; Backup screen creates, lists, downloads and deletes backups | F8 | ✅ Done | `94b16ed9` | `spatie/laravel-backup` 10.3: the database plus uploaded files (`storage/app/public`, `storage/app/private`), not the whole project. The Backup screen backs up now (full or database only, run after the response), lists, downloads and deletes per destination, and shows the last result. Archive URLs use the file name only (encoded slashes broke downloads). Checked in the browser: a database backup started from the page succeeded and downloaded (64 KB) |
+| 1.9.3 | Destinations: Hostinger (local disk), Google Drive and S3-compatible, chosen in settings; credentials in `.env` | F8 | ✅ Done | `94b16ed9` | Destinations: this server (`storage/app/backups`), Google Drive (`masbug/flysystem-google-drive-ext`, only the Drive API kept: 208 MB → 0.7 MB) and S3-compatible; switched on in Admin › Backup once their `.env` keys are set (listed on screen and in `.env.example`). Every backup command uses the chosen ones |
+| 1.9.4 | Scheduled daily backup and clean-up of old backups | F8 | ✅ Done | `94b16ed9` | Daily `backup:run` 02:00, `backup:clean` 03:30, `backup:monitor` 04:00 (needs the cron entry, A1). Failures are emailed to `BACKUP_NOTIFY_EMAIL`. Tests: `BackupTest` (6) |
 
 ### 1.10 Database Updates hardening
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 1.10.1 | Require a recent backup (or take one) before "Run updates" and seeder resets | N-02 | ⬜ To do | | Needs 1.9; touches the other session's files |
-| 1.10.2 | Audit entry for each run (who, what, result) | N-02 | ⬜ To do | | |
-| 1.10.3 | Generic error text on screen, details in the log | N-02 | ⬜ To do | | |
-| 1.10.4 | Mark seeder resets "Super Admin only, after backup" | N-02 | ⬜ To do | | |
-| 1.10.5 | Let `System/Updates` use the global flash toasts (drop its own flash effect and the `PAGES_WITH_OWN_FLASH` entry) | M-21 | ⬜ To do | | Other session's page |
+| 1.10.1 | Require a recent backup (or take one) before "Run updates" and seeder resets | N-02 | ✅ Done | this commit | Updates and seeder runs need a successful backup from the last 60 minutes (`BACKUP_BEFORE_UPDATE_MINUTES`); otherwise a database backup is taken first, and nothing runs if it fails |
+| 1.10.2 | Audit entry for each run (who, what, result) | N-02 | ✅ Done | `31998686` | Delivered by the adopted Database Updates work: `system_update_runs` records who, what was applied, result and output |
+| 1.10.3 | Generic error text on screen, details in the log | N-02 | ✅ Done | this commit | Failures show a plain message and go to the log; only actionable reasons (another update running, no backup) are shown as is (`UpdateBlocked`) |
+| 1.10.4 | Mark seeder resets "Super Admin only, after backup" | N-02 | ✅ Done | this commit | Reset dialog and run button say: Super Admins only, backup first |
+| 1.10.5 | Let `System/Updates` use the global flash toasts (drop its own flash effect and the `PAGES_WITH_OWN_FLASH` entry) | M-21 | ✅ Done | this commit | The page uses the global toasts; `PAGES_WITH_OWN_FLASH` removed |
 
 ### 1.11 Bugs reported during the work
 
@@ -343,6 +343,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Date | Change |
 |---|---|
+| 2 Nov 2026 | Database Updates work from 31 Oct adopted (owner's choice); milestone 1.10 done; 0.6.5 done. |
 | 2 Nov 2026 | Milestone 1.9 done: backups to this server, Google Drive and S3, with a Backup screen and a daily schedule. |
 | 2 Nov 2026 | 1.8.9 sign-ups get no role until approved (F6); milestone 1.8 complete. |
 | 2 Nov 2026 | 1.8.8 AI provider calls checked at send time (M-05). |

@@ -7,6 +7,7 @@ use App\Models\MediaFolder;
 use App\Models\Permission;
 use App\Models\SystemUpdateRun;
 use App\Models\User;
+use App\Services\BackupDestinations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -28,6 +29,9 @@ class SystemUpdateTest extends TestCase
 
         // User #1 is treated as super admin, so keep test actors off that id.
         User::factory()->create();
+
+        // Updates need a fresh database backup (1.10); these tests are about the update itself.
+        app(BackupDestinations::class)->recordResult(true, 'backups');
     }
 
     private function userWithRole(string $slug): User
@@ -145,5 +149,34 @@ class SystemUpdateTest extends TestCase
 
         $run = SystemUpdateRun::sole();
         $this->assertSame(['seed', 'media-folders', 'success', $admin->id], [$run->type, $run->target, $run->status, $run->user_id]);
+    }
+
+    /** Milestone 1.10 (N-02): no update without a fresh database backup. */
+    public function test_updates_take_a_backup_first_and_stop_when_none_can_be_made(): void
+    {
+        $admin = $this->userWithRole('super-admin');
+        \App\Models\GlobalSetting::setSetting(BackupDestinations::LAST_RESULT, json_encode(['status' => 'success', 'disk' => 'backups', 'at' => now()->subDay()->toIso8601String()]));
+
+        // The backup attempt fails, so nothing runs and the admin is told why.
+        \Illuminate\Support\Facades\Artisan::shouldReceive('call')->once()->with('backup:run', ['--only-db' => true])->andReturn(1);
+
+        $this->actingAs($admin)->withSession($this->confirmed())
+            ->post(route('admin.system.updates.migrate'))
+            ->assertRedirect(route('admin.system.updates'))
+            ->assertSessionHas('error', fn (string $message) => str_contains($message, 'No fresh database backup'));
+
+        expect(SystemUpdateRun::count())->toBe(0);
+    }
+
+    /** Milestone 1.10 (N-02): failure details go to the log, not the screen. */
+    public function test_failures_show_a_plain_message(): void
+    {
+        $admin = $this->userWithRole('super-admin');
+        $this->mock(\App\Services\SystemUpdateService::class, fn ($mock) => $mock
+            ->shouldReceive('runMigrations')->andThrow(new \RuntimeException('SQLSTATE[42000]: secret table detail')));
+
+        $this->actingAs($admin)->withSession($this->confirmed())
+            ->post(route('admin.system.updates.migrate'))
+            ->assertSessionHas('error', fn (string $message) => ! str_contains($message, 'SQLSTATE') && str_contains($message, 'stopped'));
     }
 }

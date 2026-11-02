@@ -456,12 +456,8 @@ export default function Updates({ pendingMigrations, seeders, output, migrations
         { title: t('system_updates.title', 'Database updates'), href: route('admin.system.updates') },
     ];
 
-    // Results come back as flash messages after the redirect; surface them as toasts.
-    useEffect(() => {
-        if (flash?.success) toast.success(flash.success);
-        if (flash?.error) toast.error(flash.error);
-    }, [flash?.success, flash?.error]);
-
+    // Results come back as flash messages after the redirect: shown as toasts by FlashToasts, and an
+    // error also stays in the banner below.
     const seederLabel = (s: Seeder) => t(`system_updates.seeders.${s.key}.label`, s.label);
     const seederDescription = (s: Seeder) => t(`system_updates.seeders.${s.key}.description`, s.description);
 
@@ -599,6 +595,9 @@ export default function Updates({ pendingMigrations, seeders, output, migrations
                                         {t('system_updates.reset_title', 'Reset :name?', { name: seederLabel(resetTarget) })}
                                     </CardTitle>
                                     <CardDescription>{seederDescription(resetTarget)}</CardDescription>
+                                    <p className="text-xs text-amber-800 dark:text-amber-300">
+                                        {t('system_updates.reset_backup_note', "Super Admins only. A database backup is made first unless there is one from the last hour; if it can't be made, nothing is reset.")}
+                                    </p>
                                 </CardHeader>
                                 <CardContent>
                                     <form
@@ -655,7 +654,7 @@ export default function Updates({ pendingMigrations, seeders, output, migrations
                                                 ))}
                                             </ul>
                                             <p className="text-xs text-muted-foreground">
-                                                {t('system_updates.backup_hint', 'Take a database backup first if your host offers one. Updates run one at a time and the site stays online.')}
+                                                {t('system_updates.backup_hint', 'A database backup is made first unless there is one from the last hour, and nothing changes if it fails. Updates run one at a time and the site stays online.')}
                                             </p>
                                             <Button onClick={() => post(route('admin.system.updates.migrate'), {}, 'migrate')} disabled={running !== null}>
                                                 {running === 'migrate' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <DatabaseZap className="h-4 w-4" />}

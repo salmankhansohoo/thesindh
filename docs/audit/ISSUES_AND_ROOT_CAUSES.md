@@ -131,7 +131,7 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | B-01 | **Fixed (0.4)** | Only single media URLs are re-signed; embedded URLs in text are re-signed in place; external URLs untouched |
 | S-05 | **Fixed (0.6)** | Roles validated against `cms_roles`; escalation guards on user create, team members and role removal |
 | S-06 | **Fixed (0.6), corrected** | The NULL gap in the unique key is closed (`team_key`). Correction: the 5 groups counted earlier are the same role in different teams, not duplicates. |
-| S-07 | **Fixed (0.6)** except one file | `isSuperAdmin()` plus `Gate::before`; user #1 now holds the role explicitly. One `id === 1` check remains in `SystemUpdateController` (other session's uncommitted file). |
+| S-07 | **Fixed (0.6, 1.10)** | `isSuperAdmin()` plus `Gate::before`; user #1 holds the role explicitly; the last `id === 1` check (SystemUpdateController) removed in 1.10 |
 | S-08 | **Fixed (0.4)** | Upload contents must match the extension; empty allow-list means no uploads; media served with the extension's type and `nosniff` |
 | S-10 | **Fixed (0.8)** | 2FA columns hidden; AI keys masked; `/api/user` needs an approved account |
 | S-11 | **Fixed (0.9)** | Icons limit capped; icon file parsed once; API rate limit; sync Super Admin only |
@@ -161,6 +161,7 @@ Status values: **Open** (unchanged), **Partly addressed**, **Worse**, **Correcte
 | M-25 | **Fixed (1.8)** | Magic-link mail sent after the response; same message for known and unknown emails |
 | M-29 | **Fixed (1.8)** | ffmpeg/ffprobe limited to local files (`-protocol_whitelist file`, `-nostdin`); video previews now read the right path; unused audio services removed |
 | M-05 | **Fixed (1.8)** | Every AI request's URL checked as it is sent; no redirects; error bodies logged, not shown |
+| N-02 | **Fixed (1.10)** | Fresh backup required (or taken) before updates; each run recorded with user and result; plain error text, details in the log |
 | M-26 | **Partly fixed (0.9)** | `public/.DS_Store` removed from the repository and `.DS_Store` ignored (on `phase-0-hardening`). The other items (screenshots in `public/`, `.bak` and `.vue` files, example and dev pages) remain; the `.bak` tests went in 1.1. |
 | M-27 | Mixed | `tsc` errors 90 → **82**; ESLint errors 1,941 → **2,002** (158 files) |
 | Other M-xx | Open | Files unchanged |

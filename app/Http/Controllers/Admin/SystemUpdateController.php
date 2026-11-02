@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\UpdateBlocked;
 use App\Http\Controllers\Controller;
 use App\Services\DatabaseInspector;
 use App\Services\SeederPreview;
@@ -58,9 +59,7 @@ class SystemUpdateController extends Controller
         try {
             return response()->json($preview->preview($validated['seeder']));
         } catch (Throwable $e) {
-            report($e);
-
-            return response()->json(['message' => $e->getMessage()], 409);
+            return response()->json(['message' => $this->failureMessage('The preview could not be made.', $e)], 409);
         }
     }
 
@@ -117,12 +116,15 @@ class SystemUpdateController extends Controller
     {
         try {
             $output = $task();
+        } catch (UpdateBlocked $e) {
+            return redirect()->route('admin.system.updates')->with('error', $e->getMessage());
         } catch (Throwable $e) {
-            report($e);
+            // The exception (SQL, paths) goes to the log; the screen gets a plain message.
+            $message = $this->failureMessage('The update failed and was stopped.', $e);
 
             return redirect()->route('admin.system.updates')
-                ->with('error', 'Update failed: '.$e->getMessage())
-                ->with('system_update_output', $e->getMessage());
+                ->with('error', $message)
+                ->with('system_update_output', $message);
         }
 
         return redirect()->route('admin.system.updates')
@@ -134,7 +136,7 @@ class SystemUpdateController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user && ($user->id === 1 || $user->hasRole('super-admin')), 403, 'Only a super admin can run database updates.');
+        abort_unless($user && $user->isSuperAdmin(), 403, 'Only a super admin can run database updates.');
     }
 
     /**

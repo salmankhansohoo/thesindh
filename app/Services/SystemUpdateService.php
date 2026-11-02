@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Exceptions\UpdateBlocked;
+use App\Models\GlobalSetting;
 use App\Models\SystemUpdateRun;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\Artisan;
@@ -58,7 +61,7 @@ class SystemUpdateService
      */
     public function runMigrations(): string
     {
-        return $this->exclusively(fn () => $this->recorded('migrate', null, function () {
+        return $this->exclusively(fn () => $this->afterBackup(fn () => $this->recorded('migrate', null, function () {
             if (! $this->migrator->repositoryExists()) {
                 Artisan::call('migrate:install');
             }
@@ -70,7 +73,7 @@ class SystemUpdateService
             Log::info('System update: migrations run from the admin panel', ['user_id' => auth()->id()]);
 
             return $output;
-        }));
+        })));
     }
 
     /**
@@ -90,7 +93,7 @@ class SystemUpdateService
     {
         $seeder = $this->seeders()[$key] ?? throw new RuntimeException("Unknown seeder [{$key}].");
 
-        return $this->exclusively(fn () => $this->recorded('seed', $key, function () use ($seeder) {
+        return $this->exclusively(fn () => $this->afterBackup(fn () => $this->recorded('seed', $key, function () use ($seeder) {
             Artisan::call('db:seed', ['--class' => $seeder['class'], '--force' => true]);
             $output = Artisan::output();
 
@@ -98,7 +101,35 @@ class SystemUpdateService
             Log::info('System update: seeder run from the admin panel', ['seeder' => $seeder['class'], 'user_id' => auth()->id()]);
 
             return $output;
-        }));
+        })));
+    }
+
+    /**
+     * Updates change data in ways that can't be undone, so they only run when there is a successful
+     * database backup from the last few minutes (config backup.before_update_minutes); otherwise a
+     * database-only backup is taken first, and the update is not run if that fails.
+     */
+    private function afterBackup(callable $task): string
+    {
+        $maxAge = (int) config('backup.before_update_minutes', 60);
+
+        if ($maxAge > 0 && ! $this->hasBackupSince(now()->subMinutes($maxAge))) {
+            app(BackupDestinations::class)->apply();
+            Artisan::call('backup:run', ['--only-db' => true]);
+
+            if (! $this->hasBackupSince(now()->subMinutes($maxAge))) {
+                throw new UpdateBlocked('No fresh database backup could be made, so nothing was changed. Check Settings › Backup, then try again.');
+            }
+        }
+
+        return $task();
+    }
+
+    private function hasBackupSince(CarbonInterface $since): bool
+    {
+        $last = json_decode((string) GlobalSetting::getSetting(BackupDestinations::LAST_RESULT, ''), true);
+
+        return ($last['status'] ?? null) === 'success' && Carbon::parse($last['at'])->gte($since);
     }
 
     /**
@@ -166,7 +197,7 @@ class SystemUpdateService
         $lock = Cache::lock('system-update', 600);
 
         if (! $lock->get()) {
-            throw new RuntimeException('Another update is already running. Please wait a moment and try again.');
+            throw new UpdateBlocked('Another update is already running. Please wait a moment and try again.');
         }
 
         try {

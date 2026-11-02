@@ -2,6 +2,12 @@
 
 return [
 
+    /*
+     * Database updates (Settings › Database updates) only run with a successful backup from the last
+     * this-many minutes; otherwise they take a database backup first. 0 turns the check off.
+     */
+    'before_update_minutes' => (int) env('BACKUP_BEFORE_UPDATE_MINUTES', 60),
+
     'backup' => [
         /*
          * The name of this application. You can use this name to monitor

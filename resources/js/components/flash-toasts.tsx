@@ -8,11 +8,8 @@ interface Flash {
     info?: string | null;
 }
 
-// Pages that still show their own flash message (System/Updates belongs to the Database Updates work).
-const PAGES_WITH_OWN_FLASH = ['Admin/System/Updates'];
-
-function show(flash: Flash | undefined, component: string): void {
-    if (!flash || PAGES_WITH_OWN_FLASH.includes(component)) {
+function show(flash: Flash | undefined): void {
+    if (!flash) {
         return;
     }
 
@@ -29,10 +26,10 @@ function show(flash: Flash | undefined, component: string): void {
  * user never gets two messages for one action.
  */
 export function FlashToasts() {
-    const { props, component } = usePage<{ flash?: Flash }>();
+    const { props } = usePage<{ flash?: Flash }>();
 
     useEffect(() => {
-        show(props.flash, component);
+        show(props.flash);
         // Only the page the app opened with; later pages arrive through the router events below.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -50,7 +47,7 @@ export function FlashToasts() {
             // The visit's own onSuccess runs after this event, so check once it has had its turn.
             window.setTimeout(() => {
                 if (toast.getHistory().length === toastsAtStart) {
-                    show(page.props.flash as Flash | undefined, page.component);
+                    show(page.props.flash as Flash | undefined);
                 }
             }, 0);
         });
