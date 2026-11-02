@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 
+use function Illuminate\Support\defer;
+
 class MagicLinkController extends Controller
 {
     protected function checkPasswordlessEnabled()
@@ -103,7 +105,9 @@ class MagicLinkController extends Controller
             ['token' => $token]
         );
 
-        Mail::to($user)->send(new MagicLoginLink($url, $isNewUser));
+        // Sent after the response has gone out, so the response takes the same time whether or not
+        // the account exists (and needs no queue worker).
+        defer(fn () => Mail::to($user)->send(new MagicLoginLink($url, $isNewUser)));
     }
 
 
