@@ -470,6 +470,7 @@ return [
         ],
     ],
     'entries' => [
+        'imported_from' => ':table مان درآمد ڪيو ويو.',
         'invalid_transition' => 'داخلا :from کان :to ۾ نٿي وڃي سگهي.',
         'published_on_schedule' => 'پنهنجي مقرر تاريخ تي شايع ٿي.',
         'restored_revision' => 'نسخو :number بحال ڪيو ويو.',

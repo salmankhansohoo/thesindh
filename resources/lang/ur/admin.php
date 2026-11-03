@@ -532,6 +532,7 @@ return [
         ],
     ],
     'entries' => [
+        'imported_from' => ':table سے درآمد کیا گیا۔',
         'invalid_transition' => 'اندراج :from سے :to میں نہیں جا سکتا۔',
         'published_on_schedule' => 'اپنی طے شدہ تاریخ پر شائع ہوا۔',
         'restored_revision' => 'نسخہ :number بحال کیا گیا۔',

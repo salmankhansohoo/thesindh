@@ -532,6 +532,7 @@ return [
         ],
     ],
     'entries' => [
+        'imported_from' => 'مستورد من :table.',
         'invalid_transition' => 'لا يمكن نقل العنصر من :from إلى :to.',
         'published_on_schedule' => 'نُشر في موعده المجدول.',
         'restored_revision' => 'استُعيدت النسخة :number.',

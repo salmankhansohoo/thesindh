@@ -532,6 +532,7 @@ return [
         ],
     ],
     'entries' => [
+        'imported_from' => 'Imported from :table.',
         'invalid_transition' => 'An entry cannot go from :from to :to.',
         'published_on_schedule' => 'Published on its scheduled date.',
         'restored_revision' => 'Restored revision :number.',
