@@ -49,6 +49,8 @@ final class SystemSettings
         'ai_source_language' => ['group' => 'ai', 'config' => 'ai.source_language', 'type' => 'text', 'env' => 'AI_SOURCE_LANGUAGE', 'max' => 10],
         'ai_batch_size' => ['group' => 'ai', 'config' => 'ai.batch_size', 'type' => 'int', 'env' => 'AI_BATCH_SIZE', 'min' => 1, 'max' => 100],
 
+        'cms_shared_entries' => ['group' => 'content', 'config' => 'cms.shared_entries', 'type' => 'bool', 'env' => 'CMS_SHARED_ENTRIES'],
+
         'chat_polling_interval' => ['group' => 'chat', 'config' => 'chat.polling_interval', 'type' => 'int', 'env' => 'VITE_CHAT_POLLING_INTERVAL', 'min' => 2, 'max' => 120],
     ];
 

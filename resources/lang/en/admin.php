@@ -507,6 +507,7 @@ return [
             'backup' => ['title' => 'Backups', 'description' => 'Notifications, the archive password and the database dump tool.'],
             'media' => ['title' => 'Media protection', 'description' => 'How uploaded files are protected and how long their signed links last.'],
             'ai' => ['title' => 'AI translation defaults', 'description' => 'Provider keys are set under AI translation providers.'],
+            'content' => ['title' => 'Content storage', 'description' => 'Which tables the admin and the public site use for entries.'],
             'chat' => ['title' => 'Live chat', 'description' => 'How often the chat checks for new messages.'],
         ],
         'fields' => [
@@ -528,6 +529,7 @@ return [
             'media_signed_url_days' => 'Signed link lifetime (days)',
             'ai_source_language' => 'Source language code',
             'ai_batch_size' => 'Fields translated per request',
+            'cms_shared_entries' => 'Use the shared entries tables (Phase 3). Run cms:migrate-entries and cms:verify-entries first.',
             'chat_polling_interval' => 'Seconds between chat checks',
         ],
     ],

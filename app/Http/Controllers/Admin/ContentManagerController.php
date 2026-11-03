@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\ManagesSharedEntries;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\ContentType;
@@ -29,6 +30,8 @@ use Inertia\Response;
 
 class ContentManagerController extends Controller
 {
+    use ManagesSharedEntries;
+
     /**
      * Stop with 403 unless the current user may do this (rules in ContentEntryPolicy).
      */
@@ -97,7 +100,9 @@ class ContentManagerController extends Controller
 
         $transformType = function ($contentType) {
             try {
-                if (Schema::hasTable($contentType->table_name)) {
+                if ($this->usesSharedEntries()) {
+                    $contentType->entries_count = $this->sharedEntriesCount($contentType);
+                } elseif (Schema::hasTable($contentType->table_name)) {
                     $contentType->entries_count = DB::table($contentType->table_name)->count();
                 } else {
                     $contentType->entries_count = 0;
@@ -862,6 +867,10 @@ class ContentManagerController extends Controller
             abort(404, 'This content type does not support categories.');
         }
 
+        if ($this->usesSharedEntries()) {
+            return $this->sharedTaxonomyIndex($contentType, 'category');
+        }
+
         // Get categories with hierarchical structure
         $categories = Category::with('children', 'parent')
             ->where('content_type', $contentType->api_id)
@@ -942,6 +951,10 @@ class ContentManagerController extends Controller
             abort(404, 'This content type does not support categories.');
         }
 
+        if ($this->usesSharedEntries()) {
+            return $this->sharedTaxonomySave($request, $contentType, 'category');
+        }
+
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'slug' => 'nullable|string|max:255|unique:categories,slug',
@@ -970,7 +983,7 @@ class ContentManagerController extends Controller
     /**
      * Show the form for editing a category.
      */
-    public function editCategory(ContentType $contentType, Category $category): \Illuminate\Http\RedirectResponse
+    public function editCategory(ContentType $contentType, string $category): \Illuminate\Http\RedirectResponse
     {
         // Adding and editing happen on the categories list itself.
         return redirect()->route('admin.content-manager.categories.index', $contentType->api_id);
@@ -979,13 +992,18 @@ class ContentManagerController extends Controller
     /**
      * Update the specified category.
      */
-    public function updateCategory(Request $request, ContentType $contentType, Category $category)
+    public function updateCategory(Request $request, ContentType $contentType, string $category)
     {
         $this->authorizeContent('manageTaxonomy', $contentType, 'edit', 'categories');
 
         if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
+
+        if ($this->usesSharedEntries()) {
+            return $this->sharedTaxonomySave($request, $contentType, 'category', $this->sharedTerm($contentType, 'category', $category));
+        }
+        $category = Category::findOrFail($category);
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
@@ -1014,13 +1032,21 @@ class ContentManagerController extends Controller
     /**
      * Remove the specified category.
      */
-    public function destroyCategory(ContentType $contentType, Category $category)
+    public function destroyCategory(ContentType $contentType, string $category)
     {
         $this->authorizeContent('manageTaxonomy', $contentType, 'delete', 'categories');
 
         if (! $contentType->supportsCategories()) {
             abort(404, 'This content type does not support categories.');
         }
+
+        if ($this->usesSharedEntries()) {
+            $this->sharedTerm($contentType, 'category', $category)->delete();
+
+            return redirect()->route('admin.content-manager.categories.index', $contentType)
+                ->with('success', 'Category deleted successfully.');
+        }
+        $category = Category::findOrFail($category);
 
         $category->delete();
 
@@ -1039,6 +1065,10 @@ class ContentManagerController extends Controller
 
         if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
+        }
+
+        if ($this->usesSharedEntries()) {
+            return $this->sharedTaxonomyIndex($contentType, 'tag');
         }
 
         // Get tags with hierarchical structure
@@ -1121,6 +1151,10 @@ class ContentManagerController extends Controller
             abort(404, 'This content type does not support tags.');
         }
 
+        if ($this->usesSharedEntries()) {
+            return $this->sharedTaxonomySave($request, $contentType, 'tag');
+        }
+
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'slug' => 'nullable|string|max:255|unique:tags,slug',
@@ -1149,7 +1183,7 @@ class ContentManagerController extends Controller
     /**
      * Show the form for editing a tag.
      */
-    public function editTag(ContentType $contentType, Tag $tag): \Illuminate\Http\RedirectResponse
+    public function editTag(ContentType $contentType, string $tag): \Illuminate\Http\RedirectResponse
     {
         // Adding and editing happen on the tags list itself.
         return redirect()->route('admin.content-manager.tags.index', $contentType->api_id);
@@ -1158,13 +1192,18 @@ class ContentManagerController extends Controller
     /**
      * Update the specified tag.
      */
-    public function updateTag(Request $request, ContentType $contentType, Tag $tag)
+    public function updateTag(Request $request, ContentType $contentType, string $tag)
     {
         $this->authorizeContent('manageTaxonomy', $contentType, 'edit', 'tags');
 
         if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
+
+        if ($this->usesSharedEntries()) {
+            return $this->sharedTaxonomySave($request, $contentType, 'tag', $this->sharedTerm($contentType, 'tag', $tag));
+        }
+        $tag = Tag::findOrFail($tag);
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
@@ -1193,13 +1232,21 @@ class ContentManagerController extends Controller
     /**
      * Remove the specified tag.
      */
-    public function destroyTag(ContentType $contentType, Tag $tag)
+    public function destroyTag(ContentType $contentType, string $tag)
     {
         $this->authorizeContent('manageTaxonomy', $contentType, 'delete', 'tags');
 
         if (! $contentType->supportsTags()) {
             abort(404, 'This content type does not support tags.');
         }
+
+        if ($this->usesSharedEntries()) {
+            $this->sharedTerm($contentType, 'tag', $tag)->delete();
+
+            return redirect()->route('admin.content-manager.tags.index', $contentType)
+                ->with('success', 'Tag deleted successfully.');
+        }
+        $tag = Tag::findOrFail($tag);
 
         $tag->delete();
 
@@ -1222,6 +1269,9 @@ class ContentManagerController extends Controller
             ->orderBy('name')
             ->get();
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        if ($this->usesSharedEntries()) {
+            return $this->sharedCollectionIndex($request, $contentType, $contentTypes);
+        }
 
         $perPage = min($request->get('per_page', 10), 100);
         $search = $request->get('search', '');
@@ -1383,6 +1433,9 @@ class ContentManagerController extends Controller
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
         $this->authorizeContent('create', $contentType);
+        if ($this->usesSharedEntries()) {
+            return $this->sharedCollectionCreate($contentType);
+        }
         $fields = $contentType->contentTypeFields()->orderBy('order')->get();
 
         $categories = [];
@@ -1411,6 +1464,9 @@ class ContentManagerController extends Controller
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
         $this->authorizeContent('create', $contentType);
+        if ($this->usesSharedEntries()) {
+            return $this->sharedQuickStore($contentType);
+        }
 
         if (! Schema::hasTable($contentType->table_name)) {
             return back()->withErrors(['error' => 'Content table does not exist yet for this type.']);
@@ -1546,6 +1602,9 @@ class ContentManagerController extends Controller
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
         $this->authorizeContent('create', $contentType);
+        if ($this->usesSharedEntries()) {
+            return $this->sharedStore($request, $contentType);
+        }
 
         $fields = $contentType->contentTypeFields()->with('contentType')->get();
         $rules = ['status' => 'required|in:draft,published,archived', 'published_at' => 'nullable|date'];
@@ -1702,6 +1761,9 @@ class ContentManagerController extends Controller
     public function collectionShow(Request $request, $api_id, $id): Response
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        if ($this->usesSharedEntries()) {
+            return $this->sharedShow($contentType, $id);
+        }
 
         // Get entry with user names using joins
         $entry = DB::table($contentType->table_name.' as e')
@@ -1734,6 +1796,9 @@ class ContentManagerController extends Controller
     public function collectionEdit(Request $request, $api_id, $id): Response
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        if ($this->usesSharedEntries()) {
+            return $this->sharedEdit($contentType, $id);
+        }
 
         // Get entry with user names using joins
         $entry = DB::table($contentType->table_name.' as e')
@@ -1802,6 +1867,9 @@ class ContentManagerController extends Controller
     public function collectionUpdate(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        if ($this->usesSharedEntries()) {
+            return $this->sharedUpdate($request, $contentType, $id);
+        }
 
         $entry = DB::table($contentType->table_name)->find($id);
         if (! $entry) {
@@ -2001,6 +2069,9 @@ class ContentManagerController extends Controller
     public function collectionDestroy(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        if ($this->usesSharedEntries()) {
+            return $this->sharedDestroy($contentType, $id);
+        }
 
         $entry = DB::table($contentType->table_name)->find($id);
         if (! $entry) {
@@ -2040,6 +2111,9 @@ class ContentManagerController extends Controller
     public function collectionTogglePublished(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        if ($this->usesSharedEntries()) {
+            return $this->sharedTogglePublished($contentType, $id);
+        }
 
         $entry = DB::table($contentType->table_name)->find($id);
         if (! $entry) {
@@ -2061,6 +2135,9 @@ class ContentManagerController extends Controller
     public function collectionToggleFeatured(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        if ($this->usesSharedEntries()) {
+            return $this->sharedToggleFeatured($contentType, $id);
+        }
 
         $entry = DB::table($contentType->table_name)->find($id);
         if (! $entry) {
@@ -2099,6 +2176,9 @@ class ContentManagerController extends Controller
     public function collectionBulkAction(Request $request, $api_id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        if ($this->usesSharedEntries()) {
+            return $this->sharedBulkAction($request, $contentType);
+        }
         $action = $request->input('action');
         $entryIds = array_values(array_filter((array) $request->input('entries', []), 'is_numeric'));
 
@@ -2181,6 +2261,9 @@ class ContentManagerController extends Controller
     public function collectionRestore(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        if ($this->usesSharedEntries()) {
+            return $this->sharedRestore($contentType, $id);
+        }
 
         $entry = DB::table($contentType->table_name)->find($id) ?? abort(404, 'Entry not found');
         $this->authorizeContent('delete', $contentType, $entry);
@@ -2196,6 +2279,9 @@ class ContentManagerController extends Controller
     public function collectionDuplicate(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+        if ($this->usesSharedEntries()) {
+            return $this->sharedDuplicate($contentType, $id);
+        }
 
         $entry = DB::table($contentType->table_name)->find($id);
         if (! $entry) {
@@ -2245,6 +2331,9 @@ class ContentManagerController extends Controller
     public function singleIndex(Request $request, $api_id): Response
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'single')->firstOrFail();
+        if ($this->usesSharedEntries()) {
+            return $this->sharedSingleIndex($contentType);
+        }
         $fields = $contentType->contentTypeFields()->orderBy('order')->get();
         $entry = DB::table($contentType->table_name)->first();
 
@@ -2298,6 +2387,9 @@ class ContentManagerController extends Controller
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'single')->firstOrFail();
         $this->authorizeContent('updateSingle', $contentType);
+        if ($this->usesSharedEntries()) {
+            return $this->sharedSingleUpdate($request, $contentType);
+        }
 
         // Get fields for validation
         $fields = $contentType->contentTypeFields()->orderBy('order')->get();
@@ -2531,7 +2623,9 @@ class ContentManagerController extends Controller
 
         $transformType = function ($contentType) {
             try {
-                if (Schema::hasTable($contentType->table_name)) {
+                if ($this->usesSharedEntries()) {
+                    $contentType->entries_count = $this->sharedEntriesCount($contentType);
+                } elseif (Schema::hasTable($contentType->table_name)) {
                     $contentType->entries_count = DB::table($contentType->table_name)->count();
                 } else {
                     $contentType->entries_count = 0;

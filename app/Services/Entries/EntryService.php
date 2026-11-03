@@ -17,7 +17,8 @@ use Illuminate\Validation\Rule;
  * (ContentEntryPolicy); $mayPublish says whether the caller may publish or schedule.
  *
  * Input: fields {key: value}, slug, seo {meta_title, meta_description, meta_keywords}, status,
- * published_at, categories [term ids], tags [term ids], is_featured, comments_enabled, note.
+ * published_at, categories [term ids], tags [term ids], is_featured, comments_enabled, note, and
+ * translations {locale: {fields, slug, seo}} for other languages saved in the same revision.
  */
 class EntryService
 {
@@ -56,6 +57,7 @@ class EntryService
                 'seo' => $input['seo'] ?? [],
             ], $schema, $actor->id);
             $this->syncTerms($entry, $input);
+            $this->saveTranslations($entry, $schema, $input['translations'] ?? [], $actor);
 
             $this->applyStatus($entry, $input, $actor, $mayPublish);
 
@@ -98,6 +100,7 @@ class EntryService
             ], fn ($value) => $value !== null), $schema, $actor->id);
 
             if ($isBase) {
+                $this->saveTranslations($entry, $schema, $input['translations'] ?? [], $actor);
                 $this->applyStatus($entry, $input, $actor, $mayPublish);
             }
 
@@ -194,7 +197,57 @@ class EntryService
             'is_featured' => ['nullable', 'boolean'],
             'comments_enabled' => ['nullable', 'boolean'],
             'note' => ['nullable', 'string', 'max:500'],
+            'translations' => ['nullable', 'array'],
+            ...$this->translationRules($schema, $entry, $input['translations'] ?? null),
         ])->validate();
+    }
+
+    /**
+     * Rules for translations.{locale}.fields.*: the translated fields only, none required.
+     *
+     * @return array<string, mixed>
+     */
+    private function translationRules(EntrySchema $schema, ?Entry $entry, mixed $translations): array
+    {
+        if (! is_array($translations)) {
+            return [];
+        }
+
+        $rules = [];
+        foreach (array_keys($translations) as $locale) {
+            if ($locale === $this->locales->base()) {
+                continue;
+            }
+            $rules["translations.{$locale}"] = ['array'];
+            $rules["translations.{$locale}.slug"] = ['nullable', 'string', 'max:200'];
+            $rules["translations.{$locale}.seo"] = ['nullable', 'array'];
+            foreach ($schema->rules($entry, false) as $key => $fieldRules) {
+                $rules["translations.{$locale}.{$key}"] = $fieldRules;
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $translations
+     */
+    private function saveTranslations(Entry $entry, EntrySchema $schema, array $translations, User $actor): void
+    {
+        foreach ($translations as $locale => $values) {
+            if ($locale === $this->locales->base() || ! is_array($values)) {
+                continue;
+            }
+            $localized = $schema->split($values['fields'] ?? [])['localized'];
+            if ($localized === [] && blank($values['slug'] ?? null) && empty($values['seo'])) {
+                continue;
+            }
+            $this->localizations->save($entry, $locale, array_filter([
+                'slug' => $values['slug'] ?? null,
+                'data' => $localized,
+                'seo' => $values['seo'] ?? null,
+            ], fn ($value) => $value !== null), $schema, $actor->id);
+        }
     }
 
     /**
