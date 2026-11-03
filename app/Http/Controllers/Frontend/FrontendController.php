@@ -6,7 +6,6 @@ use App\Services\Entries\EntryTable;
 use App\Http\Controllers\Controller;
 use App\Services\TableSchema;
 use App\Models\ContentType;
-use App\PageBuilder\Models\PageBuilderData;
 use App\Services\ContentManagerArticleDiscoveryResolver;
 use App\Services\ContentManagerFrontendPresenter;
 use App\Services\ContentManagerNeighborResolver;
@@ -918,8 +917,6 @@ class FrontendController extends Controller
             abort(403, 'You do not have permission to preview this content. Please log in as an administrator.');
         }
 
-        // Get page builder data if it exists
-        $pageBuilderData = PageBuilderData::forContentManager($entry->id);
 
         if ($entry->status === 'published' && ! $isPreviewRequest && TableSchema::hasColumn($tableName, 'view_count')) {
             app(EntryTable::class)->incrementViews($contentType, (int) $entry->id);
@@ -935,7 +932,6 @@ class FrontendController extends Controller
         return Inertia::render('Frontend/DynamicContent', [
             'entry' => $this->contentManagerPresenter->presentEntry($contentType, $entry),
             'contentType' => $contentType,
-            'pageBuilderData' => $pageBuilderData,
             'url' => request()->url(),
             'isPreview' => $entry->status === 'draft' && ($isPreviewRequest || $isAdmin),
             'neighborEntries' => $this->contentManagerNeighborResolver->resolve($contentType, $entry),
@@ -974,14 +970,12 @@ class FrontendController extends Controller
             throw new NotFoundHttpException();
         }
 
-        $pageBuilderData = PageBuilderData::forContentManager($entry->id);
 
         $chatPolicy = app(ContentManagerPublicChatPolicy::class);
 
         return Inertia::render('Frontend/DynamicContent', [
             'entry' => $this->contentManagerPresenter->presentEntry($contentType, $entry),
             'contentType' => $contentType,
-            'pageBuilderData' => $pageBuilderData,
             'url' => request()->url(),
             'isPreview' => false,
             'neighborEntries' => $this->contentManagerNeighborResolver->resolve($contentType, $entry),

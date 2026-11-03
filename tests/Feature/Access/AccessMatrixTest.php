@@ -38,7 +38,6 @@ class AccessMatrixTest extends TestCase
 
         'admin/content-manager' => ['content.view'],
         'admin/content-manager/sidebar-data' => ['content.view'],
-        'admin/pagebuilder/api/data' => ['content.view'],
         'admin/content-types' => ['content_types.manage'],
         'admin/content-types/create' => ['content_types.manage'],
         'admin/categories' => ['>'],
@@ -77,13 +76,10 @@ class AccessMatrixTest extends TestCase
         'admin/ai-translations/providers' => ['translations.manage'],
 
         'admin/appearance/menus' => ['appearance.manage'],
-        'admin/appearance/templates' => ['appearance.manage'],
-        'admin/appearance/templates/create' => ['appearance.manage'],
         'admin/appearance/themes' => ['appearance.manage'],
         'admin/menus' => ['appearance.manage'],
 
         'admin/settings/general' => ['settings.view'],
-        'admin/settings/general/content-types-pagebuilder' => ['settings.view'],
         'admin/settings/ai-providers' => ['settings.view'],
         'admin/settings/security' => ['settings.view'],
         'admin/settings/url-structure' => ['settings.view'],

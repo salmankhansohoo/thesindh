@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { ArrowLeft, Save, Eye, Columns, Link as LinkIcon, Copy, Plus, FileText } from 'lucide-react';
+import { ArrowLeft, Save, Eye, Link as LinkIcon, Copy, Plus, FileText } from 'lucide-react';
 import ContentSidebarLayout from '@/layouts/content-sidebar-layout';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -361,15 +361,6 @@ export default function SingleIndex({ contentType, fields, entry, contentTypes, 
             </Button>
           )}
 
-          {contentType.pagebuilder_enabled && (
-            <Button variant="outline" asChild size="sm">
-              <a href={`/admin/pagebuilder/content-manager/${contentType.api_id}/${entry?.id || 'new'}`}>
-                <Columns className="h-4 w-4 mr-2" />
-                <span className="hidden sm:inline">Customize</span>
-                <span className="sm:hidden">Edit</span>
-              </a>
-            </Button>
-          )}
 
           {canManageTypes && (
             <Button variant="outline" asChild size="sm">

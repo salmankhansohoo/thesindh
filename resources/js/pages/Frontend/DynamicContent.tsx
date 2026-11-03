@@ -5,7 +5,6 @@ import CommentSection from '@/components/Public/CommentSection';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { type PageSeoProps } from '@/types';
 import PublicLayout from '@/layouts/PublicLayout';
-import PageBuilderRenderer from '@/components/PageBuilderRenderer';
 import { getTranslation } from '@/utils/translation';
 import { AnimatedSection, FadeIn } from '@/components/Frontend/AnimatedSection';
 import { ChevronLeft, ChevronRight, Facebook, Link2, Linkedin, Share2, Sparkles, Star, TrendingUp, Twitter } from 'lucide-react';
@@ -100,7 +99,6 @@ interface Props {
   entry: ContentManagerEntry;
   url: string;
   isPreview?: boolean;
-  pageBuilderData: any;
   neighborEntries?: {
     previous: NeighborEntryLink | null;
     next: NeighborEntryLink | null;
@@ -251,7 +249,6 @@ export default function ContentManagerView({
   entry,
   url,
   isPreview = false,
-  pageBuilderData,
   neighborEntries = { previous: null, next: null },
   articleDiscovery = { recent: [], popular: [], featured: [] },
   chatWidgetSuppressed = false,
@@ -641,25 +638,20 @@ export default function ContentManagerView({
               </FadeIn>
 
               <FadeIn direction="up" delay={0.1}>
-                <PageBuilderRenderer
-                  pageBuilderData={pageBuilderData}
-                  fallbackContent={
-                    <div className="not-prose space-y-8 text-stone-800">
-                      {featuredImageUrl ? (
-                        <figure className="not-prose overflow-hidden rounded-xl">
-                          <img
-                            src={featuredImageUrl}
-                            alt=""
-                            className="max-h-[min(85vh,720px)] w-full object-cover"
-                            loading="lazy"
-                            decoding="async"
-                          />
-                        </figure>
-                      ) : null}
-                      {renderFallbackBody()}
-                    </div>
-                  }
-                />
+                <div className="not-prose space-y-8 text-stone-800">
+                  {featuredImageUrl ? (
+                    <figure className="not-prose overflow-hidden rounded-xl">
+                      <img
+                        src={featuredImageUrl}
+                        alt=""
+                        className="max-h-[min(85vh,720px)] w-full object-cover"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </figure>
+                  ) : null}
+                  {renderFallbackBody()}
+                </div>
               </FadeIn>
 
               {contentType.kind === 'collection' && allowComments ? (

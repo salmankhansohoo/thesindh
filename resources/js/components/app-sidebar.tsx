@@ -295,12 +295,6 @@ export function AppSidebar() {
                     icon: Type,
                     isVisible: hasPermission('manage-appearance'),
                 },
-                {
-                    title: t('admin.navigation.templates', 'Templates'),
-                    href: route('admin.appearance.templates.index'),
-                    icon: Layout,
-                    isVisible: hasPermission('manage-appearance'),
-                },
             ],
         },
     ]);

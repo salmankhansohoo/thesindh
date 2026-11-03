@@ -32,11 +32,11 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
 | 1. Reliability | 58 | 2 | 2 | 62 | 97% |
 | 2. Roles and permissions 2.0 | 25 | 0 | 0 | 25 | 100% |
-| 3. Content model, revisions, workflow | 16 | 3 | 0 | 19 | 84% |
+| 3. Content model, revisions, workflow | 17 | 2 | 0 | 19 | 89% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **140** | **18** | **4** | **162** | **89%** |
+| **All** | **141** | **17** | **4** | **162** | **89%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -69,6 +69,8 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | A7 | Users holding several roles | 2.4 | ✅ Keep each user's highest role; list the changes first (3 Nov) |
 | A8 | Role pre-selected when approving a sign-up | 2.5 | ✅ Contributor (3 Nov) |
 | A9 | Before the 2.4 migration runs (locally and on Hostinger), run `php artisan access:migrate --dry-run` and check who keeps which role; the list goes into this tracker | 2.4.2 | ⏸️ Owner. Local dry run (4 Nov): nobody holds more than one role, so nobody loses a role; Managing Editor and Viewer duplicates have 0 people; every role gets the new names of what it holds today. Note: Admin keeps `system.manage` (backups and database updates) because it holds `manage-backups` today; untick it on the Admin role if only Super Admins should have it. The migration has not been run locally yet |
+| A10 | Phase 3 switch-over on the live site: take a backup; run `php artisan migrate`, then `php artisan cms:migrate-entries --dry-run`, `php artisan cms:migrate-entries` and `php artisan cms:verify-entries` (it must say "Everything matches"); then turn on "Content storage" in Settings › Integrations and system. Use the site normally for at least 2 weeks and sign off (turning the setting off goes back to the old tables) | 3.6.1 | ⏸️ Owner |
+| A11 | How long to keep the old `content_*` tables (renamed `legacy_content_*`) after sign-off before they are dropped for good | 3.6.2 | ⏸️ Owner |
 | F1 | Content storage model: shared entries (recommended) or harden per-type tables | Phase 3 | ✅ Shared entries (2 Nov) |
 | F2 | Roles: extend the current system (recommended) or Spatie | Phase 2 | ✅ Extend current (2 Nov) |
 | F3 | Editor: Tiptap (recommended), Lexical or keep MDXEditor | Phase 4 | ✅ Tiptap (2 Nov) |
@@ -398,21 +400,21 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 3.5.1 | One entry resolver route and a batched presenter on `entries` | S-04, M-19 | ✅ Done | this commit | EntryTable: with shared entries on, a content type reads as a virtual table with the old columns (current language, base language as fallback; scheduled with its date reached reads as published), so every public read site resolves entries the same way; the presenter no longer overlays old translations. TableSchema answers from the virtual columns, so it keeps working after the old tables are archived. The locale-prefixed resolver route comes with 5.1. Checked on local MySQL |
-| 3.5.2 | Listings, categories, tags, comments, sitemap, search and the content API on `entries` |  | ✅ Done | this commit | Listings, entry pages, home counts, categories and tags (terms), view counts, related and neighbouring links, authors, sitemaps, menus, dashboard and type counts, the content API (incl. relation picker) and comments (shared_entry_id) read the shared entries. The existing public, blog and comment suites (27 tests) run again on the shared storage with the old rows deleted; plus a language fallback test |
+| 3.5.1 | One entry resolver route and a batched presenter on `entries` | S-04, M-19 | ✅ Done | `346529e4` | EntryTable: with shared entries on, a content type reads as a virtual table with the old columns (current language, base language as fallback; scheduled with its date reached reads as published), so every public read site resolves entries the same way; the presenter no longer overlays old translations. TableSchema answers from the virtual columns, so it keeps working after the old tables are archived. The locale-prefixed resolver route comes with 5.1. Checked on local MySQL |
+| 3.5.2 | Listings, categories, tags, comments, sitemap, search and the content API on `entries` |  | ✅ Done | `346529e4` | Listings, entry pages, home counts, categories and tags (terms), view counts, related and neighbouring links, authors, sitemaps, menus, dashboard and type counts, the content API (incl. relation picker) and comments (shared_entry_id) read the shared entries. The existing public, blog and comment suites (27 tests) run again on the shared storage with the old rows deleted; plus a language fallback test |
 
 ### 3.6 Switch over and archive
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 3.6.1 | New storage becomes the default; soak period (at least 2 weeks on the live site) | | ⬜ To do | | Needs the owner's sign-off after the soak |
-| 3.6.2 | Old `content_*` tables renamed `legacy_content_*`; old code paths removed | | ⬜ To do | | Retention period before the final drop: owner decision |
+| 3.6.1 | New storage becomes the default; soak period (at least 2 weeks on the live site) | | ⏸️ Owner | | Owner action A10: everything it needs is built (3.3, 3.4, 3.5); it runs on the live site and needs the owner's sign-off after the soak |
+| 3.6.2 | Old `content_*` tables renamed `legacy_content_*`; old code paths removed | | ⏸️ Owner | | After A10's sign-off; how long to keep the renamed tables before dropping them is owner decision A11 |
 
 ### 3.7 Retire dead modules
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 3.7.1 | Remove the page builder, templates and dev pages; Teams and Chat stay | F7 | ⬜ To do | | |
+| 3.7.1 | Remove the page builder, templates and dev pages; Teams and Chat stay | F7 | ✅ Done | this commit | Removed the page builder (editor, renderer, content screens, API, settings switches, Customize buttons), templates (screens, routes, model) and the dev and example code (routes/dev.php, TestControllers, Examples, Dev and TestPreview pages, unused Frontend/Post and Page views). Their database tables and any saved data are kept until the legacy archive (3.6.2). Teams and Chat stay |
 
 ## Phase 4: Editor, author experience and media
 
@@ -448,6 +450,7 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 | Date | Change |
 |---|---|
+| 4 Nov 2026 | 3.7.1: page builder, templates and dev pages retired (decision F7); Phase 3 done except the live switch-over (A10, A11). |
 | 4 Nov 2026 | 3.5: the public site, API, sitemaps and comments run on the shared entries when switched on; 27 existing tests re-run on the new storage. |
 | 4 Nov 2026 | 3.4.3: revisions panel with compare and restore. |
 | 4 Nov 2026 | 3.4.2: editorial workflow actions and history on the edit screen. |

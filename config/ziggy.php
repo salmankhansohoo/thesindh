@@ -16,7 +16,6 @@ return [
     'groups' => [
         'public' => [
             '!admin.*',
-            '!pagebuilder.*',
             '!api.media.*',
             '!api.relations.*',
             '!api.icons.sync',

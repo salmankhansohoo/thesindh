@@ -4,7 +4,7 @@ import { WorkflowPanel, type WorkflowData } from '@/components/entries/workflow-
 import { Head, router, Link } from '@inertiajs/react';
 import { toast } from 'sonner';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
-import { ArrowLeft, Save, Eye, Trash2, Link as LinkIcon, Copy, Edit, Columns, MoreHorizontal, ChevronDown, ChevronUp, Menu, Image } from 'lucide-react';
+import { ArrowLeft, Save, Eye, Trash2, Link as LinkIcon, Copy, Edit, MoreHorizontal, ChevronDown, ChevronUp, Menu, Image } from 'lucide-react';
 import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -59,7 +59,6 @@ interface ContentTypeData {
   supports_categories: boolean;
   supports_tags: boolean;
   frontend_slug?: string;
-  pagebuilder_enabled: boolean;
   is_frontend_enabled?: boolean;
 }
 
@@ -1735,18 +1734,6 @@ export default function EditContentManager({
             >
               <Save className="h-6 w-6" />
             </Button>
-            {contentType.pagebuilder_enabled && (
-              <Button
-                variant="outline"
-                size="lg"
-                asChild
-                className="h-14 w-14 rounded-full shadow-lg bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700"
-              >
-                <Link href={`/admin/pagebuilder/content-manager/${contentType.api_id}/${entry.id}`}>
-                  <Columns className="h-6 w-6" />
-                </Link>
-              </Button>
-            )}
           </div>
         </div>
 
@@ -1810,19 +1797,6 @@ export default function EditContentManager({
               >
                 <Save className="h-4 w-4 mr-2" />
                 Save
-              </Button>
-            )}
-            {contentType.pagebuilder_enabled && (
-              <Button
-                variant="outline"
-                size="sm"
-                asChild
-                className="flex-1 h-11 font-medium"
-              >
-                <Link href={`/admin/pagebuilder/content-manager/${contentType.api_id}/${entry.id}`}>
-                  <Columns className="h-4 w-4 mr-2" />
-                  Customize
-                </Link>
               </Button>
             )}
           </div>

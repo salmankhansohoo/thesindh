@@ -182,11 +182,13 @@ class ContentAuthorizationTest extends TestCase
         expect(Category::where('name', 'Talpur era')->exists())->toBeTrue();
     }
 
-    public function test_page_builder_changes_need_publish_rights(): void
+    public function test_the_retired_page_builder_and_templates_are_gone(): void
     {
-        $this->actingAs($this->userWithRole('author'))
-            ->post('/admin/pagebuilder/api/data', ['content' => []])
-            ->assertForbidden();
+        // Decision F7 (3.7.1): the page builder, templates and dev pages were removed.
+        $editor = $this->userWithRole('editor');
+        $this->actingAs($editor)->post('/admin/pagebuilder/api/data', ['content' => []])->assertNotFound();
+        $this->actingAs($editor)->get('/admin/appearance/templates')->assertNotFound();
+        $this->actingAs($editor)->get('/admin/pagebuilder/test/content-manager/history/1')->assertNotFound();
     }
 
     public function test_the_collection_list_tells_the_ui_what_the_user_may_do(): void

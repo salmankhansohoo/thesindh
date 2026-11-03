@@ -10,7 +10,6 @@ use App\Models\ContentTypeField;
 use App\Models\Language;
 use App\Models\Tag;
 use App\Models\TranslatableContent;
-use App\PageBuilder\Models\PageBuilderData;
 use App\Services\ContentManagerArticleDiscoveryResolver;
 use App\Services\ContentManagerFrontendPresenter;
 use App\Services\ContentManagerNeighborResolver;
@@ -436,7 +435,6 @@ class ContentManagerController extends Controller
                 'plural_name' => $contentType->plural_name,
                 'kind' => $contentType->kind,
                 'is_translatable' => $contentType->is_translatable,
-                'pagebuilder_enabled' => (bool) $contentType->pagebuilder_enabled,
                 'supports_categories' => $contentType->supportsCategories(),
                 'supports_tags' => $contentType->supportsTags(),
                 'category_settings' => $contentType->getCategorySettings(),
@@ -830,28 +828,6 @@ class ContentManagerController extends Controller
 
         return redirect()->route('admin.content-manager.index', $contentType)
             ->with('success', 'Entry duplicated successfully!');
-    }
-
-    /**
-     * Save page builder data for dynamic content.
-     */
-    public function savePageBuilder(Request $request, ContentType $contentType, $id)
-    {
-        $request->validate([
-            'page_builder_data' => 'required|array',
-        ]);
-
-        $entry = $contentType->getEntry($id);
-        if (! $entry) {
-            return back()->with('error', 'Entry not found.');
-        }
-
-        // Update the entry with page builder data
-        $contentType->updateEntry($id, [
-            'page_builder_data' => $request->input('page_builder_data'),
-        ]);
-
-        return back()->with('success', 'Page builder content saved successfully.');
     }
 
     // ==================== CATEGORIES MANAGEMENT ====================
@@ -1384,7 +1360,6 @@ class ContentManagerController extends Controller
                 'singular_name' => $contentType->singular_name,
                 'plural_name' => $contentType->plural_name,
                 'kind' => $contentType->kind,
-                'pagebuilder_enabled' => (bool) $contentType->pagebuilder_enabled,
                 'frontend_slug' => $contentType->frontend_slug,
                 'is_frontend_enabled' => (bool) $contentType->is_frontend_enabled,
                 'supports_categories' => (bool) $contentType->supports_categories,
@@ -2724,8 +2699,6 @@ class ContentManagerController extends Controller
             abort(404, 'Entry not found.');
         }
 
-        // Get page builder data if it exists
-        $pageBuilderData = PageBuilderData::forContentManager($entry->id);
 
         $presenter = app(ContentManagerFrontendPresenter::class);
         $neighbors = app(ContentManagerNeighborResolver::class);
@@ -2736,7 +2709,6 @@ class ContentManagerController extends Controller
         return Inertia::render('Frontend/DynamicContent', [
             'entry' => $presenter->presentEntry($contentType, $entry),
             'contentType' => $contentType,
-            'pageBuilderData' => $pageBuilderData,
             'url' => request()->url(),
             'isPreview' => true,
             'neighborEntries' => $neighbors->resolve($contentType, $entry),
@@ -2767,8 +2739,6 @@ class ContentManagerController extends Controller
             abort(404, 'No content found for this single content type.');
         }
 
-        // Get page builder data if it exists
-        $pageBuilderData = PageBuilderData::forContentManager($entry->id);
 
         $presenter = app(ContentManagerFrontendPresenter::class);
         $neighbors = app(ContentManagerNeighborResolver::class);
@@ -2779,7 +2749,6 @@ class ContentManagerController extends Controller
         return Inertia::render('Frontend/DynamicContent', [
             'entry' => $presenter->presentEntry($contentType, $entry),
             'contentType' => $contentType,
-            'pageBuilderData' => $pageBuilderData,
             'url' => request()->url(),
             'isPreview' => true,
             'neighborEntries' => $neighbors->resolve($contentType, $entry),

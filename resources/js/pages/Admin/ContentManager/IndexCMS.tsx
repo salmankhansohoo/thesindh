@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { Plus, Edit, Trash2, Eye, RotateCcw, ChevronDown, MoreVertical, Check, Pencil, Copy, Loader2, Search, Columns, FileMinus, FileCheck, Inbox, ExternalLink, FileText, List, Hash, Star, X, MessageCircle } from 'lucide-react';
+import { Plus, Edit, Trash2, Eye, RotateCcw, ChevronDown, MoreVertical, Check, Pencil, Copy, Loader2, Search, FileMinus, FileCheck, Inbox, ExternalLink, FileText, List, Hash, Star, X, MessageCircle } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -49,7 +49,6 @@ interface ContentTypeData {
   singular_name: string;
   plural_name: string;
   kind: 'collection' | 'single';
-  pagebuilder_enabled: boolean;
   frontend_slug?: string;
   is_frontend_enabled: boolean;
   collection_settings?: {
@@ -466,13 +465,6 @@ export default function ContentManagerIndex({ contentType, entries, pagination, 
         icon: <Star className={`h-4 w-4 mr-2 ${row.is_featured ? 'text-yellow-500 fill-current' : 'text-gray-400'}`} />, 
         onClick: () => router.patch(route('admin.content-manager.collection.toggle-featured', [contentType.api_id, row.id]), {}, { preserveScroll: true }),
       });
-      if (contentType.pagebuilder_enabled) {
-        actions.push({
-          label: 'Customize',
-          icon: <Columns className="h-4 w-4 mr-2" />,
-          asLink: `/admin/pagebuilder/content-manager/${contentType.api_id}/${row.id}`,
-        });
-      }
       if (row.can?.delete ?? true) actions.push({
         label: 'Move to Trash',
         icon: <Trash2 className="h-4 w-4 mr-2 text-red-600" />, 

@@ -18,12 +18,10 @@ use App\Http\Controllers\Admin\LanguageController;
 use App\Http\Controllers\Admin\LanguageFileController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\MediaSettingsController;
-use App\Http\Controllers\Admin\PageBuilderContentController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\SystemSettingsController;
 use App\Http\Controllers\Admin\SystemUpdateController;
 use App\Http\Controllers\Admin\TeamController;
-use App\Http\Controllers\Admin\TemplateController;
 use App\Http\Controllers\Admin\TranslationController;
 use App\Http\Controllers\Admin\AITranslationController;
 use App\Http\Controllers\Admin\AIProviderSettingsController;
@@ -221,21 +219,6 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         Route::get('content-manager/single/api::{api_id}', [ContentManagerController::class, 'singleIndex'])->name('content-manager.single.index');
         Route::put('content-manager/single/api::{api_id}', [ContentManagerController::class, 'singleUpdate'])->name('content-manager.single.update');
 
-        // Page Builder Content Entries
-        Route::prefix('pagebuilder-content/{contentType}')->name('pagebuilder-content.')->group(function () {
-            Route::get('/', [PageBuilderContentController::class, 'index'])->name('index');
-            Route::get('create', [PageBuilderContentController::class, 'create'])->name('create');
-            Route::post('/', [PageBuilderContentController::class, 'store'])->name('store');
-            Route::get('{id}', [PageBuilderContentController::class, 'show'])->name('show');
-            Route::get('{id}/edit', [PageBuilderContentController::class, 'edit'])->name('edit');
-            Route::put('{id}', [PageBuilderContentController::class, 'update'])->name('update');
-            Route::delete('{id}', [PageBuilderContentController::class, 'destroy'])->name('destroy');
-            Route::patch('{id}/toggle-published', [PageBuilderContentController::class, 'togglePublished'])->name('togglePublished');
-            Route::post('bulk-action', [PageBuilderContentController::class, 'bulkAction'])->name('bulkAction');
-            Route::post('{id}/restore', [PageBuilderContentController::class, 'restore'])->name('restore');
-            Route::post('{id}/duplicate', [PageBuilderContentController::class, 'duplicate'])->name('duplicate');
-        }
-        );
         });
 
         // CMS Roles Management
@@ -372,7 +355,6 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
     Route::prefix('appearance')->name('appearance.')->middleware('permission:appearance.manage')->group(function () {
         Route::get('themes', [ThemesController::class, 'index'])->name('themes');
         Route::get('menus', [MenusController::class, 'index'])->name('menus');
-        Route::resource('templates', TemplateController::class);
     }
     );
 
@@ -474,11 +456,6 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
     }
     );
 
-    // Pagebuilder routes
-    Route::middleware('permission:content.view')->group(function () {
-        require __DIR__.'/pagebuilder.php';
-    });
-
     // Comment Moderation routes
     Route::prefix('comments')->name('comments.')->middleware('permission:comments.manage')->group(function () {
         Route::get('/', [CommentController::class, 'index'])->name('index');
@@ -510,12 +487,9 @@ Route::get('fonts.css', [GlobalSettingController::class, 'getFontCss'])->name('f
 // General Settings
 Route::middleware(['web', 'auth', 'account.approved', 'permission:settings.view'])->prefix('admin/settings')->name('admin.settings.')->group(function () {
     Route::get('/general', [GeneralSettingsController::class, 'index'])->name('general');
-    Route::get('/general/content-types-pagebuilder', [GeneralSettingsController::class, 'contentTypePageBuilderSettings'])->name('general.content-types-pagebuilder');
     Route::get('/ai-providers', [AIProviderSettingsController::class, 'index'])->name('ai-providers');
 
     Route::middleware('permission:settings.manage')->group(function () {
-        Route::post('/general/pagebuilder', [GeneralSettingsController::class, 'updatePageBuilder'])->name('general.pagebuilder');
-        Route::post('/general/content-types-pagebuilder/{id}', [GeneralSettingsController::class, 'updateContentTypePageBuilder'])->name('general.content-types-pagebuilder.update');
         Route::post('/general/coming-soon', [GeneralSettingsController::class, 'updateComingSoon'])->name('general.coming-soon');
         Route::post('/general/chat-widget', [GeneralSettingsController::class, 'updateChatWidget'])->name('general.chat-widget');
         Route::post('/general/coming-soon-password', [GeneralSettingsController::class, 'updateComingSoonPassword'])->name('general.coming-soon-password');
@@ -536,13 +510,3 @@ Route::post('/coming-soon/verify', [ComingSoonPasswordController::class, 'verify
 
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';
-
-if (app()->environment('local')) {
-    // Test route (local only)
-    Route::get('/test', function () {
-        return response()->json(['message' => 'Web routes are working']);
-    });
-
-    // Public Page Builder Test Routes (local only — no authentication)
-    require __DIR__.'/dev.php';
-}

@@ -181,25 +181,3 @@ export interface ModelTranslation {
     };
 }
 
-export interface PageBuilderBlock {
-    id: string;
-    type: string;
-    content: any;
-    settings?: any;
-    children?: PageBuilderBlock[];
-}
-
-export interface PageBuilderData {
-    id: number;
-    content_type: string;
-    content_id: number;
-    title: string;
-    slug: string;
-    content: PageBuilderBlock[];
-    settings: any;
-    status: string;
-    created_at: string;
-    updated_at: string;
-    created_by?: number;
-    updated_by?: number;
-}

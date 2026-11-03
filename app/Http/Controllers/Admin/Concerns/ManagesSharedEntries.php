@@ -216,7 +216,6 @@ trait ManagesSharedEntries
                 'singular_name' => $contentType->singular_name,
                 'plural_name' => $contentType->plural_name,
                 'kind' => $contentType->kind,
-                'pagebuilder_enabled' => (bool) $contentType->pagebuilder_enabled,
                 'frontend_slug' => $contentType->frontend_slug,
                 'is_frontend_enabled' => (bool) $contentType->is_frontend_enabled,
                 'supports_categories' => (bool) $contentType->supports_categories,

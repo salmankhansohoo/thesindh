@@ -290,22 +290,6 @@ class ContentManager extends Model implements Auditable
     }
 
     /**
-     * Get the page builder data for this dynamic content.
-     */
-    public function pageBuilderData()
-    {
-        return $this->morphMany(\App\PageBuilder\Models\PageBuilderData::class, 'model');
-    }
-
-    /**
-     * Get the content blocks for this dynamic content.
-     */
-    public function contentBlocks()
-    {
-        return $this->pageBuilderData()->where('content_type', 'content-manager')->orderBy('created_at');
-    }
-
-    /**
      * Get the categories for this dynamic content (polymorphic).
      */
     public function categories()
