@@ -341,7 +341,76 @@ trait ManagesSharedEntries
             'selectedTagIds' => $entry->terms->where('kind', 'tag')->pluck('id')->values()->all(),
             'collection_allow_comments' => (bool) data_get($contentType->collection_settings, 'allow_comments', true),
             'entry_supports_comments_override' => true,
+            'workflow' => $this->sharedWorkflow($contentType, $entry),
         ], $translationProps));
+    }
+
+    /**
+     * Status moves this person may make now (3.4.2), and the entry's history of moves.
+     *
+     * @return array{status: string, actions: list<array{to: string, needs_comment: bool, needs_date: bool}>, transitions: list<array<string, mixed>>}
+     */
+    private function sharedWorkflow(ContentType $contentType, Entry $entry): array
+    {
+        $publishing = app(PublishingService::class);
+        $actions = [];
+        foreach (PublishingService::FLOW[$entry->status] ?? [] as $to) {
+            if ($this->sharedMayMove($contentType, $entry, $to)) {
+                $actions[] = ['to' => $to, 'needs_comment' => $to === 'changes_requested', 'needs_date' => $to === 'scheduled'];
+            }
+        }
+
+        return [
+            'status' => $entry->status,
+            'published_at' => $entry->published_at?->toIso8601String(),
+            'actions' => $actions,
+            'transitions' => $entry->transitions()->with('actor:id,name')->limit(30)->get()->map(fn ($transition) => [
+                'id' => $transition->id,
+                'from' => $transition->from_status,
+                'to' => $transition->to_status,
+                'locale' => $transition->locale,
+                'actor' => $transition->actor?->name,
+                'comment' => $transition->comment,
+                'at' => $transition->created_at?->toIso8601String(),
+            ])->all(),
+        ];
+    }
+
+    /**
+     * Who may make which move: writers submit or withdraw their own entries, reviewers review and
+     * request changes, approvers approve, publishers publish, schedule, unpublish and archive.
+     */
+    private function sharedMayMove(ContentType $contentType, Entry $entry, string $to): bool
+    {
+        $user = Auth::user();
+        $access = app(\App\Services\Access\AccessService::class);
+        $owner = (object) ['created_by' => $entry->author_id, 'status' => self::uiStatus($entry->status)];
+        $mayPublish = Gate::allows('entry.publish', [$contentType]);
+
+        return match ($to) {
+            'submitted' => Gate::allows('entry.update', [$contentType, $owner]),
+            'in_review', 'changes_requested' => $access->allows($user, 'content.review') && $access->mayUseContentType($user, $contentType),
+            'approved' => $access->allows($user, 'content.approve') && $access->mayUseContentType($user, $contentType),
+            'published', 'scheduled', 'archived' => $mayPublish,
+            'draft' => in_array($entry->status, ['published', 'scheduled', 'archived'], true) ? $mayPublish : Gate::allows('entry.update', [$contentType, $owner]),
+            default => false,
+        };
+    }
+
+    private function sharedTransition(Request $request, ContentType $contentType, mixed $id): RedirectResponse
+    {
+        $entry = $this->sharedEntry($contentType, $id);
+        $validated = $request->validate([
+            'to' => ['required', Rule::in(Entry::STATUSES)],
+            'comment' => [Rule::requiredIf($request->input('to') === 'changes_requested'), 'nullable', 'string', 'max:2000'],
+            'published_at' => [Rule::requiredIf($request->input('to') === 'scheduled'), 'nullable', 'date', $request->input('to') === 'scheduled' ? 'after:now' : 'nullable'],
+        ]);
+
+        abort_unless($this->sharedMayMove($contentType, $entry, $validated['to']), 403, __('admin.entries.workflow.not_allowed'));
+
+        app(PublishingService::class)->transition($entry, $validated['to'], Auth::id(), $validated['comment'] ?? null, $validated['published_at'] ?? null);
+
+        return redirect()->back()->with('success', __('admin.entries.workflow.moved', ['status' => __('admin.entries.status.'.$entry->fresh()->status)]));
     }
 
     private function sharedUpdate(Request $request, ContentType $contentType, mixed $id): RedirectResponse

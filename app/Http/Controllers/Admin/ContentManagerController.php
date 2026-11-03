@@ -2258,6 +2258,17 @@ class ContentManagerController extends Controller
     /**
      * Restore the specified collection entry.
      */
+    /**
+     * Move an entry through the editorial workflow (shared entries only).
+     */
+    public function collectionTransition(Request $request, $api_id, $id)
+    {
+        abort_unless($this->usesSharedEntries(), 404);
+        $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();
+
+        return $this->sharedTransition($request, $contentType, $id);
+    }
+
     public function collectionRestore(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();

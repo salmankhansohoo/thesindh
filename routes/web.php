@@ -206,6 +206,7 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         Route::patch('content-manager/collection/api::{api_id}/frontend-comments', [ContentManagerController::class, 'collectionPatchAllowComments'])->name('content-manager.collection.frontend-comments');
         Route::post('content-manager/collection/api::{api_id}/bulk-action', [ContentManagerController::class, 'collectionBulkAction'])->name('content-manager.collection.bulk-action');
         Route::post('content-manager/collection/api::{api_id}/{id}/restore', [ContentManagerController::class, 'collectionRestore'])->name('content-manager.collection.restore');
+        Route::post('content-manager/collection/api::{api_id}/{id}/transition', [ContentManagerController::class, 'collectionTransition'])->name('content-manager.collection.transition');
         Route::post('content-manager/collection/api::{api_id}/{id}/duplicate', [ContentManagerController::class, 'collectionDuplicate'])->name('content-manager.collection.duplicate');
 
         // Preview route for content manager entries (maintains admin session)

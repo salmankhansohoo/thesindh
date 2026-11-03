@@ -136,4 +136,34 @@ class SharedContentManagerTest extends TestCase
         $this->actingAs($editor)->delete("{$base}/{$term->id}")->assertRedirect();
         expect(Term::count())->toBe(0);
     }
+
+    public function test_the_workflow_moves_entries_between_people(): void
+    {
+        $author = $this->userWithRole('author');
+        $reviewer = $this->userWithRole('reviewer');
+        $editor = $this->userWithRole('editor');
+        $this->actingAs($author)->post($this->collectionUrl('history'), ['title' => 'Sufi poets', 'status' => 'draft']);
+        $entry = Entry::firstOrFail();
+        $move = fn ($user, array $data) => $this->actingAs($user)->post($this->collectionUrl('history', "/{$entry->id}/transition"), $data);
+
+        // The author sees "submit" but not "publish".
+        $this->actingAs($author)->get($this->collectionUrl('history', "/{$entry->id}/edit"))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('workflow.actions', fn ($actions) => collect($actions)->pluck('to')->contains('submitted') && ! collect($actions)->pluck('to')->contains('published')));
+        $move($author, ['to' => 'published'])->assertForbidden();
+        $move($author, ['to' => 'submitted'])->assertRedirect();
+
+        // Requesting changes needs a note.
+        $move($reviewer, ['to' => 'changes_requested'])->assertSessionHasErrors('comment');
+        $move($reviewer, ['to' => 'changes_requested', 'comment' => 'Add sources'])->assertRedirect();
+        expect($entry->fresh()->status)->toBe('changes_requested');
+
+        $move($author, ['to' => 'submitted'])->assertRedirect();
+        $move($editor, ['to' => 'approved'])->assertRedirect();
+        $move($editor, ['to' => 'scheduled', 'published_at' => now()->addDay()->toDateTimeString()])->assertRedirect();
+        expect($entry->fresh()->status)->toBe('scheduled');
+
+        $this->actingAs($editor)->get($this->collectionUrl('history', "/{$entry->id}/edit"))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('workflow.status', 'scheduled')
+                ->where('workflow.transitions', fn ($transitions) => collect($transitions)->pluck('comment')->contains('Add sources')));
+    }
 }

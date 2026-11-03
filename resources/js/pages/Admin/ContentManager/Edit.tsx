@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
+import { WorkflowPanel, type WorkflowData } from '@/components/entries/workflow-panel';
 import { Head, router, Link } from '@inertiajs/react';
 import { toast } from 'sonner';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
@@ -198,6 +199,8 @@ interface Props {
   entry_supports_comments_override?: boolean;
   /** What the current user may do with this entry (checked again on the server). */
   abilities?: { create: boolean; publish: boolean; update: boolean; delete: boolean; forceDelete: boolean };
+  /** The editorial workflow, present when entries are stored in the shared tables (3.4.2). */
+  workflow?: WorkflowData;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   auth: any;
 }
@@ -236,6 +239,7 @@ export default function EditContentManager({
   collection_allow_comments = true,
   entry_supports_comments_override = false,
   abilities,
+  workflow,
 }: Props) {
   // Technical details (type kind, schema link) are for people who manage content types.
   const canManageTypes = usePermissions().hasPermission('manage-content-types');
@@ -1318,6 +1322,10 @@ export default function EditContentManager({
                 <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">An editor will review and publish this entry.</p>
               )}
             </div>
+
+            {workflow && (
+              <WorkflowPanel workflow={workflow} url={route('admin.content-manager.collection.transition', [contentType.api_id, entry.id])} />
+            )}
 
             {/* Information Card - Modern */}
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">

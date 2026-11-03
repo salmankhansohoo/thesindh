@@ -32,11 +32,11 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
 | 1. Reliability | 58 | 2 | 2 | 62 | 97% |
 | 2. Roles and permissions 2.0 | 25 | 0 | 0 | 25 | 100% |
-| 3. Content model, revisions, workflow | 12 | 7 | 0 | 19 | 63% |
+| 3. Content model, revisions, workflow | 13 | 6 | 0 | 19 | 68% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **136** | **22** | **4** | **162** | **86%** |
+| **All** | **137** | **21** | **4** | **162** | **87%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -390,8 +390,8 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 3.4.1 | Storage switch `cms.storage` and the content manager reading and writing through `EntryService` |  | ✅ Done | this commit | Switch cms.shared_entries (Settings › Integrations and system, off by default). With it on, every content manager action (list, create, quick draft, save, edit with all languages, update, trash, restore, delete for good, publish toggle, featured, bulk actions, copy, single types, sidebar counts, categories and tags as terms) goes through EntryService with the same props and requests, so the React screens are unchanged. Writers' publish requests go to review. Preview follows in 3.5 |
-| 3.4.2 | Workflow actions (submit, request changes, approve, schedule, publish, archive) with a transition log | L-04 | ⬜ To do | | |
+| 3.4.1 | Storage switch `cms.storage` and the content manager reading and writing through `EntryService` |  | ✅ Done | `12575fa5` | Switch cms.shared_entries (Settings › Integrations and system, off by default). With it on, every content manager action (list, create, quick draft, save, edit with all languages, update, trash, restore, delete for good, publish toggle, featured, bulk actions, copy, single types, sidebar counts, categories and tags as terms) goes through EntryService with the same props and requests, so the React screens are unchanged. Writers' publish requests go to review. Preview follows in 3.5 |
+| 3.4.2 | Workflow actions (submit, request changes, approve, schedule, publish, archive) with a transition log | L-04 | ✅ Done | this commit | Workflow panel on the edit screen (shared storage): status, the moves this person may make (writers submit or withdraw, reviewers review and request changes with a required note, approvers approve, publishers publish, schedule with a date, unpublish, archive), and the history with who, when and why. Checked again on the server; strings in en, ar, ur, sd |
 | 3.4.3 | Revisions panel: list, compare, restore | L-03 | ⬜ To do | | |
 
 ### 3.5 Public site on the new model
@@ -448,6 +448,7 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 | Date | Change |
 |---|---|
+| 4 Nov 2026 | 3.4.2: editorial workflow actions and history on the edit screen. |
 | 4 Nov 2026 | 3.4.1: the content manager runs on the shared entries when cms.shared_entries is on. |
 | 4 Nov 2026 | 3.3.2: cms:verify-entries checks the copy and writes the old-to-new URL map. |
 | 4 Nov 2026 | 3.3.1: cms:migrate-entries copies the old storage into the shared entries. |
