@@ -70,6 +70,7 @@ class UserController extends Controller
 
         $users = $query->orderBy('name')
             ->paginate(20);
+        $users->getCollection()->each(fn (User $listed) => $listed->setAttribute('can_manage', Gate::allows('manage', $listed)));
 
         $pendingUsersCount = User::where('account_status', AccountStatus::Pending->value)->count();
 

@@ -32,7 +32,7 @@ class DashboardController extends Controller
         $this->checkPermission(['view-dashboard']);
         $user = \Auth::user();
         $isSuperAdmin = $user->isSuperAdmin();
-        $isAdmin = $user->cmsRoles->contains('name', 'Admin');
+        $isAdmin = $user->hasRole('admin');
 
         // Recent Audits
         $auditQuery = Audit::with('user')->latest();

@@ -27,7 +27,7 @@ class AdminAuditController extends Controller
         $query = Audit::with('user')->latest();
 
         $isSuperAdmin = $user->isSuperAdmin();
-        $isAdmin = $user->cmsRoles->contains('name', 'Admin');
+        $isAdmin = $user->hasRole('admin');
 
         if ($isSuperAdmin) {
             // Super Admin sees all

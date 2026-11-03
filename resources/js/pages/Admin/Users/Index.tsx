@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 interface Role {
   id: number;
   name: string;
+  slug: string;
   color: string | null;
 }
 
@@ -45,6 +46,8 @@ interface User {
   avatar?: string;
   roles: Role[];
   teams: Team[];
+  /** Whether the viewer outranks this person (server-side UserPolicy::manage). */
+  can_manage?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -105,66 +108,20 @@ export default function UsersIndex({
     setDeleteDialog({ open: true, user });
   };
 
-  const canDeleteUser = (targetUser: User) => {
-    // Main superadmin (ID 1) can never be deleted
-    if (targetUser.id === 1) {
-      return false;
-    }
+  // The server decides who the viewer may manage (rank, last Super Admin); see UserPolicy.
+  const canDeleteUser = (targetUser: User) => !!targetUser.can_manage;
 
-    // Check if target user has superadmin role
-    const targetHasSuperadminRole = targetUser.roles.some(role =>
-      role.name.toLowerCase() === 'superadmin' || role.name.toLowerCase() === 'super admin'
-    );
+  const hasRoleSlug = (user: User, slug: string) => user.roles.some((role) => role.slug === slug);
 
-    // If target is a superadmin, only the main superadmin (ID 1) can delete them
-    if (targetHasSuperadminRole) {
-      return auth.user.id === 1;
-    }
+  // Super Admins first, then Admins, then everyone else; by name within each group.
+  const getRolePriority = (user: User) => (hasRoleSlug(user, 'super-admin') ? 0 : hasRoleSlug(user, 'admin') ? 1 : 2);
 
-    // Regular users can be deleted by any superadmin
-    return true;
-  };
+  const sortedUsers = [...users.data].sort((a, b) => getRolePriority(a) - getRolePriority(b) || a.name.localeCompare(b.name));
 
-  // Function to get role priority for sorting
-  const getRolePriority = (user: User) => {
-    const roleNames = user.roles.map(role => role.name.toLowerCase());
-
-    if (roleNames.includes('superadmin') || roleNames.includes('super admin')) {
-      return user.id === 1 ? 0 : 1; // Main superadmin first, then other superadmins
-    }
-    if (roleNames.includes('admin')) {
-      return 2;
-    }
-    return 3; // Regular users
-  };
-
-  // Sort users by role priority
-  const sortedUsers = [...users.data].sort((a, b) => {
-    const priorityA = getRolePriority(a);
-    const priorityB = getRolePriority(b);
-
-    if (priorityA !== priorityB) {
-      return priorityA - priorityB;
-    }
-
-    // If same priority, sort by name
-    return a.name.localeCompare(b.name);
-  });
-
-  // Group users by category
   const categorizedUsers = {
-    superadmins: sortedUsers.filter(user => {
-      const roleNames = user.roles.map(role => role.name.toLowerCase());
-      return roleNames.includes('superadmin') || roleNames.includes('super admin');
-    }),
-    admins: sortedUsers.filter(user => {
-      const roleNames = user.roles.map(role => role.name.toLowerCase());
-      return roleNames.includes('admin') && !roleNames.includes('superadmin') && !roleNames.includes('super admin');
-    }),
-    users: sortedUsers.filter(user => {
-      const roleNames = user.roles.map(role => role.name.toLowerCase());
-      return !roleNames.includes('admin') && !roleNames.includes('superadmin') && !roleNames.includes('super admin');
-    })
+    superadmins: sortedUsers.filter((user) => getRolePriority(user) === 0),
+    admins: sortedUsers.filter((user) => getRolePriority(user) === 1),
+    users: sortedUsers.filter((user) => getRolePriority(user) === 2),
   };
 
   const confirmDelete = () => {
@@ -264,7 +221,7 @@ export default function UsersIndex({
   };
 
   const renderModerationActions = (user: User) => {
-    if (!canApproveUsers || user.id === 1) {
+    if (!canApproveUsers || !user.can_manage) {
       return null;
     }
 
@@ -485,11 +442,6 @@ export default function UsersIndex({
                           <div className="space-y-1">
                             <div className="flex items-center space-x-2">
                               <h3 className="font-semibold text-sm">{user.name}</h3>
-                              {user.id === 1 && (
-                                <Badge variant="destructive" className="text-xs rounded-full">
-                                  {t('main', 'Main')}
-                                </Badge>
-                              )}
                               {!user.email_verified_at && (
                                 <Badge variant="outline" className="text-xs rounded-full">
                                   {t('unverified', 'Unverified')}

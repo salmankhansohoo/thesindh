@@ -27,7 +27,7 @@ class AdminLoginHistoryController extends Controller
         $query = LoginHistory::with('user');
 
         $isSuperAdmin = $user->isSuperAdmin();
-        $isAdmin = $user->cmsRoles->contains('name', 'Admin');
+        $isAdmin = $user->hasRole('admin');
 
         if ($isSuperAdmin) {
             // Super Admin sees all login history.
