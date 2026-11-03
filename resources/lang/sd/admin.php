@@ -472,6 +472,7 @@ return [
         ],
     ],
     'entries' => [
+        'sent_for_review' => ':type محفوظ ٿي جائزي لاءِ موڪليو ويو. ايڊيٽر ان کي شايع ڪندو.',
         'revisions' => [
             'title' => 'نسخا',
             'current' => 'موجوده',

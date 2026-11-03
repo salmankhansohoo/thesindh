@@ -299,9 +299,9 @@ trait ManagesSharedEntries
         $savedForReview = ! $mayPublish && $request->input('status') === 'published';
 
         return redirect()->route('admin.content-manager.collection.index', $contentType->api_id)
-            ->with('success', ucfirst($contentType->singular_name).($savedForReview
-                ? ' saved and sent for review. An editor needs to publish it.'
-                : ' created successfully!'));
+            ->with('success', $savedForReview
+                ? __('admin.entries.sent_for_review', ['type' => ucfirst($contentType->singular_name)])
+                : ucfirst($contentType->singular_name).' created successfully!');
     }
 
     private function sharedShow(ContentType $contentType, mixed $id): Response
@@ -478,9 +478,9 @@ trait ManagesSharedEntries
         }
 
         return redirect()->route('admin.content-manager.collection.index', $contentType->api_id)
-            ->with('success', ucfirst($contentType->singular_name).($statusKept
-                ? ' saved and sent for review. An editor needs to change its status.'
-                : ' updated successfully!'));
+            ->with('success', $statusKept
+                ? __('admin.entries.sent_for_review', ['type' => ucfirst($contentType->singular_name)])
+                : ucfirst($contentType->singular_name).' updated successfully!');
     }
 
     private function sharedDestroy(ContentType $contentType, mixed $id): RedirectResponse

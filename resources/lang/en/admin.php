@@ -534,6 +534,7 @@ return [
         ],
     ],
     'entries' => [
+        'sent_for_review' => ':type saved and sent for review. An editor will publish it.',
         'revisions' => [
             'title' => 'Revisions',
             'current' => 'Current',

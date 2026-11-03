@@ -534,6 +534,7 @@ return [
         ],
     ],
     'entries' => [
+        'sent_for_review' => ':type محفوظ ہو کر نظرثانی کے لیے بھیج دیا گیا۔ ایڈیٹر اسے شائع کرے گا۔',
         'revisions' => [
             'title' => 'نسخے',
             'current' => 'موجودہ',

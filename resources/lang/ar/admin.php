@@ -534,6 +534,7 @@ return [
         ],
     ],
     'entries' => [
+        'sent_for_review' => 'حُفظ :type وأُرسل للمراجعة. سينشره محرر.',
         'revisions' => [
             'title' => 'النسخ',
             'current' => 'الحالية',
