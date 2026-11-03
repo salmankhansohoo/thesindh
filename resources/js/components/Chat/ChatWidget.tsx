@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import axios from 'axios';
+import { usePage } from '@inertiajs/react';
 import { toast } from 'sonner';
 import {
     chatStartRules,
@@ -60,6 +61,7 @@ interface ChatStorageState {
 }
 
 export default function ChatWidget({ email: initialEmail, name: initialName, frontendTranslations: frontendTranslationsProp }: ChatWidgetProps) {
+    const pollingSeconds = usePage<{ chatPollingInterval?: number }>().props.chatPollingInterval;
     const validationTranslate = createValidationTranslator(
         resolveFrontendTranslations(frontendTranslationsProp),
     );
@@ -285,16 +287,8 @@ export default function ChatWidget({ email: initialEmail, name: initialName, fro
                 });
         };
 
-        // Get polling interval from environment or use default (5 seconds)
-        // Make sure to read as string and convert properly
-        const envInterval = import.meta.env.VITE_CHAT_POLLING_INTERVAL;
-        const intervalSeconds = envInterval ? parseInt(String(envInterval), 10) : 5;
-        const pollingInterval = (isNaN(intervalSeconds) || intervalSeconds < 1 ? 5 : intervalSeconds) * 1000;
-        
-        // Ensure minimum interval of 1 second to prevent too frequent requests
-        const safeInterval = Math.max(pollingInterval, 1000);
-        
-        console.log('Frontend Chat Polling Interval:', safeInterval, 'ms (from env:', envInterval, ')');
+        // Seconds between polls, set in Admin › Settings › Integrations and system (at least 1 second).
+        const safeInterval = Math.max((Number(pollingSeconds) > 0 ? Number(pollingSeconds) : 5) * 1000, 1000);
         
         // Poll immediately, then at configured interval
         pollMessages();

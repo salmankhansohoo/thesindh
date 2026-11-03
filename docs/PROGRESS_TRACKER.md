@@ -30,13 +30,13 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Phase | Done | Open | Not doing | Total | Progress |
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
-| 1. Reliability | 57 | 2 | 2 | 61 | 97% |
+| 1. Reliability | 58 | 2 | 2 | 62 | 97% |
 | 2. Roles and permissions 2.0 | 25 | 0 | 0 | 25 | 100% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **123** | **22** | **4** | **149** | **85%** |
+| **All** | **124** | **22** | **4** | **150** | **85%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -291,6 +291,12 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1.11.1 | Public pages turned dark when the device was in dark mode | Owner report | ✅ Done | `029614a9` | Public pages always light; admin keeps Light/Dark/System. Checked in the browser in both modes |
 | 1.11.2 | Dashboard blank right after signing in, until reload | Caused by 0.9.4 | ✅ Done | `86e4e607` | Each page now takes its own route list. Checked by signing in on a local build |
 
+### 1.12 Owner requests during the work
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 1.12.1 | Settings that needed a .env edit managed in the database | Owner request (4 Nov) | ✅ Done | this commit | Admin › Settings › Integrations and system (Super Admin): backup S3 and Google Drive, backup reports, archive password, mysqldump folder, media protection, AI defaults, chat polling. Saved values win over .env; secrets encrypted with APP_KEY and never sent back; "Copy values from .env" moves existing ones. Standard Laravel settings and ALLOW_DESTRUCTIVE_DB_COMMANDS stay in .env. Removed the AI endpoint that wrote API keys into .env. Not checked in the browser (no sign-in) |
+
 ## Phase 2: Roles and permissions 2.0
 
 Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.md). Decisions F2, A6, A7, A8.
@@ -396,6 +402,7 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Date | Change |
 |---|---|
+| 4 Nov 2026 | Owner request: settings that needed a .env edit are managed in the database (Settings › Integrations and system). |
 | 4 Nov 2026 | Milestone 2.6: access-matrix, escalation and no-hard-coded-checks tests; Phase 2 complete (assets rebuilt in 880a9559). |
 | 4 Nov 2026 | Milestone 2.5: access administration screens (role matrix, content-type allocation, user exceptions, effective-access preview, change log, approve as Contributor, read-only permissions, shared can map). |
 | 4 Nov 2026 | Milestone 2.4 done in code: roles on the new permissions, one role per person. |

@@ -24,7 +24,7 @@ interface Props {
 
 export default function SettingsIndex({ defaultStorageDisk, availableDisks, auth }: Props) {
     const { t } = useTranslation();
-    const { isSuperAdmin } = usePermissions();
+    const { isSuperAdmin, hasPermission } = usePermissions();
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: t('dashboard', 'Dashboard'), href: route('admin.dashboard') },
@@ -64,14 +64,19 @@ export default function SettingsIndex({ defaultStorageDisk, availableDisks, auth
             color: 'bg-orange-500',
             available: false,
         },
-        {
-            title: t('settings_cloud_title', 'Cloud Services'),
-            description: t('settings_cloud_description', 'Third-party integrations and APIs'),
-            icon: Cloud,
-            href: '#',
-            color: 'bg-indigo-500',
-            available: false,
-        },
+        // Backup destinations, media protection and other settings that used to need a .env edit.
+        ...(hasPermission('system.manage')
+            ? [
+                  {
+                      title: t('admin.system_settings.title', 'Integrations and system'),
+                      description: t('admin.system_settings.card_description', 'Backup destinations, media protection, AI defaults and chat'),
+                      icon: Cloud,
+                      href: route('admin.settings.system'),
+                      color: 'bg-indigo-500',
+                      available: true,
+                  },
+              ]
+            : []),
         {
             title: t('settings_ai_providers_title', 'AI Translation Providers'),
             description: t('settings_ai_providers_description', 'Manage Gemini, GPT, Claude, DeepL, and more'),

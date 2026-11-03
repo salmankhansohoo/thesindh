@@ -197,6 +197,8 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->pull('error'),     // Changed from get to pull
                 'info' => fn () => $request->session()->pull('info'),
             ],
+            // Seconds between chat polls (Admin › Settings › Integrations and system).
+            'chatPollingInterval' => (int) config('chat.polling_interval'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'unreadChatCount' => $request->user() && $isAdmin
                 ? ChatMessage::where('sender_type', 'user')

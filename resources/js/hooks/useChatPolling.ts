@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import axios from 'axios';
+import { usePage } from '@inertiajs/react';
 
 interface PollingOptions {
     enabled: boolean;
@@ -130,17 +131,12 @@ export function useChatPolling(
 }
 
 /**
- * Get polling interval from environment variable or use default
+ * Seconds between polls, from Admin › Settings › Integrations and system (shared by the server).
  */
-function getPollingInterval(): number {
-    const envInterval = import.meta.env.VITE_CHAT_POLLING_INTERVAL;
-    if (envInterval) {
-        const parsed = parseInt(envInterval, 10);
-        if (!isNaN(parsed) && parsed > 0) {
-            return parsed * 1000; // Convert seconds to milliseconds
-        }
-    }
-    return 5000; // Default: 5 seconds
+function usePollingInterval(): number {
+    const seconds = Number(usePage<{ chatPollingInterval?: number }>().props.chatPollingInterval);
+
+    return (Number.isFinite(seconds) && seconds > 0 ? seconds : 5) * 1000;
 }
 
 /**
@@ -149,7 +145,7 @@ function getPollingInterval(): number {
 export function useConversationListPolling(enabled: boolean) {
     return useChatPolling('/admin/chat', {
         enabled,
-        interval: getPollingInterval(), // Use configurable interval
+        interval: usePollingInterval(),
         onUpdate: (data: any) => {
             // This will be handled by the component
             return data;
@@ -168,7 +164,7 @@ export function useConversationMessagesPolling(
     
     return useChatPolling(endpoint, {
         enabled: enabled && !!conversationId,
-        interval: getPollingInterval(), // Use configurable interval
+        interval: usePollingInterval(),
         onUpdate: (data: any) => {
             // This will be handled by the component
             return data;
@@ -190,7 +186,7 @@ export function useFrontendChatPolling(
     
     return useChatPolling(endpoint, {
         enabled: enabled && !!conversationId && !!email,
-        interval: getPollingInterval(), // Use configurable interval
+        interval: usePollingInterval(),
         onUpdate: (data: any) => {
             // This will be handled by the component
             return data;

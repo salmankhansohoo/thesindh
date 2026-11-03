@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -145,7 +145,11 @@ export default function BackupIndex({ destinations, backupInfo, lastResult, auth
                         <Badge variant="outline" className="mt-1">{t('admin.backup.ready', 'Ready')}</Badge>
                       ) : (
                         <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
-                          {t('admin.backup.not_set_up', 'Not set up. Add to .env:')} <code>{destination.missing.join(', ')}</code>
+                          {t('admin.backup.not_set_up', 'Not set up yet. Missing:')}{' '}
+                          {destination.missing.map((key) => t(`admin.system_settings.fields.${key}`, key)).join(', ')}.{' '}
+                          <Link href={route('admin.settings.system')} className="underline">
+                            {t('admin.backup.set_up_link', 'Set it up in Integrations and system')}
+                          </Link>
                         </p>
                       )}
                     </div>

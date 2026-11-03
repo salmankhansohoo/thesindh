@@ -93,6 +93,7 @@ class AccessMatrixTest extends TestCase
         'admin/settings/audit-logs' => ['audit.view'],
         'admin/settings/login-history' => ['audit.view'],
         'admin/backup' => ['system.manage'],
+        'admin/settings/system' => ['system.manage'],
         'admin/system/updates' => ['system.manage'],
         'admin/system/updates/source' => ['system.manage'],
     ];

@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\MediaSettingsController;
 use App\Http\Controllers\Admin\PageBuilderContentController;
 use App\Http\Controllers\Admin\PermissionController;
+use App\Http\Controllers\Admin\SystemSettingsController;
 use App\Http\Controllers\Admin\SystemUpdateController;
 use App\Http\Controllers\Admin\TeamController;
 use App\Http\Controllers\Admin\TemplateController;
@@ -254,6 +255,13 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
 
         // Settings modules
         Route::prefix('settings')->name('settings.')->group(function () {
+            // Integrations and system: settings that used to need a .env edit (Super Admin; the
+            // permission is checked before the password prompt).
+            Route::middleware('permission:system.manage')->group(function () {
+                Route::get('system', [SystemSettingsController::class, 'index'])->name('system')->middleware('password.confirm');
+                Route::put('system', [SystemSettingsController::class, 'update'])->name('system.update');
+                Route::post('system/import', [SystemSettingsController::class, 'import'])->name('system.import');
+            });
             Route::get('security', [AdminSettingController::class, 'security'])->name('security');
             Route::post('security', [AdminSettingController::class, 'updateSecurity'])->name('security.update');
             Route::get('login-history', [AdminLoginHistoryController::class, 'index'])->name('login-history');
@@ -447,7 +455,6 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
             Route::post('translate-item',                     [AITranslationController::class, 'translateItem'])->name('translate-item');
             Route::post('translate-all',                      [AITranslationController::class, 'translateAll'])->name('translate-all');
             Route::get('{model_type}/{model_id}/view',        [AITranslationController::class, 'viewItem'])->name('view-item');
-            Route::post('settings',                           [AITranslationController::class, 'updateSettings'])->name('settings')->middleware('permission:settings.manage');
             Route::delete('activities',                       [AITranslationController::class, 'clearActivities'])->name('clear-activities');
         });
 

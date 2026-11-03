@@ -102,7 +102,12 @@ class ComingSoonMiddleware
         // Prefer storing expiry in global settings so admins can manage it from the UI.
         $launchDate = null;
         $expiryEnabled = filter_var(GlobalSetting::getSetting('coming_soon_expiry_enabled', false), FILTER_VALIDATE_BOOLEAN);
+        // Older sites set the date in .env (COMING_SOON_EXPIRY_DATE); the admin setting wins.
         $expiryDateSetting = GlobalSetting::getSetting('coming_soon_expiry_date', null);
+        if (! $expiryDateSetting && config('coming_soon.expiry_date')) {
+            $expiryEnabled = true;
+            $expiryDateSetting = (string) config('coming_soon.expiry_date');
+        }
 
         if ($expiryEnabled && $expiryDateSetting) {
             try {
@@ -122,33 +127,6 @@ class ComingSoonMiddleware
             } catch (\Exception $e) {
                 \Log::error('Failed to parse coming_soon_expiry_date from settings: ' . $e->getMessage(), ['value' => $expiryDateSetting]);
                 $launchDate = null;
-            }
-        } else {
-            // Fallback to .env if settings not set
-            $launchDateEnv = env('COMING_SOON_EXPIRY_DATE');
-            if ($launchDateEnv) {
-                try {
-                    // Remove quotes if present (in case .env has quotes around the value)
-                    $launchDateEnv = trim($launchDateEnv, '"\'');
-                    
-                    // Try to parse the date and convert to ISO 8601 format for JavaScript
-                    $parsedDate = \Carbon\Carbon::parse($launchDateEnv);
-                    
-                    // Ensure the date is in the future, otherwise it might cause issues
-                    if ($parsedDate->isFuture()) {
-                        $launchDate = $parsedDate->toIso8601String();
-                    } else {
-                        // If date is in the past, log a warning but still use it
-                        \Log::warning('COMING_SOON_EXPIRY_DATE is in the past: ' . $launchDateEnv);
-                        $launchDate = $parsedDate->toIso8601String();
-                    }
-                } catch (\Exception $e) {
-                    // If parsing fails, log the error
-                    \Log::error('Failed to parse COMING_SOON_EXPIRY_DATE: ' . $e->getMessage(), [
-                        'value' => $launchDateEnv
-                    ]);
-                    $launchDate = null;
-                }
             }
         }
 

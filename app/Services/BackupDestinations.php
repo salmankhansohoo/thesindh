@@ -3,12 +3,13 @@
 namespace App\Services;
 
 use App\Models\GlobalSetting;
+use App\Services\Settings\SystemSettings;
 
 /**
  * Where backups are stored: this server (Hostinger), Google Drive and S3-compatible storage.
  *
- * Credentials live in .env (config/filesystems.php); the owner chooses in Admin › Backup which of the
- * configured destinations are used. Every backup command (scheduled or started from the admin)
+ * Credentials are set in Admin › Settings › Integrations and system (SystemSettings, with .env as the
+ * fallback); the owner chooses in Admin › Backup which of the configured destinations are used. Every backup command (scheduled or started from the admin)
  * calls apply() first, so both use the same list.
  */
 class BackupDestinations
@@ -22,30 +23,22 @@ class BackupDestinations
     public const DEFAULT = 'backups';
 
     /**
-     * Every supported destination, with whether its .env settings are filled in.
+     * Every supported destination, with whether its settings are filled in (and which are missing).
      *
      * @return array<string, array{disk: string, configured: bool, missing: list<string>}>
      */
     public function all(): array
     {
+        // Settings each destination needs (Admin › Settings › Integrations and system).
         $required = [
             'backups' => [],
-            'google' => [
-                'GOOGLE_DRIVE_CLIENT_ID' => 'filesystems.disks.google.clientId',
-                'GOOGLE_DRIVE_CLIENT_SECRET' => 'filesystems.disks.google.clientSecret',
-                'GOOGLE_DRIVE_REFRESH_TOKEN' => 'filesystems.disks.google.refreshToken',
-            ],
-            's3' => [
-                'AWS_ACCESS_KEY_ID' => 'filesystems.disks.s3.key',
-                'AWS_SECRET_ACCESS_KEY' => 'filesystems.disks.s3.secret',
-                'AWS_DEFAULT_REGION' => 'filesystems.disks.s3.region',
-                'AWS_BUCKET' => 'filesystems.disks.s3.bucket',
-            ],
+            'google' => ['google_drive_client_id', 'google_drive_client_secret', 'google_drive_refresh_token'],
+            's3' => ['backup_s3_key', 'backup_s3_secret', 'backup_s3_region', 'backup_s3_bucket'],
         ];
 
         $destinations = [];
         foreach ($required as $disk => $settings) {
-            $missing = array_keys(array_filter($settings, fn (string $key) => blank(config($key))));
+            $missing = array_values(array_filter($settings, fn (string $key) => blank(config(SystemSettings::FIELDS[$key]['config']))));
             $destinations[$disk] = ['disk' => $disk, 'configured' => $missing === [], 'missing' => $missing];
         }
 

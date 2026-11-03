@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Settings\SystemSettings;
 use App\Models\ContentType;
 use App\Models\GlobalSetting;
 use App\Services\BackupDestinations;
@@ -49,6 +50,10 @@ class AppServiceProvider extends ServiceProvider
         if ($this->shouldProhibitDestructiveDatabaseCommands()) {
             DB::prohibitDestructiveCommands();
         }
+
+        // Backup destinations, media protection, AI defaults and chat polling saved in
+        // Admin › Settings › Integrations and system override their .env values.
+        SystemSettings::apply();
 
         // URL::forceScheme('https');
         // No custom cloud storage drivers to register if not using external packages.

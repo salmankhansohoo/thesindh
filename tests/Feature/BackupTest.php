@@ -40,7 +40,7 @@ class BackupTest extends TestCase
 
         expect($destinations->all()['backups']['configured'])->toBeTrue()
             ->and($destinations->all()['google']['configured'])->toBeFalse()
-            ->and($destinations->all()['google']['missing'])->toContain('GOOGLE_DRIVE_CLIENT_ID')
+            ->and($destinations->all()['google']['missing'])->toContain('google_drive_client_id')
             ->and($destinations->enabled())->toBe(['backups']);
 
         // A destination that isn't set up is ignored even if it was chosen earlier.

@@ -43,7 +43,7 @@ class AdminAuthorizationTest extends TestCase
 
         $this->actingAs($editor)->get('/admin/language-files')->assertForbidden();
         $this->actingAs($editor)->post('/admin/language-files/sync-keys', [])->assertForbidden();
-        $this->actingAs($editor)->post('/admin/ai-translations/settings', [])->assertForbidden();
+        $this->actingAs($editor)->get('/admin/settings/system')->assertForbidden();
         $this->actingAs($editor)->get('/admin/chat')->assertForbidden();
         $this->actingAs($editor)->get('/admin/cms-roles')->assertForbidden();
         $this->actingAs($editor)->get('/admin/media-settings')->assertForbidden();
