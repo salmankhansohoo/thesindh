@@ -32,11 +32,11 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
 | 1. Reliability | 58 | 2 | 2 | 62 | 97% |
 | 2. Roles and permissions 2.0 | 25 | 0 | 0 | 25 | 100% |
-| 3. Content model, revisions, workflow | 3 | 16 | 0 | 19 | 16% |
+| 3. Content model, revisions, workflow | 4 | 15 | 0 | 19 | 21% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **127** | **31** | **4** | **162** | **80%** |
+| **All** | **128** | **30** | **4** | **162** | **81%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -364,10 +364,10 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 3.1.1 | `entries`, `entry_localizations` (every language, the base one included), `entry_revisions` | D-01, L-03, SEO-02 | ✅ Done | this commit | entries (status, dates, lock, language-neutral data, legacy_id), entry_localizations (one per language incl. the base: slug unique per type and language, title, data, seo, search_text, status) and entry_revisions (full snapshot per save). Run locally on MySQL |
-| 3.1.2 | `terms` and `entry_terms` for categories and tags, with real foreign keys | M-08 | ✅ Done | this commit | terms (category or tag, per type or global, base name plus translations, parent, legacy_id) and entry_terms with cascading foreign keys |
-| 3.1.3 | Workflow tables (`entry_transitions`, editorial `entry_comments`, `entry_assignments`) and `media_usages` | L-04, M-14 | ✅ Done | this commit | entry_transitions, editorial entry_comments, entry_assignments (author, reviewer, translator per language) and media_usages |
-| 3.1.4 | Eloquent models with scopes (`ofType`, `publiclyVisible`, `visibleTo`), casts and auditing | S-04 | ⬜ To do | | |
+| 3.1.1 | `entries`, `entry_localizations` (every language, the base one included), `entry_revisions` | D-01, L-03, SEO-02 | ✅ Done | `3887db8a` | entries (status, dates, lock, language-neutral data, legacy_id), entry_localizations (one per language incl. the base: slug unique per type and language, title, data, seo, search_text, status) and entry_revisions (full snapshot per save). Run locally on MySQL |
+| 3.1.2 | `terms` and `entry_terms` for categories and tags, with real foreign keys | M-08 | ✅ Done | `3887db8a` | terms (category or tag, per type or global, base name plus translations, parent, legacy_id) and entry_terms with cascading foreign keys |
+| 3.1.3 | Workflow tables (`entry_transitions`, editorial `entry_comments`, `entry_assignments`) and `media_usages` | L-04, M-14 | ✅ Done | `3887db8a` | entry_transitions, editorial entry_comments, entry_assignments (author, reviewer, translator per language) and media_usages |
+| 3.1.4 | Eloquent models with scopes (`ofType`, `publiclyVisible`, `visibleTo`), casts and auditing | S-04 | ✅ Done | this commit | Entry (statuses, uuid, auditing of metadata only, ofType, publiclyVisible with the hidden-author rule, visibleTo by allocation, ownership and assignment, lock check), EntryLocalization, EntryRevision, Term (forType, nameIn), EntryTransition, EntryComment, EntryAssignment, MediaUsage; EntryModelTest |
 
 ### 3.2 Services
 
@@ -448,6 +448,7 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 | Date | Change |
 |---|---|
+| 4 Nov 2026 | 3.1.4: models and scopes for the shared entries. |
 | 4 Nov 2026 | Phase 3 split into 19 steps; 3.1.1–3.1.3: new tables for entries, terms, workflow and media usage. |
 | 4 Nov 2026 | Owner request: settings that needed a .env edit are managed in the database (Settings › Integrations and system). |
 | 4 Nov 2026 | Milestone 2.6: access-matrix, escalation and no-hard-coded-checks tests; Phase 2 complete (assets rebuilt in 880a9559). |
