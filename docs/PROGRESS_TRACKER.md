@@ -32,11 +32,11 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
 | 1. Reliability | 58 | 2 | 2 | 62 | 97% |
 | 2. Roles and permissions 2.0 | 25 | 0 | 0 | 25 | 100% |
-| 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
+| 3. Content model, revisions, workflow | 3 | 16 | 0 | 19 | 16% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **124** | **22** | **4** | **150** | **85%** |
+| **All** | **127** | **31** | **4** | **162** | **80%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -358,15 +358,61 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 ## Phase 3: Content model, revisions and workflow
 
-| Step | What | Status | Notes |
-|---|---|---|---|
-| 3.1 | New tables and models | ⬜ To do | Decision F1: shared entries |
-| 3.2 | Entry, publishing, revision, localisation and schema services | ⬜ To do | |
-| 3.3 | Migration command and 301 map | ⬜ To do | |
-| 3.4 | Admin adapter, workflow actions, revisions panel | ⬜ To do | |
-| 3.5 | Public adapter (unified resolver, presenter) | ⬜ To do | |
-| 3.6 | Soak period and legacy table archive | ⬜ To do | |
-| 3.7 | Retire dead modules | ⬜ To do | Decision F7: page builder, templates, dev pages; Teams and Chat stay |
+Decision F1: every content type's entries move from their own `content_{type}` table into shared tables (`entries` plus one `entry_localizations` row per language), so field changes never alter the database schema again. Plan: `docs/audit/DATABASE_AND_ARCHITECTURE_PLAN.md` §3–§6. The old tables keep working behind a switch (`cms.storage`) until the new path is verified. Locally every type has 0 entries (3 Nov).
+
+### 3.1 New tables and models
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 3.1.1 | `entries`, `entry_localizations` (every language, the base one included), `entry_revisions` | D-01, L-03, SEO-02 | ✅ Done | this commit | entries (status, dates, lock, language-neutral data, legacy_id), entry_localizations (one per language incl. the base: slug unique per type and language, title, data, seo, search_text, status) and entry_revisions (full snapshot per save). Run locally on MySQL |
+| 3.1.2 | `terms` and `entry_terms` for categories and tags, with real foreign keys | M-08 | ✅ Done | this commit | terms (category or tag, per type or global, base name plus translations, parent, legacy_id) and entry_terms with cascading foreign keys |
+| 3.1.3 | Workflow tables (`entry_transitions`, editorial `entry_comments`, `entry_assignments`) and `media_usages` | L-04, M-14 | ✅ Done | this commit | entry_transitions, editorial entry_comments, entry_assignments (author, reviewer, translator per language) and media_usages |
+| 3.1.4 | Eloquent models with scopes (`ofType`, `publiclyVisible`, `visibleTo`), casts and auditing | S-04 | ⬜ To do | | |
+
+### 3.2 Services
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 3.2.1 | `EntryService` (create, update, duplicate, delete, restore) with validation built from the field schema | D-04 | ⬜ To do | | |
+| 3.2.2 | `PublishingService` on entries: statuses, scheduling, `entries:publish-scheduled` | L-01 | ⬜ To do | | |
+| 3.2.3 | `RevisionService`: a revision per save, restore as a new revision, field-level compare, autosave pruning | L-03 | ⬜ To do | | |
+| 3.2.4 | `LocalizationService`: per-language slug, title, fields and status | SEO-02 | ⬜ To do | | |
+| 3.2.5 | `SchemaService`: field changes as data changes (no DDL), `MediaUsageService` | D-01, D-02, M-14 | ⬜ To do | | |
+
+### 3.3 Moving the data
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 3.3.1 | `cms:migrate-entries` (dry run, report, idempotent): rows, translations, categories and tags, comments, first revision | | ⬜ To do | | |
+| 3.3.2 | Verification report and 301 map from old URLs | | ⬜ To do | | |
+
+### 3.4 Admin on the new model
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 3.4.1 | Storage switch `cms.storage` and the content manager reading and writing through `EntryService` | | ⬜ To do | | |
+| 3.4.2 | Workflow actions (submit, request changes, approve, schedule, publish, archive) with a transition log | L-04 | ⬜ To do | | |
+| 3.4.3 | Revisions panel: list, compare, restore | L-03 | ⬜ To do | | |
+
+### 3.5 Public site on the new model
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 3.5.1 | One entry resolver route and a batched presenter on `entries` | S-04, M-19 | ⬜ To do | | |
+| 3.5.2 | Listings, categories, tags, comments, sitemap, search and the content API on `entries` | | ⬜ To do | | |
+
+### 3.6 Switch over and archive
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 3.6.1 | New storage becomes the default; soak period (at least 2 weeks on the live site) | | ⬜ To do | | Needs the owner's sign-off after the soak |
+| 3.6.2 | Old `content_*` tables renamed `legacy_content_*`; old code paths removed | | ⬜ To do | | Retention period before the final drop: owner decision |
+
+### 3.7 Retire dead modules
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 3.7.1 | Remove the page builder, templates and dev pages; Teams and Chat stay | F7 | ⬜ To do | | |
 
 ## Phase 4: Editor, author experience and media
 
@@ -402,6 +448,7 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Date | Change |
 |---|---|
+| 4 Nov 2026 | Phase 3 split into 19 steps; 3.1.1–3.1.3: new tables for entries, terms, workflow and media usage. |
 | 4 Nov 2026 | Owner request: settings that needed a .env edit are managed in the database (Settings › Integrations and system). |
 | 4 Nov 2026 | Milestone 2.6: access-matrix, escalation and no-hard-coded-checks tests; Phase 2 complete (assets rebuilt in 880a9559). |
 | 4 Nov 2026 | Milestone 2.5: access administration screens (role matrix, content-type allocation, user exceptions, effective-access preview, change log, approve as Contributor, read-only permissions, shared can map). |
