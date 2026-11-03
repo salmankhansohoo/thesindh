@@ -31,20 +31,20 @@ One place to see what is finished, what is next and what is waiting on someone. 
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
 | 1. Reliability | 57 | 2 | 2 | 61 | 97% |
-| 2. Roles and permissions 2.0 | 22 | 3 | 0 | 25 | 88% |
+| 2. Roles and permissions 2.0 | 25 | 0 | 0 | 25 | 100% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **120** | **25** | **4** | **149** | **83%** |
+| **All** | **123** | **22** | **4** | **149** | **85%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
 ## Now and next
 
-- **Just finished:** Phases 0 and 1 (all but the owner actions A1 and A5)
-- **Now:** Phase 2, roles and permissions 2.0: screens done (2.5), tests and checks next (2.6)
-- **Then:** Phase 3, content model, revisions and workflow
+- **Just finished:** Phases 0, 1 and 2 (all but the owner actions A1, A5 and A9)
+- **Now:** Phase 3, content model, revisions and workflow
+- **Then:** Phase 4, editor, author experience and media
 
 ## Where the work is
 
@@ -53,8 +53,8 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 277 passed, 0 failed |
-| Frontend assets (`public/build`) | Rebuilt on the branch (`034f00af`); to rebuild after 2.5 (new role and user screens) |
+| Test suite | 285 passed, 0 failed |
+| Frontend assets (`public/build`) | Rebuilt on the branch (`880a9559`, includes the 2.5 screens); rebuild after later frontend changes |
 
 ## Waiting on the owner
 
@@ -346,9 +346,9 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 2.6.1 | Access-matrix test: every role × every admin route × action | Plan §10.7 | ⬜ To do | | |
-| 2.6.2 | Escalation tests (grant only what you hold, rank, Super Admin protection, no self-escalation) | Plan §7 | ⬜ To do | | |
-| 2.6.3 | CI check: no `id === 1`, role-name or `LIKE` checks | Plan §10 | ⬜ To do | | |
+| 2.6.1 | Access-matrix test: every role × every admin route × action | Plan §10.7 | ✅ Done | `47b99985` | AccessMatrixTest: 12 roles plus no-role against 63 admin pages with a written rule each; found and fixed two dead API routes (500), a MySQL-only stats query and the password prompt shown before the permission check on database updates |
+| 2.6.2 | Escalation tests (grant only what you hold, rank, Super Admin protection, no self-escalation) | Plan §7 | ✅ Done | `969e96d2` | EscalationTest: grant only what you hold, matrix permissions only, no self-escalation, Super Admin role only by Super Admins, last Super Admin kept, content-type limits; found and fixed a change-log crash |
+| 2.6.3 | CI check: no `id === 1`, role-name or `LIKE` checks | Plan §10 | ✅ Done | `e260271d` | NoHardcodedAccessChecksTest (runs in CI with the PHP tests) fails on id 1, role-name and LIKE checks; users list, dashboard, audit log and login history moved to slugs and a server-side can_manage flag |
 
 ## Phase 3: Content model, revisions and workflow
 
@@ -396,6 +396,7 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Date | Change |
 |---|---|
+| 4 Nov 2026 | Milestone 2.6: access-matrix, escalation and no-hard-coded-checks tests; Phase 2 complete (assets rebuilt in 880a9559). |
 | 4 Nov 2026 | Milestone 2.5: access administration screens (role matrix, content-type allocation, user exceptions, effective-access preview, change log, approve as Contributor, read-only permissions, shared can map). |
 | 4 Nov 2026 | Milestone 2.4 done in code: roles on the new permissions, one role per person. |
 | 2 Nov 2026 | Milestone 2.3 done: module allocation. |
