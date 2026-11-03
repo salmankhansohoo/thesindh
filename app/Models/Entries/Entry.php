@@ -123,12 +123,13 @@ class Entry extends Model implements Auditable
     }
 
     /**
-     * What the public may see (the rule PublicEntryVisibility applies to the old tables): published,
-     * not trashed, its date has arrived, and its author's content isn't hidden.
+     * What the public may see (the rule PublicEntryVisibility applies to the old tables): published
+     * or scheduled, not trashed, its date has arrived, and its author's content isn't hidden.
      */
     public function scopePubliclyVisible(Builder $query): Builder
     {
-        $query->where('entries.status', 'published')
+        // A scheduled entry is public once its date arrives, even before its status catches up.
+        $query->whereIn('entries.status', ['published', 'scheduled'])
             ->where(fn (Builder $date) => $date->whereNull('entries.published_at')->orWhere('entries.published_at', '<=', now()));
 
         app(UserContentVisibilityService::class)->applyPublicAuthorFilter($query->getQuery(), 'entries', 'author_id');
@@ -161,7 +162,7 @@ class Entry extends Model implements Auditable
 
     public function isPubliclyVisible(): bool
     {
-        return $this->status === 'published'
+        return in_array($this->status, ['published', 'scheduled'], true)
             && ! $this->trashed()
             && ($this->published_at === null || $this->published_at->isPast())
             && ! app(UserContentVisibilityService::class)->shouldHideAuthorContent($this->author_id);

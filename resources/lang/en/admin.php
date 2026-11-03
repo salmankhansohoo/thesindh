@@ -531,4 +531,13 @@ return [
             'chat_polling_interval' => 'Seconds between chat checks',
         ],
     ],
+    'entries' => [
+        'invalid_transition' => 'An entry cannot go from :from to :to.',
+        'published_on_schedule' => 'Published on its scheduled date.',
+        'restored_revision' => 'Restored revision :number.',
+        'unknown_locale' => 'The language :locale is not active on the site.',
+        'invalid_status' => 'Unknown status.',
+        'copy_title' => ':title (copy)',
+        'copied_from' => 'Copied from entry :id.',
+    ],
 ];

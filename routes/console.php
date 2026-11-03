@@ -29,6 +29,9 @@ Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')
     ->withoutOverlapping(5)
     ->runInBackground();
 
+// Scheduled entries become visible on their date anyway; this keeps their status accurate.
+Schedule::command('entries:publish-scheduled')->everyFiveMinutes()->withoutOverlapping();
+
 // Housekeeping: expired password-reset tokens, and failed jobs older than 30 days.
 Schedule::command('auth:clear-resets')->daily();
 Schedule::command('queue:prune-failed --hours=720')->daily();

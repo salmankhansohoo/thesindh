@@ -531,4 +531,13 @@ return [
             'chat_polling_interval' => 'الثواني بين فحوص الدردشة',
         ],
     ],
+    'entries' => [
+        'invalid_transition' => 'لا يمكن نقل العنصر من :from إلى :to.',
+        'published_on_schedule' => 'نُشر في موعده المجدول.',
+        'restored_revision' => 'استُعيدت النسخة :number.',
+        'unknown_locale' => 'اللغة :locale غير مفعّلة على الموقع.',
+        'invalid_status' => 'حالة غير معروفة.',
+        'copy_title' => ':title (نسخة)',
+        'copied_from' => 'نُسخ من العنصر :id.',
+    ],
 ];

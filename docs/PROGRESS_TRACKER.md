@@ -32,11 +32,11 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
 | 1. Reliability | 58 | 2 | 2 | 62 | 97% |
 | 2. Roles and permissions 2.0 | 25 | 0 | 0 | 25 | 100% |
-| 3. Content model, revisions, workflow | 4 | 15 | 0 | 19 | 21% |
+| 3. Content model, revisions, workflow | 9 | 10 | 0 | 19 | 47% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **128** | **30** | **4** | **162** | **81%** |
+| **All** | **133** | **25** | **4** | **162** | **84%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -367,17 +367,17 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 | 3.1.1 | `entries`, `entry_localizations` (every language, the base one included), `entry_revisions` | D-01, L-03, SEO-02 | ✅ Done | `3887db8a` | entries (status, dates, lock, language-neutral data, legacy_id), entry_localizations (one per language incl. the base: slug unique per type and language, title, data, seo, search_text, status) and entry_revisions (full snapshot per save). Run locally on MySQL |
 | 3.1.2 | `terms` and `entry_terms` for categories and tags, with real foreign keys | M-08 | ✅ Done | `3887db8a` | terms (category or tag, per type or global, base name plus translations, parent, legacy_id) and entry_terms with cascading foreign keys |
 | 3.1.3 | Workflow tables (`entry_transitions`, editorial `entry_comments`, `entry_assignments`) and `media_usages` | L-04, M-14 | ✅ Done | `3887db8a` | entry_transitions, editorial entry_comments, entry_assignments (author, reviewer, translator per language) and media_usages |
-| 3.1.4 | Eloquent models with scopes (`ofType`, `publiclyVisible`, `visibleTo`), casts and auditing | S-04 | ✅ Done | this commit | Entry (statuses, uuid, auditing of metadata only, ofType, publiclyVisible with the hidden-author rule, visibleTo by allocation, ownership and assignment, lock check), EntryLocalization, EntryRevision, Term (forType, nameIn), EntryTransition, EntryComment, EntryAssignment, MediaUsage; EntryModelTest |
+| 3.1.4 | Eloquent models with scopes (`ofType`, `publiclyVisible`, `visibleTo`), casts and auditing | S-04 | ✅ Done | `ffcdb335` | Entry (statuses, uuid, auditing of metadata only, ofType, publiclyVisible with the hidden-author rule, visibleTo by allocation, ownership and assignment, lock check), EntryLocalization, EntryRevision, Term (forType, nameIn), EntryTransition, EntryComment, EntryAssignment, MediaUsage; EntryModelTest |
 
 ### 3.2 Services
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 3.2.1 | `EntryService` (create, update, duplicate, delete, restore) with validation built from the field schema | D-04 | ⬜ To do | | |
-| 3.2.2 | `PublishingService` on entries: statuses, scheduling, `entries:publish-scheduled` | L-01 | ⬜ To do | | |
-| 3.2.3 | `RevisionService`: a revision per save, restore as a new revision, field-level compare, autosave pruning | L-03 | ⬜ To do | | |
-| 3.2.4 | `LocalizationService`: per-language slug, title, fields and status | SEO-02 | ⬜ To do | | |
-| 3.2.5 | `SchemaService`: field changes as data changes (no DDL), `MediaUsageService` | D-01, D-02, M-14 | ⬜ To do | | |
+| 3.2.1 | `EntryService` (create, update, duplicate, delete, restore) with validation built from the field schema | D-04 | ✅ Done | this commit | EntryService: create, update per language (shared fields only in the base language), duplicate (all languages and terms), delete, restore, delete for good; one transaction each; validation from content_type_fields (required in the base language only; unique checked in JSON); categories and tags limited to the type's terms |
+| 3.2.2 | `PublishingService` on entries: statuses, scheduling, `entries:publish-scheduled` | L-01 | ✅ Done | this commit | PublishingService: workflow of allowed status moves, every move logged with actor and comment; dates as before (first_published_at once, published_at kept); future date = scheduled, visible on its date even before entries:publish-scheduled (every 5 minutes) updates it; without publishing rights publish becomes submitted |
+| 3.2.3 | `RevisionService`: a revision per save, restore as a new revision, field-level compare, autosave pruning | L-03 | ✅ Done | this commit | RevisionService: full snapshot per save, restore writes a new revision, field-level compare per language, last 5 autosaves kept |
+| 3.2.4 | `LocalizationService`: per-language slug, title, fields and status | SEO-02 | ✅ Done | this commit | LocalizationService: per-language title, slug (Unicode, NFC, unique per type and language), fields, SEO, search text, translator and per-language review status |
+| 3.2.5 | `SchemaService`: field changes as data changes (no DDL), `MediaUsageService` | D-01, D-02, M-14 | ✅ Done | this commit | SchemaService: rename a field key, remove (only with purge), convert type with a dry run listing failures; MediaUsageService: media, image and gallery fields and images in rich text, per language |
 
 ### 3.3 Moving the data
 
@@ -448,6 +448,7 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 | Date | Change |
 |---|---|
+| 4 Nov 2026 | 3.2: entry services (create, publish, revise, translate, field changes, media usage); 7 tests. |
 | 4 Nov 2026 | 3.1.4: models and scopes for the shared entries. |
 | 4 Nov 2026 | Phase 3 split into 19 steps; 3.1.1–3.1.3: new tables for entries, terms, workflow and media usage. |
 | 4 Nov 2026 | Owner request: settings that needed a .env edit are managed in the database (Settings › Integrations and system). |

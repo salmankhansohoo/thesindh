@@ -531,4 +531,13 @@ return [
             'chat_polling_interval' => 'چیٹ کی جانچ کے درمیان سیکنڈ',
         ],
     ],
+    'entries' => [
+        'invalid_transition' => 'اندراج :from سے :to میں نہیں جا سکتا۔',
+        'published_on_schedule' => 'اپنی طے شدہ تاریخ پر شائع ہوا۔',
+        'restored_revision' => 'نسخہ :number بحال کیا گیا۔',
+        'unknown_locale' => 'زبان :locale سائٹ پر فعال نہیں۔',
+        'invalid_status' => 'نامعلوم حالت۔',
+        'copy_title' => ':title (نقل)',
+        'copied_from' => 'اندراج :id سے نقل کیا گیا۔',
+    ],
 ];

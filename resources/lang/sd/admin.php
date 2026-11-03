@@ -469,4 +469,13 @@ return [
             'chat_polling_interval' => 'چيٽ جي جانچ جي وچ ۾ سيڪنڊ',
         ],
     ],
+    'entries' => [
+        'invalid_transition' => 'داخلا :from کان :to ۾ نٿي وڃي سگهي.',
+        'published_on_schedule' => 'پنهنجي مقرر تاريخ تي شايع ٿي.',
+        'restored_revision' => 'نسخو :number بحال ڪيو ويو.',
+        'unknown_locale' => 'ٻولي :locale سائيٽ تي سرگرم ناهي.',
+        'invalid_status' => 'اڻڄاتل حالت.',
+        'copy_title' => ':title (نقل)',
+        'copied_from' => 'داخلا :id مان نقل ڪيو ويو.',
+    ],
 ];

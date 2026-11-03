@@ -31,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
         // One per request, so each user's permissions are read once (see AccessService).
         $this->app->singleton(\App\Services\Access\AccessService::class);
 
+        // The site's languages, read once per request (shared entries).
+        $this->app->scoped(\App\Services\Entries\Locales::class);
+
         // Register the TranslationService as a singleton
         $this->app->singleton(TranslationService::class, function ($app) {
             return new TranslationService();
