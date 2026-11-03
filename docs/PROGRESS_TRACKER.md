@@ -42,9 +42,9 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 ## Now and next
 
-- **Just finished:** Phases 0, 1 and 2 (all but the owner actions A1, A5 and A9)
-- **Now:** Phase 3, content model, revisions and workflow
-- **Then:** Phase 4, editor, author experience and media
+- **Just finished:** Phases 0–3 (all but owner actions: A1, A5, A9, and the Phase 3 live switch-over A10, A11)
+- **Now:** Phase 4, editor, author experience and media
+- **Then:** Phase 5, multilingual, SEO and search
 
 ## Where the work is
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 290 passed, 0 failed |
+| Test suite | 337 passed, 0 failed |
 | Frontend assets (`public/build`) | Rebuilt on the branch with every frontend change so far (see the latest "Rebuild frontend assets" commit) |
 
 ## Waiting on the owner
