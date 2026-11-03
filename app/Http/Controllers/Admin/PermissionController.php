@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\CmsRole;
 use App\Models\Permission;
+use App\Services\Access\PermissionRegistry;
 use App\Traits\HasPermissionChecking;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class PermissionController extends Controller
@@ -16,70 +17,34 @@ class PermissionController extends Controller
     protected string $permissionResourceName = 'permissions';
 
     /**
-     * Display a listing of the resource.
+     * The permissions the CMS checks, by module, and which roles hold each. Permissions come from
+     * code (PermissionRegistry), so this screen is a reference: roles are changed on the role screens.
      */
     public function index()
     {
         $this->checkPermission(['view-permissions']);
 
-        $permissions = Permission::with('roles')
-            ->withCount(['roles', 'users'])
-            ->orderBy('group')
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->paginate(50);
-
-        $groups = Permission::getGroups();
-
-        return Inertia::render('Admin/Permissions/Index', [
-            'permissions' => $permissions,
-            'groups' => $groups,
-        ]);
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        $this->checkPermission(['create-permissions']);
-
-        $groups = Permission::getGroups();
-
-        return Inertia::render('Admin/Permissions/Create', [
-            'groups' => $groups,
-        ]);
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        $this->checkPermission(['create-permissions']);
-
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string|max:1000',
-            'group' => 'nullable|string|max:100',
-            'is_active' => 'boolean',
-            'sort_order' => 'nullable|integer|min:0',
-        ]);
-
-        $validated['slug'] = Str::slug($validated['name']);
-
-        // Check if slug already exists
-        $counter = 1;
-        $originalSlug = $validated['slug'];
-        while (Permission::where('slug', $validated['slug'])->exists()) {
-            $validated['slug'] = $originalSlug . '-' . $counter;
-            $counter++;
+        $ids = Permission::whereIn('slug', PermissionRegistry::all())->pluck('id', 'slug');
+        $holders = [];
+        foreach (CmsRole::with('permissions:id,slug')->orderBy('level')->get() as $role) {
+            foreach (PermissionRegistry::normalise($role->permissions->pluck('slug')) as $slug) {
+                $holders[$slug][] = $role->name;
+            }
         }
 
-        Permission::create($validated);
+        $modules = collect(PermissionRegistry::matrix()['modules'])->map(fn (array $module) => [
+            'key' => $module['key'],
+            'label' => $module['label'],
+            'permissions' => collect($module['actions'])->map(function (string $action) use ($module, $ids, $holders) {
+                $slug = "{$module['key']}.{$action}";
 
-        return redirect()->route('admin.permissions.index')
-            ->with('success', 'Permission created successfully.');
+                return ['id' => $ids[$slug] ?? null, 'slug' => $slug, 'label' => PermissionRegistry::ACTION_LABELS[$action] ?? $action, 'roles' => $holders[$slug] ?? []];
+            })->all(),
+        ])->all();
+
+        return Inertia::render('Admin/Permissions/Index', [
+            'modules' => $modules,
+        ]);
     }
 
     /**
@@ -94,73 +59,6 @@ class PermissionController extends Controller
         return Inertia::render('Admin/Permissions/Show', [
             'permission' => $permission,
         ]);
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Permission $permission)
-    {
-        $this->checkPermission(['edit-permissions']);
-
-        $groups = Permission::getGroups();
-
-        return Inertia::render('Admin/Permissions/Edit', [
-            'permission' => $permission,
-            'groups' => $groups,
-        ]);
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Permission $permission)
-    {
-        $this->checkPermission(['edit-permissions']);
-
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string|max:1000',
-            'group' => 'nullable|string|max:100',
-            'is_active' => 'boolean',
-            'sort_order' => 'nullable|integer|min:0',
-        ]);
-
-        $validated['slug'] = Str::slug($validated['name']);
-
-        // Check if slug already exists (excluding current permission)
-        $counter = 1;
-        $originalSlug = $validated['slug'];
-        while (Permission::where('slug', $validated['slug'])
-            ->where('id', '!=', $permission->id)
-            ->exists()) {
-            $validated['slug'] = $originalSlug . '-' . $counter;
-            $counter++;
-        }
-
-        $permission->update($validated);
-
-        return redirect()->route('admin.permissions.index')
-            ->with('success', 'Permission updated successfully.');
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Permission $permission)
-    {
-        $this->checkPermission(['delete-permissions']);
-
-        // Prevent deletion of permissions that are assigned to roles or users
-        if ($permission->roles()->count() > 0 || $permission->users()->count() > 0) {
-            return redirect()->route('admin.permissions.index')
-                ->with('error', 'Cannot delete permission that is assigned to roles or users.');
-        }
-
-        $permission->delete();
-
-        return redirect()->route('admin.permissions.index')
-            ->with('success', 'Permission deleted successfully.');
     }
 
     /**
@@ -194,26 +92,5 @@ class PermissionController extends Controller
         }
 
         return response()->json($permissions);
-    }
-
-    /**
-     * Bulk update permissions order.
-     */
-    public function updateOrder(Request $request)
-    {
-        $this->checkPermission(['edit-permissions']);
-
-        $validated = $request->validate([
-            'permissions' => 'required|array',
-            'permissions.*.id' => 'required|integer|exists:permissions,id',
-            'permissions.*.sort_order' => 'required|integer|min:0',
-        ]);
-
-        foreach ($validated['permissions'] as $permissionData) {
-            Permission::where('id', $permissionData['id'])
-                ->update(['sort_order' => $permissionData['sort_order']]);
-        }
-
-        return response()->json(['message' => 'Permission order updated successfully.']);
     }
 }

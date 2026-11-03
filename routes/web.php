@@ -376,6 +376,8 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         Route::post('users/{user}/grant-permission', [UserController::class, 'grantPermission'])->name('users.grantPermission');
         Route::delete('users/{user}/revoke-permission', [UserController::class, 'revokePermission'])->name('users.revokePermission');
         Route::post('users/{user}/deny-permission', [UserController::class, 'denyPermission'])->name('users.denyPermission');
+        Route::post('users/{user}/content-types', [UserController::class, 'allocateContentType'])->name('users.allocateContentType');
+        Route::delete('users/{user}/content-types/{allocation}', [UserController::class, 'removeContentTypeAllocation'])->name('users.removeContentTypeAllocation');
 
         // Role Management routes
         Route::resource('roles', CmsRoleController::class)
@@ -386,9 +388,9 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         Route::get('api/roles', [CmsRoleController::class, 'getRoles'])->name('api.roles')->middleware('permission:roles.view|roles.manage|users.view|users.manage');
 
         // Permission Management routes
-        Route::resource('permissions', PermissionController::class);
+        // Permissions come from code (PermissionRegistry): this is a read-only reference.
+        Route::resource('permissions', PermissionController::class)->only(['index', 'show']);
         Route::get('api/permissions', [PermissionController::class, 'getPermissions'])->name('api.permissions');
-        Route::put('permissions/update-order', [PermissionController::class, 'updateOrder'])->name('permissions.updateOrder');
 
         // Team Management routes
         Route::resource('teams', TeamController::class);

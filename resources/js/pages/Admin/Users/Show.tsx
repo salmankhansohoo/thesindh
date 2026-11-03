@@ -14,6 +14,10 @@ import { toast } from 'sonner';
 import { type BreadcrumbItem, type User as AuthUser } from '@/types';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { motion } from 'framer-motion';
+import { AccessChangeLog } from '@/components/access/access-change-log';
+import { EffectiveAccess } from '@/components/access/effective-access';
+import { UserContentTypeExceptions } from '@/components/access/user-content-type-exceptions';
+import type { UserAccessProps } from '@/components/access/types';
 
 interface Role {
   id: number;
@@ -52,7 +56,7 @@ interface UserPermission {
   permission: Permission;
   team_id: number | null;
   team?: Team;
-  type: 'grant' | 'deny';
+  granted: boolean;
   expires_at: string | null;
   created_at: string;
 }
@@ -74,6 +78,7 @@ interface Props {
   available_roles: Role[];
   available_permissions: Permission[];
   available_teams: Team[];
+  access: UserAccessProps;
   auth: { user: AuthUser };
   flash?: {
     success?: string;
@@ -81,7 +86,7 @@ interface Props {
   };
 }
 
-export default function UsersShow({ user, available_roles, available_permissions, available_teams, auth, flash }: Props) {
+export default function UsersShow({ user, available_roles, available_permissions, available_teams, access, auth, flash }: Props) {
   const { t } = useTranslation();
   const [showAssignRole, setShowAssignRole] = useState(false);
   const [showGrantPermission, setShowGrantPermission] = useState(false);
@@ -277,15 +282,18 @@ export default function UsersShow({ user, available_roles, available_permissions
                       <Shield className="h-5 w-5" />
                       <span>{t('roles', 'Roles')} ({user.user_roles.length})</span>
                     </CardTitle>
-                    <Button
+                    {access.can_manage && <Button
                       size="sm"
                       onClick={() => setShowAssignRole(!showAssignRole)}
                       className="rounded-full shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
                     >
                       <Plus className="h-4 w-4 mr-2" />
                       {t('assign_role', 'Assign Role')}
-                    </Button>
+                    </Button>}
                   </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t('admin.access.one_role_hint', 'A person has one role. Choosing another (without a team) replaces it.')}
+                  </p>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {/* Assign Role Form */}
@@ -397,14 +405,15 @@ export default function UsersShow({ user, available_roles, available_permissions
                             </p>
                           )}
                         </div>
-                        <Button
+                        {access.can_manage && <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => handleRemoveRole(userRole.id)}
                           className="text-destructive hover:text-destructive rounded-full cursor-pointer"
+                          aria-label={t('remove_role', 'Remove role')}
                         >
                           <X className="h-4 w-4" />
-                        </Button>
+                        </Button>}
                       </motion.div>
                     ))}
 
@@ -421,17 +430,20 @@ export default function UsersShow({ user, available_roles, available_permissions
                   <div className="flex items-center justify-between">
                     <CardTitle className="flex items-center space-x-2 text-lg">
                       <Users className="h-5 w-5" />
-                      <span>{t('direct_permissions', 'Direct Permissions')} ({user.user_permissions.length})</span>
+                      <span>{t('admin.access.permission_exceptions', 'Permission exceptions')} ({user.user_permissions.length})</span>
                     </CardTitle>
-                    <Button
+                    {access.can_manage && <Button
                       size="sm"
                       onClick={() => setShowGrantPermission(!showGrantPermission)}
                       className="rounded-full shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
                     >
                       <Plus className="h-4 w-4 mr-2" />
-                      {t('grant_permission', 'Grant Permission')}
-                    </Button>
+                      {t('admin.access.add_exception', 'Add exception')}
+                    </Button>}
                   </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t('admin.access.permission_exceptions_hint', 'Give or take away one permission for this person only, optionally until a date.')}
+                  </p>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {/* Grant Permission Form */}
@@ -536,7 +548,7 @@ export default function UsersShow({ user, available_roles, available_permissions
                       >
                         <div>
                           <div className="flex items-center space-x-2">
-                            {userPermission.type === 'grant' ? (
+                            {userPermission.granted ? (
                               <CheckCircle className="h-4 w-4 text-green-500" />
                             ) : (
                               <XCircle className="h-4 w-4 text-red-500" />
@@ -544,8 +556,8 @@ export default function UsersShow({ user, available_roles, available_permissions
                             <span className="text-xs font-medium">
                               {userPermission.permission.name}
                             </span>
-                            <Badge variant={userPermission.type === 'grant' ? 'default' : 'destructive'} className="text-xs px-2 py-1 rounded-full">
-                              {t(userPermission.type, userPermission.type)}
+                            <Badge variant={userPermission.granted ? 'default' : 'destructive'} className="text-xs px-2 py-1 rounded-full">
+                              {userPermission.granted ? t('grant', 'Grant') : t('deny', 'Deny')}
                             </Badge>
                             {userPermission.team && (
                               <Badge variant="outline" className="text-xs px-2 py-1 rounded-full">
@@ -564,21 +576,56 @@ export default function UsersShow({ user, available_roles, available_permissions
                             </p>
                           )}
                         </div>
-                        <Button
+                        {access.can_manage && <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => handleRevokePermission(userPermission.id)}
                           className="text-destructive hover:text-destructive rounded-full cursor-pointer"
+                          aria-label={t('admin.access.remove_exception', 'Remove exception')}
                         >
                           <X className="h-4 w-4" />
-                        </Button>
+                        </Button>}
                       </motion.div>
                     ))}
 
                     {user.user_permissions.length === 0 && (
-                      <p className="text-xs text-muted-foreground">{t('no_direct_permissions_assigned', 'No direct permissions assigned')}</p>
+                      <p className="text-xs text-muted-foreground">{t('admin.access.no_permission_exceptions', 'No permission exceptions: this person has what their role gives.')}</p>
                     )}
                   </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.15 }}
+              className="space-y-6"
+            >
+              <Card className="border-none shadow-xl bg-white/80 dark:bg-neutral-900/80 rounded-2xl">
+                <CardHeader className="pb-4">
+                  <CardTitle className="text-lg">{t('admin.access.content_type_exceptions', 'Content-type exceptions')}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <UserContentTypeExceptions userId={user.id} contentTypes={access.content_types} allocations={access.allocations} canManage={access.can_manage} />
+                </CardContent>
+              </Card>
+
+              <Card className="border-none shadow-xl bg-white/80 dark:bg-neutral-900/80 rounded-2xl">
+                <CardHeader className="pb-4">
+                  <CardTitle className="text-lg">{t('admin.access.effective_access', 'What this person can do')}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <EffectiveAccess effective={access.effective} matrix={access.matrix} contentTypes={access.content_types} />
+                </CardContent>
+              </Card>
+
+              <Card className="border-none shadow-xl bg-white/80 dark:bg-neutral-900/80 rounded-2xl">
+                <CardHeader className="pb-4">
+                  <CardTitle className="text-lg">{t('admin.access.change_history', 'Access change history')}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <AccessChangeLog changes={access.changes} />
                 </CardContent>
               </Card>
             </motion.div>

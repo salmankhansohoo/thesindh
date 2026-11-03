@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { type BreadcrumbItem, type User as AuthUser } from '@/types';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { motion } from 'framer-motion';
+import { usePermissions } from '@/hooks/usePermissions';
 import { AccountStatusBadge } from '@/components/Admin/AccountStatusBadge';
 import { ACCOUNT_STATUS, SUSPENDED_CONTENT_VISIBILITY } from '@/constants/userAccount';
 import { Label } from '@/components/ui/label';
@@ -61,6 +62,7 @@ interface Props {
   suspendedContentVisibilities?: StatusOption[];
   defaultSuspendedContentVisibility?: string;
   canManageSuspendedContentVisibility?: boolean;
+  roles?: { id: number; name: string; slug: string }[];
   auth: { user: AuthUser };
 }
 
@@ -70,11 +72,12 @@ export default function UsersIndex({
   defaultSuspendedContentVisibility = SUSPENDED_CONTENT_VISIBILITY.VISIBLE,
   canManageSuspendedContentVisibility = false,
   suspendedContentVisibilities = [],
+  roles = [],
   auth,
 }: Props) {
   const { t } = useTranslation();
   
-  const canApproveUsers = auth.user.permissions?.includes('edit-users') ?? false;
+  const canApproveUsers = usePermissions().hasPermission('users.edit_all');
   
   const breadcrumbs: BreadcrumbItem[] = [
     { title: t('dashboard', 'Dashboard'), href: route('admin.dashboard') },
@@ -178,10 +181,24 @@ export default function UsersIndex({
     });
   };
 
+  // Approving asks for the person's role, with Contributor pre-selected (decision A8).
+  const defaultApprovalRole = roles.find((role) => role.slug === 'contributor')?.id.toString() ?? '';
+  const [approveDialog, setApproveDialog] = useState<{ open: boolean; user: User | null; roleId: string }>({
+    open: false,
+    user: null,
+    roleId: defaultApprovalRole,
+  });
+
   const handleApprove = (user: User) => {
-    router.post(route('admin.users.approve', user.id), {}, {
+    setApproveDialog({ open: true, user, roleId: defaultApprovalRole });
+  };
+
+  const confirmApprove = () => {
+    if (!approveDialog.user) return;
+
+    router.post(route('admin.users.approve', approveDialog.user.id), approveDialog.roleId ? { role_id: approveDialog.roleId } : {}, {
       preserveScroll: true,
-      onSuccess: () => toast.success(t('user_approved_successfully', 'User approved successfully')),
+      onSuccess: () => setApproveDialog((current) => ({ ...current, open: false, user: null })),
       onError: (errors) => toast.error(errors.message || t('failed_to_approve_user', 'Failed to approve user')),
     });
   };
@@ -801,6 +818,44 @@ export default function UsersIndex({
           </motion.div>
         )}
       </motion.div>
+
+        {/* Approve dialog */}
+        <Dialog open={approveDialog.open} onOpenChange={(open) => setApproveDialog((current) => ({ ...current, open }))}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('approve_user', 'Approve user')}</DialogTitle>
+              <DialogDescription>
+                {approveDialog.user ? `${approveDialog.user.name} (${approveDialog.user.email})` : ''}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-2">
+              <Label>{t('role', 'Role')}</Label>
+              <Select value={approveDialog.roleId} onValueChange={(value) => setApproveDialog((current) => ({ ...current, roleId: value }))}>
+                <SelectTrigger>
+                  <SelectValue placeholder={t('select_role', 'Select a role')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {roles.map((role) => (
+                    <SelectItem key={role.id} value={role.id.toString()}>
+                      {role.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {t('admin.access.approve_role_hint', 'Contributors write drafts that an editor publishes. You can change the role later.')}
+              </p>
+            </div>
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setApproveDialog((current) => ({ ...current, open: false }))}>
+                {t('cancel', 'Cancel')}
+              </Button>
+              <Button onClick={confirmApprove}>{t('approve', 'Approve')}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Status action dialog */}
         <Dialog open={statusDialog.open} onOpenChange={(open) => setStatusDialog((current) => ({ ...current, open }))}>

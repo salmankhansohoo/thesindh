@@ -5,14 +5,19 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CmsRole;
 use App\Models\ContentType;
+use App\Models\ModuleAllocation;
 use App\Models\Permission;
 use App\Models\User;
+use App\Services\Access\AccessChanges;
+use App\Services\Access\AccessService;
+use App\Services\Access\PermissionRegistry;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -38,7 +43,7 @@ class CmsRoleController extends Controller
                     'color' => $role->color,
                     'level' => $role->level,
                     'users_count' => $role->users_count,
-                    'permissions_count' => $role->permissions_count,
+                    'permissions_count' => count(PermissionRegistry::normalise($role->permissions->pluck('slug'))),
                     'permission_slugs' => $role->permissions->pluck('slug')->toArray(),
                     'is_system_role' => $role->is_system_role,
                     'is_active' => $role->is_active,
@@ -59,21 +64,7 @@ class CmsRoleController extends Controller
      */
     public function create(): Response
     {
-        $availablePermissions = CmsRole::getAvailablePermissions();
-        $rawActions = CmsRole::getAvailableContentTypeActions();
-        $contentTypeActions = collect($rawActions)->map(function ($name, $key) {
-            return ['key' => $key, 'name' => $name, 'description' => ''];
-        })->values()->all();
-        $contentTypes = ContentType::select('id', 'name', 'api_id', 'singular_name', 'plural_name')
-            ->where('is_published', true)
-            ->orderBy('name')
-            ->get();
-
-        return Inertia::render('Admin/CmsRoles/Create', [
-            'availablePermissions' => $availablePermissions,
-            'contentTypeActions' => $contentTypeActions,
-            'contentTypes' => $contentTypes,
-        ]);
+        return Inertia::render('Admin/CmsRoles/Create', $this->formProps());
     }
 
     /**
@@ -81,16 +72,10 @@ class CmsRoleController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:cms_roles,name',
-            'description' => 'nullable|string|max:500',
-            'permissions' => 'required|array',
-            'permissions.*' => 'string',
-            'content_type_permissions' => 'nullable|array',
-            'is_active' => 'boolean',
-        ]);
+        $validated = $this->validateRole($request);
 
-        $this->guardAgainstEscalation($validated['permissions']);
+        Gate::authorize('change', [CmsRole::class, null, $validated['permissions']]);
+        $this->guardAllocation($validated['content_types']);
 
         $slug = Str::slug($validated['name']);
         $baseSlug = $slug;
@@ -103,16 +88,13 @@ class CmsRoleController extends Controller
             'name' => $validated['name'],
             'slug' => $slug,
             'description' => $validated['description'] ?? null,
-            'content_type_permissions' => $validated['content_type_permissions'] ?? [],
             'is_system_role' => false,
             'is_active' => $validated['is_active'] ?? true,
             'created_by' => Auth::id(),
             'updated_by' => Auth::id(),
         ]);
 
-        $permissionIds = Permission::whereIn('slug', $validated['permissions'])->pluck('id');
-        $role->permissions()->sync($permissionIds);
-        app(\App\Services\Access\AccessService::class)->flush();
+        $this->saveAccess($role, $validated['permissions'], $validated['content_types']);
 
         return redirect()->route('admin.cms-roles.index')
             ->with('success', 'CMS role created successfully.');
@@ -125,23 +107,14 @@ class CmsRoleController extends Controller
     {
         $cmsRole->load(['createdBy', 'updatedBy', 'users', 'permissions']);
 
-        $availablePermissions = CmsRole::getAvailablePermissions();
-        $rawActions = CmsRole::getAvailableContentTypeActions();
-        $contentTypeActions = collect($rawActions)->map(function ($name, $key) {
-            return ['key' => $key, 'name' => $name, 'description' => ''];
-        })->values()->all();
-        $contentTypes = ContentType::select('id', 'name', 'api_id', 'singular_name', 'plural_name')
-            ->where('is_published', true)
-            ->orderBy('name')
-            ->get();
-
         return Inertia::render('Admin/CmsRoles/Show', [
             'role' => [
                 'id' => $cmsRole->id,
                 'name' => $cmsRole->name,
+                'slug' => $cmsRole->slug,
                 'description' => $cmsRole->description,
-                'permissions' => $cmsRole->permissions->pluck('slug'),
-                'content_type_permissions' => $cmsRole->content_type_permissions,
+                'permissions' => PermissionRegistry::normalise($cmsRole->permissions->pluck('slug')),
+                'content_types' => $this->allocationOf($cmsRole),
                 'is_system_role' => $cmsRole->is_system_role,
                 'is_active' => $cmsRole->is_active,
                 'created_at' => $cmsRole->created_at,
@@ -157,9 +130,10 @@ class CmsRoleController extends Controller
                     ];
                 }),
             ],
-            'availablePermissions' => $availablePermissions,
-            'contentTypeActions' => $contentTypeActions,
-            'contentTypes' => $contentTypes,
+            'matrix' => PermissionRegistry::matrix(),
+            'contentTypes' => ContentType::orderBy('name')->get(['id', 'name']),
+            'changes' => app(AccessChanges::class)->for('role', $cmsRole->id),
+            'canEdit' => Gate::allows('change', [CmsRole::class, $cmsRole]),
         ]);
     }
 
@@ -169,29 +143,19 @@ class CmsRoleController extends Controller
     public function edit(CmsRole $cmsRole): Response
     {
         $cmsRole->load('permissions');
-        $availablePermissions = CmsRole::getAvailablePermissions();
-        $rawActions = CmsRole::getAvailableContentTypeActions();
-        $contentTypeActions = collect($rawActions)->map(function ($name, $key) {
-            return ['key' => $key, 'name' => $name, 'description' => ''];
-        })->values()->all();
-        $contentTypes = ContentType::select('id', 'name', 'api_id', 'singular_name', 'plural_name')
-            ->where('is_published', true)
-            ->orderBy('name')
-            ->get();
 
         return Inertia::render('Admin/CmsRoles/Edit', [
             'role' => [
                 'id' => $cmsRole->id,
                 'name' => $cmsRole->name,
                 'description' => $cmsRole->description,
-                'permissions' => $cmsRole->permissions->pluck('slug'),
-                'content_type_permissions' => $cmsRole->content_type_permissions,
+                'permissions' => PermissionRegistry::normalise($cmsRole->permissions->pluck('slug')),
+                'content_types' => $this->allocationOf($cmsRole),
                 'is_system_role' => $cmsRole->is_system_role,
                 'is_active' => $cmsRole->is_active,
             ],
-            'availablePermissions' => $availablePermissions,
-            'contentTypeActions' => $contentTypeActions,
-            'contentTypes' => $contentTypes,
+            'changes' => app(AccessChanges::class)->for('role', $cmsRole->id),
+            ...$this->formProps(),
         ]);
     }
 
@@ -200,28 +164,22 @@ class CmsRoleController extends Controller
      */
     public function update(Request $request, CmsRole $cmsRole): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:cms_roles,name,' . $cmsRole->id,
-            'description' => 'nullable|string|max:500',
-            'permissions' => 'required|array',
-            'permissions.*' => 'string',
-            'content_type_permissions' => 'nullable|array',
-            'is_active' => 'boolean',
-        ]);
+        $validated = $this->validateRole($request, $cmsRole);
 
-        $this->guardAgainstEscalation($validated['permissions'], $cmsRole);
+        // Only what is being added has to be held by the person saving; keeping what the role
+        // already has is not an escalation.
+        $added = array_values(array_diff($validated['permissions'], PermissionRegistry::normalise($cmsRole->permissions()->pluck('slug'))));
+        Gate::authorize('change', [CmsRole::class, $cmsRole, $added]);
+        $this->guardAllocation($validated['content_types']);
 
         $cmsRole->update([
-            'name' => $validated['name'],
+            'name' => $cmsRole->is_system_role ? $cmsRole->name : $validated['name'],
             'description' => $validated['description'] ?? null,
-            'content_type_permissions' => $validated['content_type_permissions'] ?? [],
             'is_active' => $validated['is_active'] ?? true,
             'updated_by' => Auth::id(),
         ]);
 
-        $permissionIds = Permission::whereIn('slug', $validated['permissions'])->pluck('id');
-        $cmsRole->permissions()->sync($permissionIds);
-        app(\App\Services\Access\AccessService::class)->flush();
+        $this->saveAccess($cmsRole, $validated['permissions'], $validated['content_types']);
 
         return redirect()->route('admin.cms-roles.index')
             ->with('success', 'CMS role updated successfully.');
@@ -290,6 +248,109 @@ class CmsRoleController extends Controller
 
         return redirect()->back()
             ->with('success', 'User removed from role successfully.');
+    }
+
+    /**
+     * What the create and edit forms need: the permission matrix, the content types the person
+     * editing may hand out, and the permissions they hold (only those can be granted).
+     *
+     * @return array<string, mixed>
+     */
+    private function formProps(): array
+    {
+        $access = app(AccessService::class);
+        $typeIds = $access->contentTypeIds(Auth::user());
+
+        return [
+            'matrix' => PermissionRegistry::matrix(),
+            'contentTypes' => ContentType::when($typeIds !== null, fn ($query) => $query->whereKey($typeIds))->orderBy('name')->get(['id', 'name']),
+            'grantable' => $access->permissions(Auth::user()),
+            'mayLeaveUnlimited' => $typeIds === null,
+        ];
+    }
+
+    /**
+     * @return array{name: string, description?: string|null, permissions: list<string>, content_types: list<int>|null, is_active?: bool}
+     */
+    private function validateRole(Request $request, ?CmsRole $role = null): array
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255', Rule::unique('cms_roles', 'name')->ignore($role?->id)],
+            'description' => 'nullable|string|max:500',
+            'permissions' => 'present|array',
+            'permissions.*' => ['string', Rule::in(PermissionRegistry::all())],
+            'content_types' => 'nullable|array',
+            'content_types.*' => 'integer|exists:content_types,id',
+            'is_active' => 'boolean',
+        ]);
+
+        $validated['permissions'] = array_values(array_unique($validated['permissions']));
+        $validated['content_types'] = isset($validated['content_types']) ? array_values(array_unique(array_map('intval', $validated['content_types']))) : null;
+
+        return $validated;
+    }
+
+    /**
+     * Someone limited to some content types can only allocate those, and can't make a role unlimited.
+     *
+     * @param  list<int>|null  $typeIds
+     */
+    private function guardAllocation(?array $typeIds): void
+    {
+        $allowed = app(AccessService::class)->contentTypeIds(Auth::user());
+
+        abort_if($allowed !== null && ($typeIds === null || array_diff($typeIds, $allowed) !== []), 403, 'You can only allocate content types you work in yourself.');
+    }
+
+    /**
+     * The content types a role is limited to in the content module (null = all of them).
+     *
+     * @return list<int>|null
+     */
+    private function allocationOf(CmsRole $role): ?array
+    {
+        $rows = ModuleAllocation::where('subject_type', 'role')->where('subject_id', $role->id)
+            ->where('module', 'content')->where('effect', 'allow')->pluck('content_type_id');
+
+        return ($rows->isEmpty() || $rows->contains(null)) ? null : $rows->map(fn ($id) => (int) $id)->sort()->values()->all();
+    }
+
+    /**
+     * Replace the role's permissions (new names only: the old slugs it held are now spelled out by
+     * the matrix) and its content-type allocation, and log both changes.
+     *
+     * @param  list<string>  $permissions
+     * @param  list<int>|null  $typeIds
+     */
+    private function saveAccess(CmsRole $role, array $permissions, ?array $typeIds): void
+    {
+        $log = app(AccessChanges::class);
+        $beforePermissions = PermissionRegistry::normalise($role->permissions()->pluck('slug'));
+        $beforeTypes = $this->allocationOf($role);
+
+        DB::transaction(function () use ($role, $permissions, $typeIds) {
+            $role->permissions()->sync(Permission::whereIn('slug', $permissions)->pluck('id'));
+
+            ModuleAllocation::where('subject_type', 'role')->where('subject_id', $role->id)->where('module', 'content')->delete();
+            foreach ($typeIds ?? [] as $typeId) {
+                ModuleAllocation::create(['subject_type' => 'role', 'subject_id' => $role->id, 'module' => 'content', 'content_type_id' => $typeId, 'effect' => 'allow', 'created_by' => Auth::id()]);
+            }
+        });
+
+        sort($permissions);
+        $log->record('role', $role->id, 'permissions', $beforePermissions, $permissions);
+        $log->record('role', $role->id, 'allocation', $this->typeNames($beforeTypes), $this->typeNames($this->allocationOf($role)));
+
+        app(AccessService::class)->flush();
+    }
+
+    /**
+     * @param  list<int>|null  $typeIds
+     * @return list<string>
+     */
+    private function typeNames(?array $typeIds): array
+    {
+        return $typeIds === null ? ['All content types'] : ContentType::whereKey($typeIds)->orderBy('name')->pluck('name')->all();
     }
 
     /**

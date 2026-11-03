@@ -9,9 +9,8 @@ export default function FloatingEditButton() {
     const { props } = usePage<any>();
     const { auth, post, entry, contentType } = props;
     
-    // Check if user is staff (Super Admin or has specific permission)
-    const isStaff = auth?.user?.roles?.some((role: any) => role.slug === 'super-admin') || 
-                    auth?.user?.permissions?.includes('access-admin');
+    // Staff: anyone who may edit content (answered by the server in auth.user.can).
+    const isStaff = !!(auth?.user?.can?.['content.edit_own'] || auth?.user?.can?.['content.edit_all']);
 
     if (!isStaff) return null;
 

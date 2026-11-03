@@ -5,6 +5,8 @@ interface User {
   name: string;
   email: string;
   permissions?: string[];
+  /** Every permission check, answered by the server (HandleInertiaRequests). */
+  can?: Record<string, boolean>;
   roles?: Array<{
     name: string;
     slug: string;
@@ -27,19 +29,8 @@ export function usePermissions() {
   const hasPermission = (permission: string): boolean => {
     if (!user) return false;
 
-    // Check if user is Super Admin (has all permissions)
-    const isSuperAdmin = user.roles?.some(role => role.slug === 'super-admin');
-    if (isSuperAdmin) return true;
-
-    // Check direct permissions
-    if (user.permissions?.includes(permission)) return true;
-
-    // Check permissions through roles
-    const hasRolePermission = user.roles?.some(role =>
-      role.permissions?.some(p => p.slug === permission)
-    );
-
-    return hasRolePermission || false;
+    // The server answers every check (roles, exceptions, expiry, Super Admin) in auth.user.can.
+    return user.can?.[permission] ?? false;
   };
 
   const hasRole = (roleSlug: string): boolean => {

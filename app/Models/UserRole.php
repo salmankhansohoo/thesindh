@@ -21,6 +21,8 @@ class UserRole extends Model
         // add other columns as needed
     ];
 
+    protected $casts = ['expires_at' => 'datetime'];
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -31,11 +33,17 @@ class UserRole extends Model
         return $this->belongsTo(CmsRole::class, 'role_id'); // changed from cms_role_id to role_id
     }
 
+    public function team(): BelongsTo
+    {
+        return $this->belongsTo(Team::class);
+    }
+
     /**
      * Scope a query to only include active user roles.
      */
     public function scopeActive($query)
     {
-        return $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
+        // Grouped, so the "or" can't escape the conditions around it.
+        return $query->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()));
     }
 }

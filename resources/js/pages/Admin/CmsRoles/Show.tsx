@@ -15,19 +15,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { motion } from 'framer-motion';
-
-interface Permission {
-  id: number;
-  name: string;
-  slug: string;
-  description: string | null;
-  group: string;
-  is_active: boolean;
-  sort_order: number;
-  created_at: string;
-  updated_at: string;
-  pivot: object;
-}
+import { AccessChangeLog } from '@/components/access/access-change-log';
+import { PermissionMatrix } from '@/components/access/permission-matrix';
+import type { AccessChange, ContentTypeOption, PermissionMatrixData } from '@/components/access/types';
 
 interface CmsRoleUser {
   id: number;
@@ -40,8 +30,9 @@ interface CmsRoleData {
   id: number;
   name: string;
   description?: string;
-  permissions: Permission[];
-  content_type_permissions: Record<string, string[]>;
+  slug: string;
+  permissions: string[];
+  content_types: number[] | null;
   is_system_role: boolean;
   is_active: boolean;
   created_at: string;
@@ -51,37 +42,22 @@ interface CmsRoleData {
   users: CmsRoleUser[];
 }
 
-interface ContentType {
-  id: number;
-  name: string;
-  api_id: string;
-  singular_name: string;
-  plural_name: string;
-}
-
 interface Props {
   role: CmsRoleData;
-  availablePermissions: Record<string, string>;
-  contentTypeActions: string[];
-  contentTypes: ContentType[];
+  matrix: PermissionMatrixData;
+  contentTypes: ContentTypeOption[];
+  changes: AccessChange[];
+  canEdit: boolean;
 }
 
-export default function CmsRoleShow({ role, availablePermissions, contentTypes }: Props) {
+export default function CmsRoleShow({ role, matrix, contentTypes, changes, canEdit }: Props) {
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleString();
   };
 
-  const getContentTypeName = (contentTypeId: string) => {
-    const contentType = contentTypes.find(ct => ct.id.toString() === contentTypeId);
-    return contentType ? contentType.name : `Content Type ${contentTypeId}`;
-  };
-
-  const getPermissionLabel = (permission: string) => {
-    return availablePermissions[permission] || '';
-  };
-
-  const prettifySlug = (slug: string) =>
-    slug.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  const allocated = role.content_types === null
+    ? null
+    : contentTypes.filter((type) => role.content_types!.includes(type.id));
 
   return (
     <AppLayout>
@@ -115,7 +91,7 @@ export default function CmsRoleShow({ role, availablePermissions, contentTypes }
             <Badge variant={role.is_system_role ? 'destructive' : 'outline'} className="rounded-full px-3 py-1 text-xs shadow">
               {role.is_system_role ? 'System Role' : 'Custom Role'}
             </Badge>
-            {!role.is_system_role && (
+            {canEdit && (
               <Button asChild className="rounded-full px-4 py-2 text-sm font-semibold shadow flex items-center gap-2 cursor-pointer hover:bg-primary/10 transition-colors">
                 <Link href={route('admin.cms-roles.edit', role.id)} className="flex items-center gap-2 whitespace-nowrap">
                   <Edit className="h-4 w-4" />
@@ -128,7 +104,7 @@ export default function CmsRoleShow({ role, availablePermissions, contentTypes }
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Role Information */}
           <div className="lg:col-span-2 space-y-6">
-            {/* General Permissions */}
+            {/* Permissions */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -138,38 +114,20 @@ export default function CmsRoleShow({ role, availablePermissions, contentTypes }
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <Shield className="h-5 w-5" />
-                    General Permissions
+                    Permissions
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {role.permissions && role.permissions.length > 0 ? (
-                    <div className="flex flex-wrap gap-1">
-                      {role.permissions.map((permission) => {
-                        if (typeof permission === 'string') {
-                          return (
-                            <Badge key={permission} variant="outline" className="text-xs shadow">
-                              {getPermissionLabel(permission) || prettifySlug(permission)}
-                            </Badge>
-                          );
-                        } else if (permission && (permission.name || permission.slug)) {
-                          const slug = permission.slug || permission.name;
-                          return (
-                            <Badge key={slug} variant="outline" className="text-xs shadow">
-                              {getPermissionLabel(slug) || prettifySlug(slug)}
-                            </Badge>
-                          );
-                        }
-                        return null;
-                      })}
-                    </div>
+                  {role.slug === 'super-admin' ? (
+                    <p className="text-sm text-muted-foreground">Super Admins may do everything, including backups and database updates.</p>
                   ) : (
-                    <p className="text-sm text-muted-foreground">No general permissions assigned</p>
+                    <PermissionMatrix matrix={matrix} value={role.permissions} />
                   )}
                 </CardContent>
               </Card>
             </motion.div>
 
-            {/* Content Type Permissions */}
+            {/* Content types */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -177,37 +135,19 @@ export default function CmsRoleShow({ role, availablePermissions, contentTypes }
             >
               <Card className="bg-white/80 dark:bg-neutral-900/80 rounded-2xl shadow-xl border-none">
                 <CardHeader>
-                  <CardTitle className="text-lg">Content Type Permissions</CardTitle>
+                  <CardTitle className="text-lg">Content types</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  {role.content_type_permissions && Object.keys(role.content_type_permissions).length > 0 ? (
-                    Object.entries(role.content_type_permissions).map(([contentTypeId, actions], idx) => (
-                      <motion.div
-                        key={contentTypeId}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.3, delay: 0.05 * idx }}
-                      >
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <h4 className="font-medium text-base">{getContentTypeName(contentTypeId)}</h4>
-                            <Badge variant="outline" className="text-xs shadow">
-                              {actions.length} permission{actions.length !== 1 ? 's' : ''}
-                            </Badge>
-                          </div>
-                          <div className="flex flex-wrap gap-1 pl-4">
-                            {actions.map((action) => (
-                              <Badge key={contentTypeId + '-' + action} variant="secondary" className="text-xs capitalize shadow">
-                                {action}
-                              </Badge>
-                            ))}
-                          </div>
-                          <Separator />
-                        </div>
-                      </motion.div>
-                    ))
+                <CardContent>
+                  {allocated === null ? (
+                    <p className="text-sm text-muted-foreground">Works in every content type.</p>
+                  ) : allocated.length === 0 ? (
+                    <p className="text-sm text-amber-600 dark:text-amber-400">No content types: people with this role see no content.</p>
                   ) : (
-                    <p className="text-sm text-muted-foreground">No content type permissions assigned</p>
+                    <div className="flex flex-wrap gap-1">
+                      {allocated.map((type) => (
+                        <Badge key={type.id} variant="secondary" className="text-xs">{type.name}</Badge>
+                      ))}
+                    </div>
                   )}
                 </CardContent>
               </Card>
@@ -260,6 +200,15 @@ export default function CmsRoleShow({ role, availablePermissions, contentTypes }
                 </CardContent>
               </Card>
             </motion.div>
+
+            <Card className="bg-white/80 dark:bg-neutral-900/80 rounded-2xl shadow-xl border-none">
+              <CardHeader>
+                <CardTitle className="text-lg">Change history</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <AccessChangeLog changes={changes} />
+              </CardContent>
+            </Card>
           </div>
 
           {/* Sidebar */}
@@ -343,7 +292,7 @@ export default function CmsRoleShow({ role, availablePermissions, contentTypes }
                   <CardTitle className="text-lg">Actions</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  {!role.is_system_role && (
+                  {canEdit && (
                     <div className="flex items-center gap-2">
                       <Button asChild className="rounded-full px-4 py-2 text-sm font-semibold shadow flex items-center gap-2 cursor-pointer hover:bg-primary/10 transition-colors">
                         <Link href={route('admin.cms-roles.edit', role.id)} className="flex items-center gap-2 whitespace-nowrap">
@@ -359,7 +308,7 @@ export default function CmsRoleShow({ role, availablePermissions, contentTypes }
                       </Button>
                     </div>
                   )}
-                  {role.is_system_role && (
+                  {!canEdit && (
                     <div className="flex items-center gap-2">
                       <Button variant="outline" asChild className="rounded-full px-4 py-2 text-sm font-semibold shadow flex items-center gap-2 cursor-pointer hover:bg-primary/10 transition-colors">
                         <Link href={route('admin.cms-roles.index')} className="flex items-center gap-2 whitespace-nowrap">

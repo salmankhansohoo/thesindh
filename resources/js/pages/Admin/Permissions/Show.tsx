@@ -4,12 +4,10 @@ import AppLayout from '@/layouts/app-layout';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Edit, Shield, Trash2, Key } from 'lucide-react';
-import { toast } from 'sonner';
+import { ArrowLeft, Shield, Key } from 'lucide-react';
 import { type BreadcrumbItem, type User as AuthUser } from '@/types';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { motion } from 'framer-motion';
-import { useConfirmDialog } from '@/components/confirm-dialog';
 
 interface Role {
     id: number;
@@ -37,7 +35,6 @@ interface Props {
 }
 
 export default function PermissionsShow({ permission, auth }: Props) {
-    const { confirm: confirmDialog } = useConfirmDialog();
     const { t } = useTranslation();
     
     const breadcrumbs: BreadcrumbItem[] = [
@@ -45,20 +42,6 @@ export default function PermissionsShow({ permission, auth }: Props) {
         { title: t('permissions', 'Permissions'), href: route('admin.permissions.index') },
         { title: permission.name, href: route('admin.permissions.show', permission.id) },
     ];
-
-    const handleDelete = async () => {
-        if (await confirmDialog({ description: t('delete_permission_confirmation', `Are you sure you want to delete the permission "${permission.name}"?`), destructive: true })) {
-            router.delete(route('admin.permissions.destroy', permission.id), {
-                onSuccess: () => {
-                    toast.success(t('permission_deleted_successfully', 'Permission deleted successfully'));
-                    router.visit(route('admin.permissions.index'));
-                },
-                onError: (errors) => {
-                    toast.error(errors.message || t('failed_to_delete_permission', 'Failed to delete permission'));
-                },
-            });
-        }
-    };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs} auth={auth}>
@@ -108,18 +91,9 @@ export default function PermissionsShow({ permission, auth }: Props) {
                             )}
                         </div>
                     </div>
-                    <div className="flex items-center space-x-2">
-                        <Link href={route('admin.permissions.edit', permission.id)} className="cursor-pointer">
-                            <Button variant="outline" className="cursor-pointer">
-                                <Edit className="h-4 w-4 mr-2" />
-                                {t('edit_permission', 'Edit Permission')}
-                            </Button>
-                        </Link>
-                        <Button variant="destructive" onClick={handleDelete} className="cursor-pointer">
-                            <Trash2 className="h-4 w-4 mr-2" />
-                            {t('delete', 'Delete')}
-                        </Button>
-                    </div>
+                    <p className="max-w-xs text-right text-xs text-muted-foreground">
+                        {t('admin.access.permissions_from_code', 'Permissions are defined by the CMS. Change who holds them on the role screens.')}
+                    </p>
                 </motion.div>
 
                 <div className="grid gap-6 md:grid-cols-2">

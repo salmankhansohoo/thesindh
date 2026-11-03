@@ -8,7 +8,12 @@ use App\Enums\SuspendedContentVisibility;
 use App\Models\User;
 use App\Models\CmsRole;
 use App\Models\Permission;
+use App\Models\ContentType;
+use App\Models\ModuleAllocation;
 use App\Models\Team;
+use App\Services\Access\AccessChanges;
+use App\Services\Access\AccessService;
+use App\Services\Access\PermissionRegistry;
 use App\Services\UserAccountStatusService;
 use App\Services\UserContentVisibilityService;
 use App\Traits\HasPermissionChecking;
@@ -16,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 
@@ -75,7 +81,10 @@ class UserController extends Controller
             'suspendedContentVisibilities' => SuspendedContentVisibility::toSelectOptions(),
             'defaultSuspendedContentVisibility' => app(UserContentVisibilityService::class)->defaultVisibility()->value,
             'canManageSuspendedContentVisibility' => $this->canManageSuspendedContentVisibility(),
-            'roles' => CmsRole::active()->get(['id', 'name', 'slug']),
+            // Only roles the viewer may hand out, for the approve dialog.
+            'roles' => CmsRole::active()->with('permissions:id,slug')->orderBy('level')->orderBy('sort_order')->get()
+                ->filter(fn (CmsRole $role) => Auth::user()->isSuperAdmin() || Auth::user()->rank() < $role->rank())
+                ->map(fn (CmsRole $role) => $role->only(['id', 'name', 'slug']))->values(),
             'teams' => Team::active()->get(['id', 'name', 'slug']),
         ]);
     }
@@ -180,12 +189,22 @@ class UserController extends Controller
         return Inertia::render('Admin/Users/Show', [
             'user' => $user,
             'available_roles' => CmsRole::active()->orderBy('name')->get(['id', 'name', 'slug', 'color']),
-            'available_permissions' => Permission::active()->orderBy('group')->orderBy('name')->get(['id', 'name', 'slug', 'group']),
+            'available_permissions' => Permission::active()->whereIn('slug', PermissionRegistry::all())->orderBy('group')->orderBy('sort_order')->get(['id', 'name', 'slug', 'group']),
             'available_teams' => Team::active()->orderBy('name')->get(['id', 'name', 'slug']),
             'accountStatuses' => AccountStatus::toSelectOptions(),
             'suspendedContentVisibilities' => SuspendedContentVisibility::toSelectOptions(),
             'defaultSuspendedContentVisibility' => app(UserContentVisibilityService::class)->defaultVisibility()->value,
             'canManageSuspendedContentVisibility' => $this->canManageSuspendedContentVisibility(),
+            'access' => [
+                'effective' => app(AccessService::class)->explain($user),
+                'matrix' => PermissionRegistry::matrix(),
+                'content_types' => ContentType::orderBy('name')->get(['id', 'name']),
+                'allocations' => ModuleAllocation::where('subject_type', 'user')->where('subject_id', $user->id)->where('module', 'content')
+                    ->with('contentType:id,name')->orderBy('effect')->get()
+                    ->map(fn (ModuleAllocation $row) => ['id' => $row->id, 'content_type' => $row->contentType?->name ?? 'All content types', 'effect' => $row->effect, 'expires_at' => $row->expires_at?->toDateString()]),
+                'changes' => app(AccessChanges::class)->for('user', $user->id),
+                'can_manage' => Gate::allows('manage', $user),
+            ],
         ]);
     }
 
@@ -287,7 +306,7 @@ class UserController extends Controller
         $role = CmsRole::find($validated['role_id']);
         $team = isset($validated['team_id']) ? Team::find($validated['team_id']) : null;
 
-        $this->guardAgainstEscalation($role->slug === 'super-admin', $role->permissions()->pluck('slug')->all());
+        $this->guardRoleChoice($role);
 
         // Check if the user already has this role for this team
         $existingAssignment = $user->userRoles()
@@ -300,7 +319,21 @@ class UserController extends Controller
                 ->with('error', 'User already has this role' . ($team ? ' for this team' : '') . '.');
         }
 
+        if (! $team) {
+            if ($role->slug !== 'super-admin' && $user->isLastSuperAdmin()) {
+                return redirect()->back()
+                    ->with('error', 'The last super admin must keep the super admin role.');
+            }
+
+            $this->setGlobalRole($user, $role, $validated['expires_at'] ?? null);
+
+            return redirect()->back()
+                ->with('success', "Role set to {$role->name}.");
+        }
+
+        $before = $this->rolesOf($user);
         $user->assignRole($role, $team, $validated['expires_at'] ?? null);
+        app(AccessChanges::class)->record('user', $user->id, 'roles', $before, $this->rolesOf($user->fresh()));
 
         return redirect()->back()
             ->with('success', 'Role assigned successfully.');
@@ -331,7 +364,9 @@ class UserController extends Controller
                 ->with('error', 'The last super admin must keep the super admin role.');
         }
 
+        $before = $this->rolesOf($user);
         $userRole->delete();
+        app(AccessChanges::class)->record('user', $user->id, 'roles', $before, $this->rolesOf($user->fresh()));
 
         return redirect()->back()
             ->with('success', 'Role removed successfully.');
@@ -354,6 +389,7 @@ class UserController extends Controller
         $permission = Permission::find($validated['permission_id']);
         $team = isset($validated['team_id']) ? Team::find($validated['team_id']) : null;
 
+        abort_unless(PermissionRegistry::isPermission($permission->slug), 422, 'Exceptions use the permissions from the matrix.');
         $this->guardAgainstEscalation(false, [$permission->slug]);
 
         // Check if the user already has this permission for this team
@@ -367,7 +403,9 @@ class UserController extends Controller
                 ->with('error', 'User already has this permission' . ($team ? ' for this team' : '') . '.');
         }
 
+        $before = $this->exceptionsOf($user);
         $user->givePermissionTo($permission, $team, $validated['expires_at'] ?? null);
+        app(AccessChanges::class)->record('user', $user->id, 'exceptions', $before, $this->exceptionsOf($user));
 
         return redirect()->back()
             ->with('success', 'Permission granted successfully.');
@@ -393,7 +431,9 @@ class UserController extends Controller
                 ->with('error', 'Permission assignment not found.');
         }
 
+        $before = $this->exceptionsOf($user);
         $userPermission->delete();
+        app(AccessChanges::class)->record('user', $user->id, 'exceptions', $before, $this->exceptionsOf($user));
 
         return redirect()->back()
             ->with('success', 'Permission revoked successfully.');
@@ -416,20 +456,82 @@ class UserController extends Controller
         $permission = Permission::find($validated['permission_id']);
         $team = isset($validated['team_id']) ? Team::find($validated['team_id']) : null;
 
+        abort_unless(PermissionRegistry::isPermission($permission->slug), 422, 'Exceptions use the permissions from the matrix.');
+
+        $before = $this->exceptionsOf($user);
         $user->denyPermissionTo($permission, $team, $validated['expires_at'] ?? null);
+        app(AccessChanges::class)->record('user', $user->id, 'exceptions', $before, $this->exceptionsOf($user));
 
         return redirect()->back()
             ->with('success', 'Permission denied successfully.');
     }
 
-    public function approve(User $user)
+    /**
+     * Give this person one more content type, or take one away, possibly until a date
+     * (user-level module allocation, roles plan §5).
+     */
+    public function allocateContentType(Request $request, User $user)
+    {
+        $this->checkPermission(['edit-users', 'edit-roles']);
+        Gate::authorize('manage', $user);
+
+        $validated = $request->validate([
+            'content_type_id' => 'required|integer|exists:content_types,id',
+            'effect' => ['required', Rule::in(['allow', 'deny'])],
+            'expires_at' => 'nullable|date|after:now',
+        ]);
+
+        abort_unless(app(AccessService::class)->mayUseContentType(Auth::user(), (int) $validated['content_type_id']), 403, 'You can only allocate content types you work in yourself.');
+
+        $before = $this->exceptionsOf($user);
+        ModuleAllocation::updateOrCreate(
+            ['subject_type' => 'user', 'subject_id' => $user->id, 'module' => 'content', 'content_type_id' => $validated['content_type_id'], 'effect' => $validated['effect']],
+            ['expires_at' => $validated['expires_at'] ?? null, 'created_by' => Auth::id()]
+        );
+        app(AccessChanges::class)->record('user', $user->id, 'exceptions', $before, $this->exceptionsOf($user));
+
+        return redirect()->back()
+            ->with('success', $validated['effect'] === 'allow' ? 'Content type added for this person.' : 'Content type taken away from this person.');
+    }
+
+    public function removeContentTypeAllocation(User $user, ModuleAllocation $allocation)
+    {
+        $this->checkPermission(['edit-users', 'edit-roles']);
+        Gate::authorize('manage', $user);
+        abort_unless($allocation->subject_type === 'user' && (int) $allocation->subject_id === $user->id, 404);
+
+        $before = $this->exceptionsOf($user);
+        $allocation->delete();
+        app(AccessChanges::class)->record('user', $user->id, 'exceptions', $before, $this->exceptionsOf($user));
+
+        return redirect()->back()
+            ->with('success', 'Content type exception removed.');
+    }
+
+    public function approve(Request $request, User $user)
     {
         $this->checkPermission(['edit-users']);
         Gate::authorize('manage', $user);
 
+        // The approve dialog pre-selects Contributor (decision A8); the approver may pick another role.
+        $validated = $request->validate([
+            'role_id' => 'nullable|integer|exists:cms_roles,id',
+        ]);
+        $role = isset($validated['role_id']) ? CmsRole::find($validated['role_id']) : null;
+        if ($role) {
+            $this->guardRoleChoice($role);
+        }
+
         app(UserAccountStatusService::class)->approve($user, Auth::id());
 
-        // New sign-ups have no role (decision F6), so the approver is reminded to give them one.
+        if ($role) {
+            $this->setGlobalRole($user, $role);
+
+            return redirect()->back()
+                ->with('success', "User approved as {$role->name}.");
+        }
+
+        // Without a role the approver is reminded to give them one (decision F6).
         return redirect()->back()
             ->with('success', $user->roles()->exists()
                 ? 'User approved successfully.'
@@ -530,6 +632,64 @@ class UserController extends Controller
         $actor = Auth::user();
 
         return $actor && $actor->isSuperAdmin();
+    }
+
+    /**
+     * Only a Super Admin gives the Super Admin role; others give roles below their own whose
+     * permissions they hold themselves.
+     */
+    private function guardRoleChoice(CmsRole $role): void
+    {
+        $this->guardAgainstEscalation($role->slug === 'super-admin', PermissionRegistry::normalise($role->permissions()->pluck('slug')));
+
+        $actor = Auth::user();
+        abort_unless($actor->isSuperAdmin() || $actor->rank() < $role->rank(), 403, 'You can only give roles below your own.');
+    }
+
+    /**
+     * One global role per person (decision A7): the new role replaces the old ones.
+     */
+    private function setGlobalRole(User $user, CmsRole $role, $expiresAt = null): void
+    {
+        $actor = Auth::user();
+        $before = $this->rolesOf($user);
+
+        foreach ($user->userRoles()->whereNull('team_id')->with('role')->get() as $current) {
+            abort_unless($actor->isSuperAdmin() || $actor->rank() < ($current->role?->rank() ?? 99), 403, 'You can only change roles below your own.');
+            $current->delete();
+        }
+
+        $user->assignRole($role, null, $expiresAt);
+        app(AccessChanges::class)->record('user', $user->id, 'roles', $before, $this->rolesOf($user->fresh()));
+    }
+
+    /**
+     * The person's roles, as the change log shows them.
+     *
+     * @return list<string>
+     */
+    private function rolesOf(User $user): array
+    {
+        return $user->userRoles()->with(['role:id,name', 'team:id,name'])->get()
+            ->map(fn ($row) => ($row->role?->name ?? '?').($row->team ? " ({$row->team->name})" : '').($row->expires_at ? ' until '.$row->expires_at->toDateString() : ''))
+            ->sort()->values()->all();
+    }
+
+    /**
+     * The person's own grants, denials and content-type exceptions, as the change log shows them.
+     *
+     * @return list<string>
+     */
+    private function exceptionsOf(User $user): array
+    {
+        $until = fn ($date) => $date ? ' until '.$date->toDateString() : '';
+
+        $permissions = $user->userPermissions()->with('permission:id,slug')->get()
+            ->map(fn ($row) => ($row->granted ? 'Granted ' : 'Denied ').PermissionRegistry::label((string) $row->permission?->slug).$until($row->expires_at));
+        $types = ModuleAllocation::where('subject_type', 'user')->where('subject_id', $user->id)->with('contentType:id,name')->get()
+            ->map(fn ($row) => ($row->effect === 'allow' ? 'Content type added: ' : 'Content type removed: ').($row->contentType?->name ?? 'all').$until($row->expires_at));
+
+        return $permissions->merge($types)->sort()->values()->all();
     }
 
     /**

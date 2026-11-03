@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\FlushesAccessCache;
+use App\Services\Access\PermissionRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -92,6 +93,24 @@ class CmsRole extends Model implements Auditable
         }
 
         return false;
+    }
+
+    /**
+     * Where this role sits for "who may manage whom" (User::ROLE_RANKS, lower is more powerful).
+     * A custom role ranks as Admin when it can manage users or roles, otherwise as Author.
+     */
+    public function rank(): int
+    {
+        if (isset(User::ROLE_RANKS[$this->slug])) {
+            return User::ROLE_RANKS[$this->slug];
+        }
+
+        $managesPeople = array_intersect(
+            PermissionRegistry::normalise($this->permissions->pluck('slug')),
+            ['users.manage', 'users.edit_all', 'roles.manage']
+        ) !== [];
+
+        return $managesPeople ? User::ROLE_RANKS['admin'] : User::ROLE_RANKS['author'];
     }
 
     /**

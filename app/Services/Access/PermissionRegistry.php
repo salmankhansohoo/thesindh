@@ -185,6 +185,31 @@ final class PermissionRegistry
         return array_values(array_unique([...$main, ...(self::ALSO_SATISFIES[$slug] ?? [])]));
     }
 
+    /**
+     * The matrix screens' layout: modules (rows) with their actions, and every action (columns).
+     *
+     * @return array{modules: list<array{key: string, label: string, actions: list<string>}>, actions: list<array{key: string, label: string}>}
+     */
+    public static function matrix(): array
+    {
+        return [
+            'modules' => collect(self::MODULES)->map(fn ($definition, $key) => ['key' => $key, 'label' => $definition['label'], 'actions' => $definition['actions']])->values()->all(),
+            'actions' => collect(self::ACTION_LABELS)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values()->all(),
+        ];
+    }
+
+    /**
+     * Held slugs (old or new) as the new permissions they amount to, for showing in the matrix.
+     *
+     * @param  iterable<string>  $slugs
+     * @return list<string>
+     */
+    public static function normalise(iterable $slugs): array
+    {
+        return collect($slugs)->flatMap(fn (string $slug) => self::grants($slug))
+            ->filter(fn (string $slug) => self::isPermission($slug))->unique()->sort()->values()->all();
+    }
+
     public static function label(string $permission): string
     {
         [$module, $action] = explode('.', $permission, 2) + [1 => ''];

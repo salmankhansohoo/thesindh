@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Access\AccessService;
+use App\Services\Access\PermissionRegistry;
 use App\Enums\AccountStatus;
 use App\Enums\SuspendedContentVisibility;
 use App\Models\ChatMessage;
@@ -177,6 +179,11 @@ class HandleInertiaRequests extends Middleware
                             'permissions' => $role->permissions->pluck('slug')->unique()->values()->toArray(),
                         ];
                     })->values()->toArray(),
+                    // Every permission check the screens make (new and old names), answered by
+                    // the same AccessService the server uses, so buttons and the sidebar match it.
+                    'can' => collect([...PermissionRegistry::all(), ...array_keys(PermissionRegistry::LEGACY)])
+                        ->mapWithKeys(fn (string $permission) => [$permission => app(AccessService::class)->allows($request->user(), $permission)])
+                        ->all(),
                 ] : null,
             ],
             'ziggy' => fn (): array => [

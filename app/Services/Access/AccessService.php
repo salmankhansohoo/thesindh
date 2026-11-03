@@ -121,6 +121,62 @@ class AccessService
     }
 
     /**
+     * Each permission this user holds, and where it comes from, for the effective-access preview
+     * (roles plan §9): role names, "granted to this person" or "denied for this person", with
+     * expiry dates. Not cached: it is only read on the user's admin page.
+     *
+     * @return array{super_admin: bool, permissions: array<string, array{granted: bool, sources: list<string>}>, content_types: array{all: bool, allowed: list<int>}}
+     */
+    public function explain(User $user): array
+    {
+        $isSuperAdmin = $this->hasRole($user, 'super-admin');
+        $now = now();
+        $active = fn ($query, string $table) => $query->whereNull("{$table}.team_id")
+            ->where(fn ($q) => $q->whereNull("{$table}.expires_at")->orWhere("{$table}.expires_at", '>', $now));
+
+        $roles = $active(DB::table('user_roles')->join('cms_roles', 'cms_roles.id', '=', 'user_roles.role_id'), 'user_roles')
+            ->where('user_roles.user_id', $user->getKey())->where('cms_roles.is_active', true)
+            ->get(['cms_roles.id', 'cms_roles.name', 'user_roles.expires_at']);
+
+        $sources = [];
+        foreach ($roles as $role) {
+            $label = 'Role: '.$role->name.($role->expires_at ? ' (until '.substr((string) $role->expires_at, 0, 10).')' : '');
+            $slugs = DB::table('cms_role_permissions')->join('permissions', 'permissions.id', '=', 'cms_role_permissions.permission_id')
+                ->where('cms_role_id', $role->id)->where('permissions.is_active', true)->pluck('permissions.slug');
+            foreach (PermissionRegistry::normalise($slugs) as $permission) {
+                $sources[$permission][] = $label;
+            }
+        }
+
+        $overrides = $active(DB::table('user_permissions')->join('permissions', 'permissions.id', '=', 'user_permissions.permission_id'), 'user_permissions')
+            ->where('user_permissions.user_id', $user->getKey())->where('permissions.is_active', true)
+            ->get(['permissions.slug', 'user_permissions.granted', 'user_permissions.expires_at']);
+        foreach ($overrides as $override) {
+            $until = $override->expires_at ? ' (until '.substr((string) $override->expires_at, 0, 10).')' : '';
+            foreach (PermissionRegistry::normalise([$override->slug]) as $permission) {
+                $sources[$permission][] = ($override->granted ? 'Granted to this person' : 'Denied for this person').$until;
+            }
+        }
+
+        $held = $this->permissions($user);
+        $result = [];
+        foreach (PermissionRegistry::all() as $permission) {
+            $result[$permission] = [
+                'granted' => in_array($permission, $held, true),
+                'sources' => $isSuperAdmin ? ['Role: Super Admin (everything)'] : ($sources[$permission] ?? []),
+            ];
+        }
+
+        $typeIds = $this->contentTypeIds($user);
+
+        return [
+            'super_admin' => $isSuperAdmin,
+            'permissions' => $result,
+            'content_types' => ['all' => $typeIds === null, 'allowed' => $typeIds ?? []],
+        ];
+    }
+
+    /**
      * Call after any change to roles, permissions or who holds them.
      */
     public function flush(): void

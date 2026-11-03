@@ -307,17 +307,7 @@ class User extends Authenticatable implements Auditable
     public function rank(): int
     {
         $ranks = $this->roles()->where('cms_roles.is_active', true)->with('permissions')->get()
-            ->map(function (CmsRole $role) {
-                if (isset(self::ROLE_RANKS[$role->slug])) {
-                    return self::ROLE_RANKS[$role->slug];
-                }
-
-                $managesPeople = $role->permissions->pluck('slug')
-                    ->intersect(['manage-users', 'edit-users', 'manage-roles', 'edit-roles'])
-                    ->isNotEmpty();
-
-                return $managesPeople ? self::ROLE_RANKS['admin'] : self::ROLE_RANKS['author'];
-            });
+            ->map(fn (CmsRole $role) => $role->rank());
 
         return $ranks->min() ?? 99;
     }
