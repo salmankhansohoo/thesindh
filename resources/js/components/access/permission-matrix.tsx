@@ -1,4 +1,5 @@
 import { Checkbox } from '@/components/ui/checkbox';
+import { useTranslation } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import { Check, Minus } from 'lucide-react';
 import type { PermissionMatrixData } from './types';
@@ -15,11 +16,23 @@ interface Props {
   sources?: Record<string, string[]>;
 }
 
+/** Module and action names, translated where the language file has them. */
+export function useAccessLabels() {
+  const { t } = useTranslation();
+
+  return {
+    module: (key: string, fallback: string) => t(`admin.access.modules.${key}`, fallback),
+    action: (key: string, fallback: string) => t(`admin.access.actions.${key}`, fallback),
+  };
+}
+
 /**
  * Modules (rows) × actions (columns). Cells for actions a module doesn't have are empty. Row and
  * column headers select or clear everything in them.
  */
 export function PermissionMatrix({ matrix, value, onChange, grantable, sources }: Props) {
+  const { t } = useTranslation();
+  const labels = useAccessLabels();
   const readOnly = !onChange;
   const held = new Set(value);
   const usedActions = matrix.actions.filter((action) => matrix.modules.some((module) => module.actions.includes(action.key)));
@@ -41,20 +54,21 @@ export function PermissionMatrix({ matrix, value, onChange, grantable, sources }
       <table className="w-full text-sm">
         <thead className="bg-muted/50">
           <tr>
-            <th className="sticky left-0 z-10 bg-muted/50 px-3 py-2 text-left font-medium">Module</th>
+            <th className="sticky start-0 z-10 bg-muted/50 px-3 py-2 text-start font-medium">{t('admin.access.module', 'Module')}</th>
             {usedActions.map((action) => {
               const column = matrix.modules.filter((module) => module.actions.includes(action.key)).map((module) => `${module.key}.${action.key}`);
+              const actionLabel = labels.action(action.key, action.label);
               return (
                 <th key={action.key} className="px-2 py-2 text-center text-xs font-medium whitespace-nowrap">
                   {readOnly ? (
-                    action.label
+                    actionLabel
                   ) : (
                     <label className="flex cursor-pointer flex-col items-center gap-1">
-                      <span>{action.label}</span>
+                      <span>{actionLabel}</span>
                       <Checkbox
                         checked={stateOf(column)}
                         onCheckedChange={(checked) => setMany(column, checked === true)}
-                        aria-label={`All modules: ${action.label}`}
+                        aria-label={t('admin.access.all_modules_action', 'All modules: :action', { action: actionLabel })}
                       />
                     </label>
                   )}
@@ -66,13 +80,14 @@ export function PermissionMatrix({ matrix, value, onChange, grantable, sources }
         <tbody>
           {matrix.modules.map((module) => {
             const row = module.actions.map((action) => `${module.key}.${action}`);
+            const moduleLabel = labels.module(module.key, module.label);
             const rowSources = sources ? [...new Set(row.flatMap((permission) => sources[permission] ?? []))] : [];
             return (
               <tr key={module.key} className="border-t">
-                <th scope="row" className="sticky left-0 z-10 bg-background px-3 py-2 text-left font-normal">
+                <th scope="row" className="sticky start-0 z-10 bg-background px-3 py-2 text-start font-normal">
                   {readOnly ? (
                     <div>
-                      <span className="font-medium">{module.label}</span>
+                      <span className="font-medium">{moduleLabel}</span>
                       {rowSources.length > 0 && <p className="text-xs text-muted-foreground">{rowSources.join(' · ')}</p>}
                     </div>
                   ) : (
@@ -80,9 +95,9 @@ export function PermissionMatrix({ matrix, value, onChange, grantable, sources }
                       <Checkbox
                         checked={stateOf(row)}
                         onCheckedChange={(checked) => setMany(row, checked === true)}
-                        aria-label={`${module.label}: all actions`}
+                        aria-label={t('admin.access.module_all_actions', ':module: all actions', { module: moduleLabel })}
                       />
-                      <span className="font-medium whitespace-nowrap">{module.label}</span>
+                      <span className="font-medium whitespace-nowrap">{moduleLabel}</span>
                     </label>
                   )}
                 </th>
@@ -92,20 +107,25 @@ export function PermissionMatrix({ matrix, value, onChange, grantable, sources }
                     return <td key={action.key} className="bg-muted/20" />;
                   }
                   const on = held.has(permission);
+                  const cellLabel = t('admin.access.cell', ':module: :action', { module: moduleLabel, action: labels.action(action.key, action.label) });
                   return (
-                    <td key={action.key} className="px-2 py-2 text-center" title={sources ? (sources[permission] ?? []).join('\n') || 'Not held' : undefined}>
+                    <td
+                      key={action.key}
+                      className="px-2 py-2 text-center"
+                      title={sources ? (sources[permission] ?? []).join('\n') || t('admin.access.not_held', 'Not held') : undefined}
+                    >
                       {readOnly ? (
                         on ? (
-                          <Check className="mx-auto h-4 w-4 text-green-600 dark:text-green-400" aria-label={`${module.label}: ${action.label}`} />
+                          <Check className="mx-auto h-4 w-4 text-green-600 dark:text-green-400" aria-label={cellLabel} />
                         ) : (
-                          <Minus className="mx-auto h-4 w-4 text-muted-foreground/50" aria-label={`${module.label}: ${action.label} not held`} />
+                          <Minus className="mx-auto h-4 w-4 text-muted-foreground/50" aria-label={`${cellLabel} (${t('admin.access.not_held', 'Not held')})`} />
                         )
                       ) : (
                         <Checkbox
                           checked={on}
                           disabled={!mayAdd(permission)}
                           onCheckedChange={(checked) => setMany([permission], checked === true)}
-                          aria-label={`${module.label}: ${action.label}`}
+                          aria-label={cellLabel}
                           className={cn(!mayAdd(permission) && 'opacity-30')}
                         />
                       )}

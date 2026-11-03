@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/table';
 import { motion } from 'framer-motion';
 import { AccessChangeLog } from '@/components/access/access-change-log';
+import { useTranslation } from '@/contexts/LanguageContext';
 import { PermissionMatrix } from '@/components/access/permission-matrix';
 import type { AccessChange, ContentTypeOption, PermissionMatrixData } from '@/components/access/types';
 
@@ -51,6 +52,7 @@ interface Props {
 }
 
 export default function CmsRoleShow({ role, matrix, contentTypes, changes, canEdit }: Props) {
+  const { t } = useTranslation();
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleString();
   };
@@ -114,12 +116,12 @@ export default function CmsRoleShow({ role, matrix, contentTypes, changes, canEd
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <Shield className="h-5 w-5" />
-                    Permissions
+                    {t('admin.access.permissions', 'Permissions')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   {role.slug === 'super-admin' ? (
-                    <p className="text-sm text-muted-foreground">Super Admins may do everything, including backups and database updates.</p>
+                    <p className="text-sm text-muted-foreground">{t('admin.access.super_admin_everything', 'Super Admins may do everything, including backups and database updates.')}</p>
                   ) : (
                     <PermissionMatrix matrix={matrix} value={role.permissions} />
                   )}
@@ -135,13 +137,13 @@ export default function CmsRoleShow({ role, matrix, contentTypes, changes, canEd
             >
               <Card className="bg-white/80 dark:bg-neutral-900/80 rounded-2xl shadow-xl border-none">
                 <CardHeader>
-                  <CardTitle className="text-lg">Content types</CardTitle>
+                  <CardTitle className="text-lg">{t('admin.access.content_types', 'Content types')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {allocated === null ? (
-                    <p className="text-sm text-muted-foreground">Works in every content type.</p>
+                    <p className="text-sm text-muted-foreground">{t('admin.access.every_type', 'Works in every content type')}</p>
                   ) : allocated.length === 0 ? (
-                    <p className="text-sm text-amber-600 dark:text-amber-400">No content types: people with this role see no content.</p>
+                    <p className="text-sm text-amber-600 dark:text-amber-400">{t('admin.access.no_types_role', 'No content types: people with this role see no content.')}</p>
                   ) : (
                     <div className="flex flex-wrap gap-1">
                       {allocated.map((type) => (
@@ -203,7 +205,7 @@ export default function CmsRoleShow({ role, matrix, contentTypes, changes, canEd
 
             <Card className="bg-white/80 dark:bg-neutral-900/80 rounded-2xl shadow-xl border-none">
               <CardHeader>
-                <CardTitle className="text-lg">Change history</CardTitle>
+                <CardTitle className="text-lg">{t('admin.access.change_history', 'Access change history')}</CardTitle>
               </CardHeader>
               <CardContent>
                 <AccessChangeLog changes={changes} />

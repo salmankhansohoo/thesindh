@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Shield } from 'lucide-react';
 import { type BreadcrumbItem, type User as AuthUser } from '@/types';
 import { useTranslation } from '@/contexts/LanguageContext';
+import { useAccessLabels } from '@/components/access/permission-matrix';
 
 interface ModulePermission {
   id: number | null;
@@ -30,6 +31,7 @@ interface Props {
  */
 export default function PermissionsIndex({ modules, auth }: Props) {
   const { t } = useTranslation();
+  const labels = useAccessLabels();
 
   const breadcrumbs: BreadcrumbItem[] = [
     { title: t('dashboard', 'Dashboard'), href: route('admin.dashboard') },
@@ -58,7 +60,7 @@ export default function PermissionsIndex({ modules, auth }: Props) {
           {modules.map((module) => (
             <Card key={module.key} className="rounded-2xl border-none bg-white/80 shadow-xl dark:bg-neutral-900/80">
               <CardHeader className="pb-2">
-                <CardTitle className="text-lg">{module.label}</CardTitle>
+                <CardTitle className="text-lg">{labels.module(module.key, module.label)}</CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="divide-y">
@@ -67,10 +69,10 @@ export default function PermissionsIndex({ modules, auth }: Props) {
                       <div>
                         {permission.id ? (
                           <Link href={route('admin.permissions.show', permission.id)} className="text-sm font-medium hover:underline">
-                            {permission.label}
+                            {labels.action(permission.slug.split('.')[1], permission.label)}
                           </Link>
                         ) : (
-                          <span className="text-sm font-medium">{permission.label}</span>
+                          <span className="text-sm font-medium">{labels.action(permission.slug.split('.')[1], permission.label)}</span>
                         )}
                         <p className="font-mono text-xs text-muted-foreground">{permission.slug}</p>
                       </div>

@@ -1,6 +1,7 @@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { ModernToggle } from '@/components/ui/modern-toggle';
+import { useTranslation } from '@/contexts/LanguageContext';
 import type { ContentTypeOption } from './types';
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 
 /** Which content types a role works in (module allocation, roles plan §5). */
 export function ContentTypePicker({ contentTypes, value, onChange, mayChooseAll = true }: Props) {
+  const { t } = useTranslation();
   const all = value === null;
   const selected = new Set(value ?? []);
 
@@ -28,7 +30,9 @@ export function ContentTypePicker({ contentTypes, value, onChange, mayChooseAll 
       {mayChooseAll && (
         <div className="flex items-center gap-3">
           <ModernToggle id="all-content-types" checked={all} onCheckedChange={(checked) => onChange(checked ? null : [])} />
-          <Label htmlFor="all-content-types">{all ? 'Works in every content type' : 'Works only in the content types ticked below'}</Label>
+          <Label htmlFor="all-content-types">
+            {all ? t('admin.access.every_type', 'Works in every content type') : t('admin.access.only_ticked', 'Works only in the content types ticked below')}
+          </Label>
         </div>
       )}
       {!all && (
@@ -41,7 +45,11 @@ export function ContentTypePicker({ contentTypes, value, onChange, mayChooseAll 
               </label>
             ))}
           </div>
-          {selected.size === 0 && <p className="text-sm text-amber-600 dark:text-amber-400">No content types ticked: people with this role won't see any content.</p>}
+          {selected.size === 0 && (
+            <p className="text-sm text-amber-600 dark:text-amber-400">
+              {t('admin.access.no_types_ticked', "No content types ticked: people with this role won't see any content.")}
+            </p>
+          )}
         </>
       )}
     </div>

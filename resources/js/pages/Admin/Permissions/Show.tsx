@@ -91,7 +91,7 @@ export default function PermissionsShow({ permission, auth }: Props) {
                             )}
                         </div>
                     </div>
-                    <p className="max-w-xs text-right text-xs text-muted-foreground">
+                    <p className="max-w-xs text-end text-xs text-muted-foreground">
                         {t('admin.access.permissions_from_code', 'Permissions are defined by the CMS. Change who holds them on the role screens.')}
                     </p>
                 </motion.div>

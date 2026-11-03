@@ -4,6 +4,7 @@ import type { AccessChange, ContentTypeOption, PermissionMatrixData } from '@/co
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useTranslation } from '@/contexts/LanguageContext';
 import AppLayout from '@/layouts/app-layout';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
@@ -26,26 +27,28 @@ interface Props {
 }
 
 export default function CmsRoleEdit({ role, matrix, contentTypes, grantable, mayLeaveUnlimited, changes }: Props) {
+  const { t } = useTranslation();
+
   return (
     <AppLayout>
-      <Head title={`Edit Role: ${role.name}`} />
+      <Head title={t('admin.access.edit_role_title', 'Edit role: :name', { name: role.name })} />
 
       <div className="space-y-8 fade-in">
         <div className="flex items-center justify-between rounded-b-2xl bg-white/80 px-2 py-4 shadow-md backdrop-blur-md dark:bg-neutral-900/80">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="sm" asChild>
               <Link href={route('admin.cms-roles.index')}>
-                <ArrowLeft className="h-4 w-4" />
-                Back to Roles
+                <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+                {t('admin.access.back_to_roles', 'Back to Roles')}
               </Link>
             </Button>
             <div>
-              <h1 className="text-lg font-bold tracking-tight md:text-2xl">Edit role: {role.name}</h1>
-              <p className="text-sm text-muted-foreground">Permissions and content types for everyone with this role</p>
+              <h1 className="text-lg font-bold tracking-tight md:text-2xl">{t('admin.access.edit_role_title', 'Edit role: :name', { name: role.name })}</h1>
+              <p className="text-sm text-muted-foreground">{t('admin.access.edit_role_subtitle', 'Permissions and content types for everyone with this role')}</p>
             </div>
           </div>
           <Badge variant={role.is_system_role ? 'secondary' : 'outline'} className="rounded-full px-3 py-1 text-xs">
-            {role.is_system_role ? 'Built-in role' : 'Custom role'}
+            {role.is_system_role ? t('admin.access.builtin_role', 'Built-in role') : t('admin.access.custom_role', 'Custom role')}
           </Badge>
         </div>
 
@@ -67,7 +70,7 @@ export default function CmsRoleEdit({ role, matrix, contentTypes, grantable, may
 
         <Card>
           <CardHeader>
-            <CardTitle>Change history</CardTitle>
+            <CardTitle>{t('admin.access.change_history', 'Access change history')}</CardTitle>
           </CardHeader>
           <CardContent>
             <AccessChangeLog changes={changes} />

@@ -1,7 +1,8 @@
 import { Badge } from '@/components/ui/badge';
+import { useTranslation } from '@/contexts/LanguageContext';
 import type { AccessChange } from './types';
 
-const LABELS: Record<string, string> = {
+const FALLBACKS: Record<string, string> = {
   permissions: 'Permissions',
   allocation: 'Content types',
   roles: 'Role',
@@ -10,8 +11,10 @@ const LABELS: Record<string, string> = {
 
 /** Who changed what, newest first (roles plan §7). */
 export function AccessChangeLog({ changes }: { changes: AccessChange[] }) {
+  const { t } = useTranslation();
+
   if (changes.length === 0) {
-    return <p className="text-sm text-muted-foreground">No access changes recorded yet.</p>;
+    return <p className="text-sm text-muted-foreground">{t('admin.access.no_changes', 'No access changes recorded yet.')}</p>;
   }
 
   return (
@@ -19,9 +22,9 @@ export function AccessChangeLog({ changes }: { changes: AccessChange[] }) {
       {changes.map((change) => (
         <li key={change.id} className="rounded-md border p-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-medium">{LABELS[change.change] ?? change.change}</span>
+            <span className="font-medium">{t(`admin.access.change_${change.change}`, FALLBACKS[change.change] ?? change.change)}</span>
             <span className="text-xs text-muted-foreground">
-              {change.actor ?? 'System'} · {new Date(change.at.replace(' ', 'T')).toLocaleString()}
+              {change.actor ?? t('admin.access.system', 'System')} · {new Date(change.at.replace(' ', 'T')).toLocaleString()}
             </span>
           </div>
           <div className="mt-2 flex flex-wrap gap-1">

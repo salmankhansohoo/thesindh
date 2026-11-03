@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ModernToggle } from '@/components/ui/modern-toggle';
 import { Textarea } from '@/components/ui/textarea';
+import { useTranslation } from '@/contexts/LanguageContext';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { Link, useForm } from '@inertiajs/react';
 import { Save } from 'lucide-react';
@@ -33,6 +34,7 @@ interface Props {
 
 /** Name, permission matrix and content-type allocation of a role (create and edit). */
 export function RoleForm({ initial, roleId, isSystemRole = false, matrix, contentTypes, grantable, mayLeaveUnlimited }: Props) {
+  const { t } = useTranslation();
   const { data, setData, post, put, processing, errors } = useForm<RoleFormValues>(initial);
   const guard = useUnsavedChangesGuard(data);
   const fieldErrors = errors as Record<string, string | undefined>;
@@ -50,27 +52,27 @@ export function RoleForm({ initial, roleId, isSystemRole = false, matrix, conten
       {guard.dialog}
       <Card>
         <CardHeader>
-          <CardTitle>Basic information</CardTitle>
+          <CardTitle>{t('admin.access.basic_info', 'Basic information')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="name">Role name</Label>
-              <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} disabled={isSystemRole} placeholder="Enter role name" />
-              {isSystemRole && <p className="text-xs text-muted-foreground">Built-in roles keep their name.</p>}
+              <Label htmlFor="name">{t('admin.access.role_name', 'Role name')}</Label>
+              <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} disabled={isSystemRole} placeholder={t('admin.access.role_name_placeholder', 'Enter role name')} />
+              {isSystemRole && <p className="text-xs text-muted-foreground">{t('admin.access.builtin_name', 'Built-in roles keep their name.')}</p>}
               {errors.name && <p className="text-sm text-red-600">{errors.name}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="is_active">Status</Label>
+              <Label htmlFor="is_active">{t('admin.access.status', 'Status')}</Label>
               <div className="flex items-center gap-2">
                 <ModernToggle id="is_active" checked={data.is_active} onCheckedChange={(checked) => setData('is_active', checked)} />
-                <Label htmlFor="is_active">{data.is_active ? 'Active' : 'Inactive'}</Label>
+                <Label htmlFor="is_active">{data.is_active ? t('admin.access.active', 'Active') : t('admin.access.inactive', 'Inactive')}</Label>
               </div>
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
-            <Textarea id="description" value={data.description} onChange={(e) => setData('description', e.target.value)} placeholder="What this role is for" rows={3} />
+            <Label htmlFor="description">{t('admin.access.description', 'Description')}</Label>
+            <Textarea id="description" value={data.description} onChange={(e) => setData('description', e.target.value)} placeholder={t('admin.access.description_placeholder', 'What this role is for')} rows={3} />
             {errors.description && <p className="text-sm text-red-600">{errors.description}</p>}
           </div>
         </CardContent>
@@ -78,9 +80,9 @@ export function RoleForm({ initial, roleId, isSystemRole = false, matrix, conten
 
       <Card>
         <CardHeader>
-          <CardTitle>Permissions</CardTitle>
+          <CardTitle>{t('admin.access.permissions', 'Permissions')}</CardTitle>
           <CardDescription>
-            Tick what this role may do in each module. Greyed-out boxes are permissions you don't hold yourself, so you can't hand them out.
+            {t('admin.access.permissions_help', "Tick what this role may do in each module. Greyed-out boxes are permissions you don't hold yourself, so you can't hand them out.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
@@ -91,8 +93,8 @@ export function RoleForm({ initial, roleId, isSystemRole = false, matrix, conten
 
       <Card>
         <CardHeader>
-          <CardTitle>Content types</CardTitle>
-          <CardDescription>Limit this role to some sections of the site, for example a Section Editor for History only.</CardDescription>
+          <CardTitle>{t('admin.access.content_types', 'Content types')}</CardTitle>
+          <CardDescription>{t('admin.access.content_types_help', 'Limit this role to some sections of the site, for example a Section Editor for History only.')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
           <ContentTypePicker contentTypes={contentTypes} value={data.content_types} onChange={(value) => setData('content_types', value)} mayChooseAll={mayLeaveUnlimited} />
@@ -102,11 +104,11 @@ export function RoleForm({ initial, roleId, isSystemRole = false, matrix, conten
 
       <div className="flex items-center justify-end gap-4">
         <Button variant="outline" asChild>
-          <Link href={route('admin.cms-roles.index')}>Cancel</Link>
+          <Link href={route('admin.cms-roles.index')}>{t('admin.dialogs.cancel', 'Cancel')}</Link>
         </Button>
         <Button type="submit" disabled={processing}>
-          <Save className="mr-2 h-4 w-4" />
-          {processing ? 'Saving…' : roleId ? 'Save changes' : 'Create role'}
+          <Save className="me-2 h-4 w-4" />
+          {processing ? t('admin.access.saving', 'Saving…') : roleId ? t('admin.access.save_changes', 'Save changes') : t('admin.access.create_role', 'Create role')}
         </Button>
       </div>
     </form>
