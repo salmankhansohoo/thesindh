@@ -35,7 +35,8 @@ class ContentLifecycleTest extends TestCase
 
     public function test_users_without_content_access_are_forbidden(): void
     {
-        $subscriber = $this->userWithRole('subscriber');
+        // A signed-in account with no role (Viewers may look at lists since 2.4).
+        $subscriber = \App\Models\User::factory()->create();
 
         $this->actingAs($subscriber)->get($this->collectionUrl('history'))->assertForbidden();
         $this->actingAs($subscriber)->post($this->collectionUrl('history'), ['status' => 'draft', 'title' => 'X'])->assertForbidden();

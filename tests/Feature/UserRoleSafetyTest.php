@@ -37,7 +37,8 @@ class UserRoleSafetyTest extends TestCase
             ->and($subscriber->hasRole('editor'))->toBeFalse()
             ->and($subscriber->hasPermission('publish-posts'))->toBeFalse();
 
-        $this->actingAs($subscriber)->get('/admin/dashboard')->assertForbidden();
+        // Viewers may look around the admin (roles plan §6); someone with no role may not.
+        $this->actingAs(User::factory()->create())->get('/admin/dashboard')->assertForbidden();
     }
 
     public function test_an_expired_role_no_longer_counts(): void

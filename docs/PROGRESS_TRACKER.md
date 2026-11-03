@@ -31,12 +31,12 @@ One place to see what is finished, what is next and what is waiting on someone. 
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
 | 1. Reliability | 57 | 2 | 2 | 61 | 97% |
-| 2. Roles and permissions 2.0 | 11 | 14 | 0 | 25 | 44% |
+| 2. Roles and permissions 2.0 | 14 | 11 | 0 | 25 | 56% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **109** | **36** | **4** | **149** | **75%** |
+| **All** | **112** | **33** | **4** | **149** | **77%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 270 passed, 0 failed |
+| Test suite | 271 passed, 0 failed |
 | Frontend assets (`public/build`) | Rebuilt on the branch (`034f00af`); rebuild after later frontend changes |
 
 ## Waiting on the owner
@@ -68,6 +68,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | A6 | Phase 2 role list | 2.1, 2.4 | ✅ Full recommended set: Super Admin, Admin, Managing Editor (was Editor), Section Editor, Reviewer, Author, Contributor, Translator, Researcher, Media Manager, SEO Manager, Viewer (Subscriber becomes Viewer) (3 Nov) |
 | A7 | Users holding several roles | 2.4 | ✅ Keep each user's highest role; list the changes first (3 Nov) |
 | A8 | Role pre-selected when approving a sign-up | 2.5 | ✅ Contributor (3 Nov) |
+| A9 | Before the 2.4 migration runs (locally and on Hostinger), run `php artisan access:migrate --dry-run` and check who keeps which role; the list goes into this tracker | 2.4.2 | ⏸️ Owner |
 | F1 | Content storage model: shared entries (recommended) or harden per-type tables | Phase 3 | ✅ Shared entries (2 Nov) |
 | F2 | Roles: extend the current system (recommended) or Spatie | Phase 2 | ✅ Extend current (2 Nov) |
 | F3 | Editor: Tiptap (recommended), Lexical or keep MDXEditor | Phase 4 | ✅ Tiptap (2 Nov) |
@@ -316,17 +317,17 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 2.3.1 | `module_allocations` table (role or user, module, optional content type, allow or deny, expiry) | Plan §5 | ✅ Done | this commit | `module_allocations` (role or user, module, optional content type, allow or deny, expiry) and `ModuleAllocation`; changes flush the access cache. Applied locally |
-| 2.3.2 | Allocation checked by `AccessService` (a Section Editor sees only their types, in the sidebar and by URL) | Plan §5.2 | ✅ Done | this commit | `AccessService::contentTypeIds()` / `mayUseContentType()`: a role with no rows is not limited; rows limit it to their types; user rows add types or deny them, with expiry. The content policy, a `content-type.allocated` middleware on every content-manager URL, the sidebar feed and the Content screen all follow it. Test: `ModuleAllocationTest` (3) |
-| 2.3.3 | Convert each role's JSON `content_type_permissions` into allocations | Plan §4.4 | ✅ Done | this commit | The migration turned the 4 roles' JSON (all `*`) into "all types" rows, so nobody's access changed; the JSON column is dropped in 2.4 |
+| 2.3.1 | `module_allocations` table (role or user, module, optional content type, allow or deny, expiry) | Plan §5 | ✅ Done | `bb5e9c8d` | `module_allocations` (role or user, module, optional content type, allow or deny, expiry) and `ModuleAllocation`; changes flush the access cache. Applied locally |
+| 2.3.2 | Allocation checked by `AccessService` (a Section Editor sees only their types, in the sidebar and by URL) | Plan §5.2 | ✅ Done | `bb5e9c8d` | `AccessService::contentTypeIds()` / `mayUseContentType()`: a role with no rows is not limited; rows limit it to their types; user rows add types or deny them, with expiry. The content policy, a `content-type.allocated` middleware on every content-manager URL, the sidebar feed and the Content screen all follow it. Test: `ModuleAllocationTest` (3) |
+| 2.3.3 | Convert each role's JSON `content_type_permissions` into allocations | Plan §4.4 | ✅ Done | `bb5e9c8d` | The migration turned the 4 roles' JSON (all `*`) into "all types" rows, so nobody's access changed; the JSON column is dropped in 2.4 |
 
 ### 2.4 Migration to the new permissions
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 2.4.1 | Data migration from legacy slugs to the new ones (reversible, dry-run report first) | Plan §4.4 | ⬜ To do | | |
-| 2.4.2 | One role per user: keep the highest (5 users hold several); the list of changes recorded here first | A7 | ⬜ To do | | |
-| 2.4.3 | Existing roles renamed or mapped (Editor → Managing Editor, Subscriber → Viewer) | A6 | ⬜ To do | | |
+| 2.4.1 | Data migration from legacy slugs to the new ones (reversible, dry-run report first) | Plan §4.4 | ✅ Done | this commit | `RolesMigration` adds to each role the new permissions its old slugs map to (old rows kept for rollback) and copies user grants and denials; `php artisan access:migrate --dry-run` lists everything first; migration `2026_11_04_100000` applies it once. The role reset (seeder) gives every built-in role its new-name defaults. Team-scoped checks also resolve through the registry. Tests: `RolesMigrationTest`; 9 older tests updated to the approved matrix (Authors edit own media, Managing Editors translate, Viewers may look around) |
+| 2.4.2 | One role per user: keep the highest (5 users hold several); the list of changes recorded here first | A7 | ✅ Done | this commit | Each person keeps their highest-ranked global role; the dry run lists who keeps and loses what. Local MySQL was not running, so the local list is still to be recorded (owner check A9 before it runs) |
+| 2.4.3 | Existing roles renamed or mapped (Editor → Managing Editor, Subscriber → Viewer) | A6 | ✅ Done | this commit | `editor` and `subscriber` keep their slugs and become Managing Editor and Viewer; the separate roles from 2.1 are merged into them (people and allocations moved). Also fixed: saving a role without a description gave a 500 |
 
 ### 2.5 Administration screens
 
@@ -395,6 +396,7 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Date | Change |
 |---|---|
+| 4 Nov 2026 | Milestone 2.4 done in code: roles on the new permissions, one role per person. |
 | 2 Nov 2026 | Milestone 2.3 done: module allocation. |
 | 2 Nov 2026 | 2.2.4 routes on the new permission names; milestone 2.2 complete. |
 | 2 Nov 2026 | 2.2.3 per-entry actions on content lists (also closes 0.5.6). |

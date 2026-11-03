@@ -43,13 +43,13 @@ class DefaultRolesTest extends TestCase
 
         $expected = [
             //                 create publish edit-others review
-            'managing-editor' => [true, true, true, true],
+            'editor' => [true, true, true, true],
             'section-editor' => [true, true, true, true],
             'reviewer' => [false, false, false, true],
             'researcher' => [true, false, false, false],
             'translator' => [false, false, false, false],
             'media-manager' => [false, false, false, false],
-            'viewer' => [false, false, false, false],
+            'subscriber' => [false, false, false, false],
         ];
 
         foreach ($expected as $role => $rights) {

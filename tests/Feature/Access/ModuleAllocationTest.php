@@ -59,7 +59,7 @@ class ModuleAllocationTest extends TestCase
 
     public function test_roles_without_allocations_are_not_limited(): void
     {
-        $editor = $this->userWithRole('managing-editor');
+        $editor = $this->userWithRole('editor');
 
         $this->actingAs($editor)->get($this->collectionUrl('culture'))->assertOk();
         expect(collect($this->actingAs($editor)->getJson('/admin/content-types/navigation')->json('data'))->count())->toBeGreaterThan(1);
@@ -80,7 +80,7 @@ class ModuleAllocationTest extends TestCase
         $this->actingAs($guest)->get($this->collectionUrl('geography'))->assertOk();
 
         // A managing editor with History denied for them alone.
-        $managing = $this->userWithRole('managing-editor');
+        $managing = $this->userWithRole('editor');
         $this->allocate('user', $managing->id, 'history', 'deny');
         $this->actingAs($managing)->get($this->collectionUrl('history'))->assertForbidden();
         $this->actingAs($managing)->get($this->collectionUrl('culture'))->assertOk();

@@ -33,7 +33,7 @@ class RolePermissionSystemTest extends TestCase
     public function test_user_can_be_assigned_role()
     {
         $user = User::factory()->create();
-        $role = CmsRole::where('name', 'Editor')->first();
+        $role = CmsRole::where('slug', 'editor')->first();
 
         $user->assignRole($role);
 
@@ -44,7 +44,7 @@ class RolePermissionSystemTest extends TestCase
     public function test_user_inherits_permissions_from_role()
     {
         $user = User::factory()->create();
-        $role = CmsRole::where('name', 'Editor')->first();
+        $role = CmsRole::where('slug', 'editor')->first();
 
         $user->assignRole($role);
 
@@ -67,7 +67,7 @@ class RolePermissionSystemTest extends TestCase
     public function test_user_can_be_denied_specific_permission()
     {
         $user = User::factory()->create();
-        $role = CmsRole::where('name', 'Editor')->first();
+        $role = CmsRole::where('slug', 'editor')->first();
         $permission = Permission::where('slug', 'edit-posts')->first();
 
         $user->assignRole($role);
@@ -82,7 +82,7 @@ class RolePermissionSystemTest extends TestCase
     {
         $user = User::factory()->create();
         $team = Team::create(['name' => 'Test Team', 'slug' => 'test-team', 'owner_id' => $user->id]);
-        $role = CmsRole::where('name', 'Editor')->first();
+        $role = CmsRole::where('slug', 'editor')->first();
 
         $user->assignRole($role, $team);
 
@@ -93,7 +93,7 @@ class RolePermissionSystemTest extends TestCase
     public function test_super_admin_has_all_permissions()
     {
         $user = User::factory()->create();
-        $superAdminRole = CmsRole::where('name', 'Super Admin')->first();
+        $superAdminRole = CmsRole::where('slug', 'super-admin')->first();
 
         $user->assignRole($superAdminRole);
 
@@ -116,7 +116,7 @@ class RolePermissionSystemTest extends TestCase
     public function test_admin_can_access_role_management()
     {
         $user = User::factory()->create();
-        $adminRole = CmsRole::where('name', 'Admin')->first();
+        $adminRole = CmsRole::where('slug', 'admin')->first();
         $user->assignRole($adminRole);
 
         // Debug: Check if the role assignment worked

@@ -29,8 +29,10 @@ class MediaPolicyTest extends TestCase
         $this->actingAs($researcher)->putJson("/admin/media/{$unowned->id}", ['name' => 'Nope'])->assertForbidden();
         $this->actingAs($researcher)->deleteJson("/admin/media/{$theirs->id}")->assertForbidden();
 
-        // Authors hold edit-media (all files) under the original rules.
-        $this->actingAs($author)->putJson("/admin/media/{$unowned->id}", ['name' => 'Allowed'])->assertOk();
+        // Authors edit their own files only (roles plan §6); Managing Editors any file.
+        $this->actingAs($author)->putJson("/admin/media/{$unowned->id}", ['name' => 'Nope'])->assertForbidden();
+        $this->actingAs($author)->putJson("/admin/media/{$theirs->id}", ['name' => 'Author renamed'])->assertOk();
+        $this->actingAs($this->userWithRole('editor'))->putJson("/admin/media/{$unowned->id}", ['name' => 'Allowed'])->assertOk();
 
         expect($mine->fresh()->name)->toBe('Renamed')->and($theirs->fresh()->name)->not->toBe('Nope');
     }

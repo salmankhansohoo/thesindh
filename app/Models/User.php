@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\Access\AccessService;
 use App\Services\Access\DefaultRoles;
+use App\Services\Access\PermissionRegistry;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\AccountStatus;
 use App\Enums\SuspendedContentVisibility;
@@ -412,45 +413,34 @@ class User extends Authenticatable implements Auditable
             return app(AccessService::class)->allows($this, $permissionSlug);
         }
 
-        // Super Admin has all permissions (slug is super-admin, not the display name).
+        // Team-scoped: the same permission names as AccessService, read from this team's assignments.
         if ($this->hasRole('super-admin', $team)) {
             return true;
         }
 
-        // Check direct user permissions first
-        $directPermission = $this->userPermissions()
-            ->whereHas('permission', function ($query) use ($permissionSlug) {
-                $query->where('slug', $permissionSlug)->where('is_active', true);
-            })
-            ->active();
+        $needed = PermissionRegistry::satisfiedBy($permissionSlug);
+        $covers = fn ($slugs) => collect($slugs)->flatMap(fn (string $slug) => PermissionRegistry::grants($slug))->intersect($needed)->isNotEmpty();
 
-        if ($team) {
-            $directPermission->where('team_id', $team->id);
-        } else {
-            $directPermission->whereNull('team_id');
+        $overrides = $this->userPermissions()->active()->where('team_id', $team->id)
+            ->with('permission:id,slug,is_active')->get()
+            ->filter(fn ($override) => $override->permission?->is_active);
+
+        $denied = $overrides->where('granted', false)->pluck('permission.slug')
+            ->flatMap(fn (string $slug) => [...PermissionRegistry::grants($slug), ...PermissionRegistry::satisfiedBy($slug)]);
+        if ($denied->intersect($needed)->isNotEmpty()) {
+            return false;
         }
 
-        $directPermissionResult = $directPermission->first();
-
-        // If there's a direct permission assignment, respect it
-        if ($directPermissionResult) {
-            return $directPermissionResult->granted;
+        if ($covers($overrides->where('granted', true)->pluck('permission.slug'))) {
+            return true;
         }
 
-        // Check permissions through roles
-        $rolePermissions = $this->userRoles()
-            ->whereHas('role.permissions', function ($query) use ($permissionSlug) {
-                $query->where('slug', $permissionSlug)->where('is_active', true);
-            })
-            ->active();
+        $roleSlugs = $this->userRoles()->active()->where('team_id', $team->id)
+            ->with(['role' => fn ($role) => $role->where('is_active', true)->with(['permissions' => fn ($q) => $q->where('is_active', true)])])
+            ->get()
+            ->flatMap(fn ($assignment) => $assignment->role?->permissions->pluck('slug') ?? []);
 
-        if ($team) {
-            $rolePermissions->where('team_id', $team->id);
-        } else {
-            $rolePermissions->whereNull('team_id');
-        }
-
-        return $rolePermissions->exists();
+        return $covers($roleSlugs);
     }
 
     /**

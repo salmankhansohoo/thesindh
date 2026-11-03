@@ -47,7 +47,8 @@ class AdminAuthorizationTest extends TestCase
         $this->actingAs($editor)->get('/admin/chat')->assertForbidden();
         $this->actingAs($editor)->get('/admin/cms-roles')->assertForbidden();
         $this->actingAs($editor)->get('/admin/media-settings')->assertForbidden();
-        $this->actingAs($editor)->get('/admin/translations')->assertForbidden();
+        // Managing Editors translate (roles plan §6), so the translations screen is theirs too.
+        $this->actingAs($editor)->get('/admin/translations')->assertOk();
     }
 
     public function test_editor_cannot_grant_their_role_new_permissions(): void
@@ -70,7 +71,8 @@ class AdminAuthorizationTest extends TestCase
 
         $this->actingAs($admin)->put("/admin/cms-roles/{$role->id}", [
             'name' => $role->name,
-            'permissions' => ['view-teams'],
+            // Backups and database updates are Super Admin only (roles plan §6).
+            'permissions' => ['system.manage'],
         ])->assertForbidden();
     }
 

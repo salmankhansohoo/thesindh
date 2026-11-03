@@ -102,7 +102,7 @@ class CmsRoleController extends Controller
         $role = CmsRole::create([
             'name' => $validated['name'],
             'slug' => $slug,
-            'description' => $validated['description'],
+            'description' => $validated['description'] ?? null,
             'content_type_permissions' => $validated['content_type_permissions'] ?? [],
             'is_system_role' => false,
             'is_active' => $validated['is_active'] ?? true,
@@ -213,7 +213,7 @@ class CmsRoleController extends Controller
 
         $cmsRole->update([
             'name' => $validated['name'],
-            'description' => $validated['description'],
+            'description' => $validated['description'] ?? null,
             'content_type_permissions' => $validated['content_type_permissions'] ?? [],
             'is_active' => $validated['is_active'] ?? true,
             'updated_by' => Auth::id(),

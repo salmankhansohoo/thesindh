@@ -12,9 +12,8 @@ use Illuminate\Support\Facades\Schema;
  * Ranks decide who may manage whom: lower is more powerful, and users can only manage users and
  * roles of a strictly lower rank (Super Admin > Admin > Managing Editor > everyone else).
  *
- * The six original roles (super-admin, admin, editor, author, contributor, subscriber) still hold
- * their old permission names until milestone 2.4 moves them over; the roles added in 2.1 use the
- * new names from the start.
+ * "editor" and "subscriber" keep their slugs (code and data refer to them) and are shown as
+ * Managing Editor and Viewer.
  */
 final class DefaultRoles
 {
@@ -22,7 +21,6 @@ final class DefaultRoles
         'super-admin' => 1,
         'admin' => 2,
         'editor' => 3,
-        'managing-editor' => 3,
         'section-editor' => 4,
         'author' => 4,
         'reviewer' => 4,
@@ -32,46 +30,78 @@ final class DefaultRoles
         'seo-manager' => 4,
         'contributor' => 5,
         'subscriber' => 6,
-        'viewer' => 6,
     ];
+
+    /** Roles that existed before 2.1 (their current permissions are mapped, not replaced, in 2.4). */
+    public const ORIGINAL = ['super-admin', 'admin', 'editor', 'author', 'contributor', 'subscriber'];
 
     /** Permissions every role that works in the admin gets, beyond its own list. */
     private const BASE = ['content.view', 'taxonomy.view', 'media.view', 'media.create'];
 
     /**
-     * The roles added in 2.1, with their default permissions.
+     * Every built-in role with its default permissions ("*" = all).
      *
-     * @return array<string, array{name: string, description: string, color: string, permissions: list<string>}>
+     * @return array<string, array{name: string, description: string, color: string, permissions: list<string>|string}>
      */
-    public static function added(): array
+    public static function all(): array
     {
         $editorial = ['content.create', 'content.edit_all', 'content.submit', 'content.review', 'content.approve', 'content.publish', 'content.schedule', 'content.delete', 'content.restore',
             'translations.view', 'translations.translate', 'taxonomy.create', 'taxonomy.edit_all', 'taxonomy.delete', 'media.edit_all', 'media.delete', 'comments.view', 'comments.manage'];
         $writer = ['content.create', 'content.edit_own', 'content.submit', 'content.delete', 'content.restore', 'translations.view', 'translations.translate', 'media.edit_own', 'media.delete'];
+        $everythingButSystem = array_values(array_diff(PermissionRegistry::all(), ['system.manage']));
 
         return [
-            'managing-editor' => ['name' => 'Managing Editor', 'description' => 'Runs the editorial desk: edits, approves and publishes everything', 'color' => '#059669',
+            'super-admin' => ['name' => 'Super Admin', 'description' => 'Full access to everything, including backups and database updates', 'color' => '#dc2626', 'permissions' => '*'],
+            'admin' => ['name' => 'Admin', 'description' => 'Runs the site: content, people below Admin, settings', 'color' => '#ef4444', 'permissions' => $everythingButSystem],
+            'editor' => ['name' => 'Managing Editor', 'description' => 'Runs the editorial desk: edits, approves and publishes everything', 'color' => '#059669',
                 'permissions' => [...$editorial, 'content.export', 'seo.manage', 'audit.view']],
             'section-editor' => ['name' => 'Section Editor', 'description' => 'Edits and publishes the content types allocated to them', 'color' => '#0d9488',
                 'permissions' => $editorial],
             'reviewer' => ['name' => 'Reviewer', 'description' => 'Reviews submitted content and requests changes', 'color' => '#0284c7',
                 'permissions' => ['content.review']],
-            'translator' => ['name' => 'Translator', 'description' => 'Translates published and draft content', 'color' => '#7c3aed',
-                'permissions' => ['translations.view', 'translations.translate']],
+            'author' => ['name' => 'Author', 'description' => 'Writes and edits their own articles', 'color' => '#3b82f6',
+                'permissions' => $writer],
             'researcher' => ['name' => 'Researcher', 'description' => 'Writes and edits their own articles, with research tools', 'color' => '#2563eb',
                 'permissions' => $writer],
+            'translator' => ['name' => 'Translator', 'description' => 'Translates published and draft content', 'color' => '#7c3aed',
+                'permissions' => ['translations.view', 'translations.translate']],
             'media-manager' => ['name' => 'Media Manager', 'description' => 'Looks after the media library', 'color' => '#ea580c',
                 'permissions' => ['media.edit_all', 'media.delete']],
             'seo-manager' => ['name' => 'SEO Manager', 'description' => 'Manages SEO settings and fields', 'color' => '#ca8a04',
                 'permissions' => ['seo.manage']],
-            'viewer' => ['name' => 'Viewer', 'description' => 'Can look around the admin without changing anything', 'color' => '#6b7280',
+            'contributor' => ['name' => 'Contributor', 'description' => 'Writes drafts; an editor publishes them', 'color' => '#8b5cf6',
+                'permissions' => ['content.create', 'content.submit', 'media.edit_own', 'media.delete']],
+            'subscriber' => ['name' => 'Viewer', 'description' => 'Can look around the admin without changing anything', 'color' => '#6b7280',
                 'permissions' => []],
         ];
     }
 
     /**
+     * The roles added in 2.1.
+     *
+     * @return array<string, array{name: string, description: string, color: string, permissions: list<string>|string}>
+     */
+    public static function added(): array
+    {
+        return array_diff_key(self::all(), array_flip(self::ORIGINAL));
+    }
+
+    /**
+     * The permissions a role gets by default.
+     *
+     * @return list<string>
+     */
+    public static function permissionsFor(string $slug): array
+    {
+        $permissions = self::all()[$slug]['permissions'] ?? [];
+
+        return $permissions === '*' ? PermissionRegistry::all() : array_values(array_unique([...self::BASE, ...$permissions]));
+    }
+
+    /**
      * Make sure every permission from the registry exists (with its module and action), and that
-     * the added roles exist. Existing roles keep their permissions unless $reset is true.
+     * the added roles exist. With $reset, every built-in role gets its defaults back (the
+     * Database Updates "Roles & permissions (reset)" action).
      */
     public static function install(bool $reset = false): void
     {
@@ -92,7 +122,12 @@ final class DefaultRoles
             }
         }
 
-        foreach (self::added() as $slug => $role) {
+        foreach (self::all() as $slug => $role) {
+            $isAdded = ! in_array($slug, self::ORIGINAL, true);
+            if (! $isAdded && ! $reset) {
+                continue;
+            }
+
             $model = CmsRole::firstOrCreate(['slug' => $slug], [
                 'name' => $role['name'],
                 'description' => $role['description'],
@@ -105,8 +140,10 @@ final class DefaultRoles
             ]);
 
             if ($model->wasRecentlyCreated || $reset) {
-                $ids = Permission::whereIn('slug', array_values(array_unique([...self::BASE, ...$role['permissions']])))->pluck('id');
-                $model->permissions()->sync($ids);
+                if ($reset) {
+                    $model->update(['name' => $role['name'], 'description' => $role['description']]);
+                }
+                $model->permissions()->sync(Permission::whereIn('slug', self::permissionsFor($slug))->pluck('id'));
             }
         }
 
