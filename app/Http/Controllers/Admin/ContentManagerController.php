@@ -2717,7 +2717,8 @@ class ContentManagerController extends Controller
         $frontendSlug = $contentType->getFrontendSlug();
 
         // For collection types, get entry by slug
-        $entry = DB::table($contentType->table_name)->where('slug', $slug)->first();
+        // The old table or the shared entries shaped like it (EntryTable).
+        $entry = app(\App\Services\Entries\EntryTable::class)->query($contentType)->where('slug', $slug)->first();
 
         if (! $entry) {
             abort(404, 'Entry not found.');
@@ -2760,7 +2761,7 @@ class ContentManagerController extends Controller
         $frontendSlug = $contentType->getFrontendSlug();
 
         // For single content types, get the first (and only) entry
-        $entry = DB::table($contentType->table_name)->first();
+        $entry = app(\App\Services\Entries\EntryTable::class)->query($contentType)->first();
 
         if (! $entry) {
             abort(404, 'No content found for this single content type.');

@@ -21,7 +21,7 @@ class DynamicContentTableService
             return null;
         }
 
-        $query = DB::table($tableName);
+        $query = app(\App\Services\Entries\EntryTable::class)->query($tableName);
 
         if ($excludeTrashed && TableSchema::hasColumn($tableName, 'deleted_at')) {
             $query->whereNull('deleted_at');

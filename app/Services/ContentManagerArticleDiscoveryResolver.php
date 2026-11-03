@@ -26,7 +26,7 @@ class ContentManagerArticleDiscoveryResolver
         $id = (int) $entry->id;
         $segment = trim($contentType->getFrontendSlug(), '/');
 
-        $publishedBase = $this->publicEntries->apply(DB::table($table), $table)
+        $publishedBase = $this->publicEntries->apply(app(\App\Services\Entries\EntryTable::class)->query($table), $table)
             ->where('id', '!=', $id);
 
         $recent = (clone $publishedBase)

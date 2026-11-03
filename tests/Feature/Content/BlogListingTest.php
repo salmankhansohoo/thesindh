@@ -103,7 +103,7 @@ class BlogListingTest extends TestCase
     /**
      * @param  list<int>  $entryIds
      */
-    private function categorise(array $entryIds, string $name, string $slug, string $type = 'posts'): void
+    protected function categorise(array $entryIds, string $name, string $slug, string $type = 'posts'): void
     {
         $categoryId = DB::table('categories')->insertGetId(['name' => $name, 'slug' => $slug, 'content_type' => $type, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
 
@@ -115,7 +115,7 @@ class BlogListingTest extends TestCase
     /**
      * @param  list<int>  $entryIds
      */
-    private function tag(array $entryIds, string $name, string $slug): void
+    protected function tag(array $entryIds, string $name, string $slug): void
     {
         $tagId = DB::table('tags')->insertGetId(['name' => $name, 'slug' => $slug, 'content_type' => 'posts', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
 

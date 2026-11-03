@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\ContentType;
 use App\Models\GlobalSetting;
-use Illuminate\Support\Facades\Schema;
 
 class ContentManagerPublicChatPolicy
 {
@@ -24,7 +23,7 @@ class ContentManagerPublicChatPolicy
 
         $table = $contentType->table_name;
         $override = null;
-        if (Schema::hasColumn($table, 'comments_override')) {
+        if (TableSchema::hasColumn($table, 'comments_override')) {
             $raw = $entry->comments_override ?? null;
             $override = is_string($raw) ? strtolower(trim($raw)) : null;
         }
@@ -51,7 +50,7 @@ class ContentManagerPublicChatPolicy
 
         $table = $contentType->table_name;
         $override = null;
-        if (Schema::hasColumn($table, 'comments_override')) {
+        if (TableSchema::hasColumn($table, 'comments_override')) {
             $raw = $entry->comments_override ?? null;
             $override = is_string($raw) ? strtolower(trim($raw)) : null;
         }

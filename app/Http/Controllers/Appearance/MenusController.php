@@ -57,7 +57,7 @@ class MenusController extends Controller
         $contentTypes = \App\Models\ContentType::all();
         $contentTypes->transform(function ($ct) {
             if ($ct->table_name && Schema::hasTable($ct->table_name)) {
-                $entries = DB::table($ct->table_name)
+                $entries = app(\App\Services\Entries\EntryTable::class)->query($ct->table_name)
                     ->whereNull('deleted_at')
                     ->where('status', 'published')
                     ->orderByDesc('created_at')

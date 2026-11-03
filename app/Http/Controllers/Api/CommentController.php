@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\Entries\EntryTable;
 use App\Http\Concerns\ValidatesApiRequests;
 use App\Http\Controllers\Controller;
 use App\Models\Comment;
@@ -42,7 +43,7 @@ class CommentController extends Controller
             'user:id,name',
             'replies.user:id,name',
         ])->where('content_type_id', $validated['content_type_id'])
-          ->where('entry_id', $validated['entry_id'])
+          ->where(EntryTable::shared() ? 'shared_entry_id' : 'entry_id', $validated['entry_id'])
           ->approved()
           ->topLevel()
           ->orderByDesc('is_pinned')
@@ -92,7 +93,7 @@ class CommentController extends Controller
 
         if ($request->parent_id) {
             $parent = Comment::find($request->parent_id);
-            if (! $parent || $parent->content_type_id != $request->content_type_id || $parent->entry_id != $request->entry_id) {
+            if (! $parent || $parent->content_type_id != $request->content_type_id || $parent->{EntryTable::shared() ? 'shared_entry_id' : 'entry_id'} != $request->entry_id) {
                 return response()->json([
                     'success' => false,
                     'message' => __('validation.custom.parent_id.invalid'),
@@ -120,6 +121,7 @@ class CommentController extends Controller
         $comment = Comment::create([
             'content_type_id' => $validated['content_type_id'],
             'entry_id'        => $validated['entry_id'],
+            'shared_entry_id' => EntryTable::shared() ? $validated['entry_id'] : null,
             'parent_id'       => $validated['parent_id'] ?? null,
             'user_id'         => $authUser?->id,
             'author_name'     => strip_tags($authUser ? $authUser->name : ($validated['author_name'] ?? '')),
@@ -228,7 +230,7 @@ class CommentController extends Controller
         }
 
         $table = $contentType->table_name;
-        $entry = app(PublicEntryVisibility::class)->apply(DB::table($table), $table)
+        $entry = app(PublicEntryVisibility::class)->apply(app(EntryTable::class)->query($table), $table)
             ->where("{$table}.id", $entryId)
             ->first();
 

@@ -42,7 +42,7 @@ class ContentTypeController extends Controller
         $transformType = function ($contentType) {
             try {
                 if (Schema::hasTable($contentType->table_name)) {
-                    $contentType->entries_count = DB::table($contentType->table_name)->count();
+                    $contentType->entries_count = app(\App\Services\Entries\EntryTable::class)->query($contentType->table_name)->count();
                 } else {
                     $contentType->entries_count = 0;
                 }
@@ -966,7 +966,7 @@ class ContentTypeController extends Controller
         $contentTypes->transform(function ($contentType) {
             try {
                 if (\Schema::hasTable($contentType->table_name)) {
-                    $contentType->entries_count = \DB::table($contentType->table_name)->count();
+                    $contentType->entries_count = app(\App\Services\Entries\EntryTable::class)->query($contentType->table_name)->count();
                 } else {
                     $contentType->entries_count = 0;
                 }

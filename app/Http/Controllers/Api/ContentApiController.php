@@ -36,7 +36,7 @@ class ContentApiController extends Controller
     protected function publicColumns(ContentType $contentType): array
     {
         $allowed = array_merge(self::PUBLIC_SYSTEM_COLUMNS, $contentType->contentTypeFields()->pluck('api_id')->all());
-        $existing = DB::getSchemaBuilder()->getColumnListing($contentType->table_name);
+        $existing = TableSchema::columns($contentType->table_name);
 
         return array_values(array_intersect($existing, $allowed));
     }
@@ -50,7 +50,7 @@ class ContentApiController extends Controller
      */
     protected function linkableEntries(string $table): Builder
     {
-        $query = DB::table($table)->where("{$table}.status", 'published');
+        $query = app(\App\Services\Entries\EntryTable::class)->query($table)->where("{$table}.status", 'published');
 
         if (TableSchema::hasColumn($table, 'deleted_at')) {
             $query->whereNull("{$table}.deleted_at");
@@ -86,7 +86,7 @@ class ContentApiController extends Controller
     {
         $table = $contentType->table_name;
 
-        return $this->applyPublicEntryFilters(DB::table($table), $table)
+        return $this->applyPublicEntryFilters(app(\App\Services\Entries\EntryTable::class)->query($table), $table)
             ->select(array_map(fn (string $column) => "{$table}.{$column}", $this->publicColumns($contentType)));
     }
     /**
@@ -136,7 +136,7 @@ class ContentApiController extends Controller
             ->where('is_api_enabled', true)
             ->firstOrFail();
 
-        if (!DB::getSchemaBuilder()->hasTable($contentType->table_name)) {
+        if (!TableSchema::hasTable($contentType->table_name)) {
             return response()->json([
                 'data' => [],
                 'meta' => [
@@ -204,7 +204,7 @@ class ContentApiController extends Controller
             ->where('is_api_enabled', true)
             ->firstOrFail();
 
-        if (!DB::getSchemaBuilder()->hasTable($contentType->table_name)) {
+        if (!TableSchema::hasTable($contentType->table_name)) {
             abort(404, 'Content not found');
         }
 
@@ -236,7 +236,7 @@ class ContentApiController extends Controller
             ->where('is_api_enabled', true)
             ->firstOrFail();
 
-        if (!DB::getSchemaBuilder()->hasTable($contentType->table_name)) {
+        if (!TableSchema::hasTable($contentType->table_name)) {
             abort(404, 'Content not found');
         }
 
@@ -272,7 +272,7 @@ class ContentApiController extends Controller
             ->where('is_api_enabled', true)
             ->firstOrFail();
 
-        if (!DB::getSchemaBuilder()->hasTable($contentType->table_name)) {
+        if (!TableSchema::hasTable($contentType->table_name)) {
             return response()->json([
                 'data' => null,
                 'meta' => [
@@ -324,7 +324,7 @@ class ContentApiController extends Controller
         $results = [];
 
         foreach ($contentTypes as $contentType) {
-            if (!DB::getSchemaBuilder()->hasTable($contentType->table_name)) {
+            if (!TableSchema::hasTable($contentType->table_name)) {
                 continue;
             }
 
@@ -401,7 +401,7 @@ class ContentApiController extends Controller
         $perPage = $this->perPage($request, 20);
         $tableName = $type->table_name;
         
-        if (!DB::getSchemaBuilder()->hasTable($tableName)) {
+        if (!TableSchema::hasTable($tableName)) {
             return response()->json([
                 'data' => [],
                 'meta' => [
@@ -442,7 +442,7 @@ class ContentApiController extends Controller
         $perPage = $this->perPage($request, 20);
         $tableName = $type->table_name;
         
-        if (!DB::getSchemaBuilder()->hasTable($tableName)) {
+        if (!TableSchema::hasTable($tableName)) {
             return response()->json([
                 'data' => [],
                 'meta' => [

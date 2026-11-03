@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Entries\EntryTable;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -37,7 +38,9 @@ class TableSchema
         $known = $attributes->get(self::ATTRIBUTE, []);
 
         if (! array_key_exists($table, $known)) {
-            $known[$table] = array_map('strtolower', Schema::getColumnListing($table));
+            // With shared entries on, a content table is the virtual table EntryTable reads.
+            $known[$table] = app(EntryTable::class)->virtualColumns($table)
+                ?? array_map('strtolower', Schema::getColumnListing($table));
             $attributes->set(self::ATTRIBUTE, $known);
         }
 

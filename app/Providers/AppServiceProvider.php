@@ -33,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
 
         // The site's languages, read once per request (shared entries).
         $this->app->scoped(\App\Services\Entries\Locales::class);
+        $this->app->scoped(\App\Services\Entries\EntryTable::class);
 
         // Register the TranslationService as a singleton
         $this->app->singleton(TranslationService::class, function ($app) {

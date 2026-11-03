@@ -32,11 +32,11 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
 | 1. Reliability | 58 | 2 | 2 | 62 | 97% |
 | 2. Roles and permissions 2.0 | 25 | 0 | 0 | 25 | 100% |
-| 3. Content model, revisions, workflow | 14 | 5 | 0 | 19 | 74% |
+| 3. Content model, revisions, workflow | 16 | 3 | 0 | 19 | 84% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **138** | **20** | **4** | **162** | **87%** |
+| **All** | **140** | **18** | **4** | **162** | **89%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -392,14 +392,14 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 |---|---|---|---|---|---|
 | 3.4.1 | Storage switch `cms.storage` and the content manager reading and writing through `EntryService` |  | ✅ Done | `12575fa5` | Switch cms.shared_entries (Settings › Integrations and system, off by default). With it on, every content manager action (list, create, quick draft, save, edit with all languages, update, trash, restore, delete for good, publish toggle, featured, bulk actions, copy, single types, sidebar counts, categories and tags as terms) goes through EntryService with the same props and requests, so the React screens are unchanged. Writers' publish requests go to review. Preview follows in 3.5 |
 | 3.4.2 | Workflow actions (submit, request changes, approve, schedule, publish, archive) with a transition log | L-04 | ✅ Done | `82f5b261` | Workflow panel on the edit screen (shared storage): status, the moves this person may make (writers submit or withdraw, reviewers review and request changes with a required note, approvers approve, publishers publish, schedule with a date, unpublish, archive), and the history with who, when and why. Checked again on the server; strings in en, ar, ur, sd |
-| 3.4.3 | Revisions panel: list, compare, restore | L-03 | ✅ Done | this commit | Revisions panel on the edit screen (shared storage): every save with author, time, status and note; compare any revision with the current one field by field per language (dialog); restore (confirm dialog) saves it as a new revision. Restore needs edit rights; strings in en, ar, ur, sd |
+| 3.4.3 | Revisions panel: list, compare, restore | L-03 | ✅ Done | `e6e6b440` | Revisions panel on the edit screen (shared storage): every save with author, time, status and note; compare any revision with the current one field by field per language (dialog); restore (confirm dialog) saves it as a new revision. Restore needs edit rights; strings in en, ar, ur, sd |
 
 ### 3.5 Public site on the new model
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 3.5.1 | One entry resolver route and a batched presenter on `entries` | S-04, M-19 | ⬜ To do | | |
-| 3.5.2 | Listings, categories, tags, comments, sitemap, search and the content API on `entries` | | ⬜ To do | | |
+| 3.5.1 | One entry resolver route and a batched presenter on `entries` | S-04, M-19 | ✅ Done | this commit | EntryTable: with shared entries on, a content type reads as a virtual table with the old columns (current language, base language as fallback; scheduled with its date reached reads as published), so every public read site resolves entries the same way; the presenter no longer overlays old translations. TableSchema answers from the virtual columns, so it keeps working after the old tables are archived. The locale-prefixed resolver route comes with 5.1. Checked on local MySQL |
+| 3.5.2 | Listings, categories, tags, comments, sitemap, search and the content API on `entries` |  | ✅ Done | this commit | Listings, entry pages, home counts, categories and tags (terms), view counts, related and neighbouring links, authors, sitemaps, menus, dashboard and type counts, the content API (incl. relation picker) and comments (shared_entry_id) read the shared entries. The existing public, blog and comment suites (27 tests) run again on the shared storage with the old rows deleted; plus a language fallback test |
 
 ### 3.6 Switch over and archive
 
@@ -448,6 +448,7 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 | Date | Change |
 |---|---|
+| 4 Nov 2026 | 3.5: the public site, API, sitemaps and comments run on the shared entries when switched on; 27 existing tests re-run on the new storage. |
 | 4 Nov 2026 | 3.4.3: revisions panel with compare and restore. |
 | 4 Nov 2026 | 3.4.2: editorial workflow actions and history on the edit screen. |
 | 4 Nov 2026 | 3.4.1: the content manager runs on the shared entries when cms.shared_entries is on. |

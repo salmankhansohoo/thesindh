@@ -33,7 +33,7 @@ class ContentManagerNeighborResolver
 
         $neighborSelect = $this->neighborSelectColumns($table);
 
-        $publishedBase = fn () => $this->publicEntries->apply(DB::table($table), $table);
+        $publishedBase = fn () => $this->publicEntries->apply(app(\App\Services\Entries\EntryTable::class)->query($table), $table);
 
         /** @var object|null $previous */
         $previous = $publishedBase()

@@ -91,7 +91,7 @@ class SitemapController extends Controller
                 continue;
             }
 
-            $entries = $this->publicEntries->apply(DB::table($type->table_name), $type->table_name)
+            $entries = $this->publicEntries->apply(app(\App\Services\Entries\EntryTable::class)->query($type->table_name), $type->table_name)
                 ->get($this->urlColumns($type->table_name));
 
             foreach ($entries as $entry) {
@@ -114,7 +114,7 @@ class SitemapController extends Controller
         $contentType = ContentType::whereIn('api_id', ['blog', 'post', 'blogs', 'posts'])->first();
 
         if ($contentType && TableSchema::hasTable($contentType->table_name)) {
-            $entries = $this->publicEntries->apply(DB::table($contentType->table_name), $contentType->table_name)
+            $entries = $this->publicEntries->apply(app(\App\Services\Entries\EntryTable::class)->query($contentType->table_name), $contentType->table_name)
                 ->where('published_at', '>=', now()->subHours(48))
                 ->orderByDesc('published_at')
                 ->get($this->urlColumns($contentType->table_name));

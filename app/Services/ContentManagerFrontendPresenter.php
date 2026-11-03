@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Entries\EntryTable;
 use App\Models\ContentType;
 use App\Models\ContentTypeField;
 use App\Models\Language;
@@ -84,7 +85,7 @@ class ContentManagerFrontendPresenter
             }
         }
 
-        if (! $contentType->is_translatable || empty($row['id'])) {
+        if (! $contentType->is_translatable || empty($row['id']) || EntryTable::shared()) {
             return $fromColumns;
         }
 
@@ -149,7 +150,8 @@ class ContentManagerFrontendPresenter
      */
     public function preloadTranslations(ContentType $contentType, array $ids): void
     {
-        if (! $contentType->is_translatable || $ids === []) {
+        // Shared entries arrive in the right language already (EntryTable).
+        if (! $contentType->is_translatable || $ids === [] || EntryTable::shared()) {
             return;
         }
 

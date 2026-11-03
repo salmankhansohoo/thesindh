@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Frontend;
 
+use App\Services\Entries\EntryTable;
 use App\Http\Controllers\Controller;
 use App\Services\TableSchema;
 use App\Models\ContentType;
@@ -203,6 +204,9 @@ class FrontendController extends Controller
         if (empty($entryIds)) {
             return ['categories' => [], 'tags' => []];
         }
+        if (EntryTable::shared()) {
+            return $this->sharedCategoriesAndTags($entryIds);
+        }
         if (!TableSchema::hasTable('content_categories') || !TableSchema::hasTable('content_tags')) {
             return ['categories' => [], 'tags' => []];
         }
@@ -262,10 +266,49 @@ class FrontendController extends Controller
     }
 
     /**
+     * Categories and tags of shared entries, keyed by entry id (EntryTable rows carry entry ids).
+     *
+     * @param  list<int>  $entryIds
+     * @return array{categories: array<int, list<array{id: int, name: string, slug: string}>>, tags: array<int, list<array{id: int, name: string, slug: string}>>}
+     */
+    protected function sharedCategoriesAndTags(array $entryIds): array
+    {
+        $out = ['categories' => [], 'tags' => []];
+        $rows = DB::table('entry_terms')->join('terms', 'terms.id', '=', 'entry_terms.term_id')
+            ->whereIn('entry_terms.entry_id', $entryIds)->whereNull('terms.deleted_at')
+            ->orderBy('entry_terms.order')
+            ->get(['entry_terms.entry_id', 'terms.id', 'terms.kind', 'terms.name', 'terms.slug']);
+        foreach ($rows as $row) {
+            $out[$row->kind === 'category' ? 'categories' : 'tags'][$row->entry_id][] = ['id' => (int) $row->id, 'name' => $row->name, 'slug' => $row->slug];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Rows of a content table: the old table, or the shared entries shaped like it (EntryTable).
+     */
+    protected function entries(string $table): Builder
+    {
+        return app(EntryTable::class)->query($table);
+    }
+
+    /**
      * Keep entries in the category and/or tag with the given slug. Runs in SQL, before paging.
      */
     protected function applyTaxonomyFilter(Builder $query, string $tableName, string $contentTypeApiId, ?string $categorySlug, ?string $tagSlug): void
     {
+        if (EntryTable::shared()) {
+            foreach (['category' => $categorySlug, 'tag' => $tagSlug] as $kind => $slug) {
+                if (filled($slug)) {
+                    $query->whereIn("{$tableName}.id", DB::table('entry_terms')->join('terms', 'terms.id', '=', 'entry_terms.term_id')
+                        ->where('terms.kind', $kind)->where('terms.slug', $slug)->whereNull('terms.deleted_at')->select('entry_terms.entry_id'));
+                }
+            }
+
+            return;
+        }
+
         if (filled($categorySlug)) {
             $query->whereIn("{$tableName}.id", DB::table('content_categories')
                 ->join('categories', 'categories.id', '=', 'content_categories.category_id')
@@ -294,7 +337,17 @@ class FrontendController extends Controller
      */
     protected function publicCategoriesWithCounts(string $tableName, string $contentTypeApiId): array
     {
-        $visibleIds = $this->publicEntries->apply(DB::table($tableName), $tableName)->select("{$tableName}.id");
+        $visibleIds = $this->publicEntries->apply($this->entries($tableName), $tableName)->select("{$tableName}.id");
+
+        if (EntryTable::shared()) {
+            return DB::table('terms')->join('entry_terms', 'entry_terms.term_id', '=', 'terms.id')
+                ->where('terms.kind', 'category')->whereNull('terms.deleted_at')
+                ->whereIn('entry_terms.entry_id', $visibleIds)
+                ->groupBy('terms.id', 'terms.name', 'terms.slug')->orderBy('terms.name')
+                ->get(['terms.id', 'terms.name', 'terms.slug', DB::raw('count(distinct entry_terms.entry_id) as count')])
+                ->map(fn ($c) => ['id' => (int) $c->id, 'name' => $c->name, 'slug' => $c->slug, 'count' => (int) $c->count])
+                ->all();
+        }
 
         return DB::table('content_categories')
             ->join('categories', 'categories.id', '=', 'content_categories.category_id')
@@ -389,7 +442,7 @@ class FrontendController extends Controller
     public function home()
     {
         // Dynamically fetch summaries from all content_ tables if they exist
-        $visible = fn (string $table) => $this->publicEntries->apply(DB::table($table), $table);
+        $visible = fn (string $table) => $this->publicEntries->apply($this->entries($table), $table);
 
         $historyCount = TableSchema::hasTable('content_history') ? $visible('content_history')->count() : 50;
         $cultureCount = TableSchema::hasTable('content_culture') ? $visible('content_culture')->count() : 25;
@@ -445,7 +498,7 @@ class FrontendController extends Controller
 
         if ($contentType && TableSchema::hasTable($contentType->table_name)) {
             $table = $contentType->table_name;
-            $query = DB::table($table);
+            $query = $this->entries($table);
             $this->publicEntries->apply($query, $table);
             $this->applyDateRangeFilter($query, $table, $request->get('from'), $request->get('to'));
             $this->applyTaxonomyFilter($query, $table, $contentType->api_id, $request->get('category'), $request->get('tag'));
@@ -506,7 +559,7 @@ class FrontendController extends Controller
 
         if ($contentType && TableSchema::hasTable($contentType->table_name)) {
             $table = $contentType->table_name;
-            $query = DB::table($table);
+            $query = $this->entries($table);
             $this->publicEntries->apply($query, $table);
             if ($request->filled('search')) {
                 $search = trim((string) $request->get('search'));
@@ -551,7 +604,7 @@ class FrontendController extends Controller
 
         if ($contentType && TableSchema::hasTable($contentType->table_name)) {
             $table = $contentType->table_name;
-            $query = DB::table($table);
+            $query = $this->entries($table);
             $this->publicEntries->apply($query, $table);
             if ($request->filled('search')) {
                 $search = trim((string) $request->get('search'));
@@ -613,7 +666,7 @@ class FrontendController extends Controller
             ]);
         }
 
-        $query = DB::table($tableName);
+        $query = $this->entries($tableName);
         $this->publicEntries->apply($query, $tableName);
         $this->orderBlogEntries($query, $tableName);
 
@@ -701,7 +754,7 @@ class FrontendController extends Controller
             abort(404);
         }
 
-        $postQuery = DB::table($tableName);
+        $postQuery = $this->entries($tableName);
         $this->publicEntries->apply($postQuery, $tableName);
         $post = $postQuery->where(function ($q) use ($slug) {
             $q->where('slug', $slug);
@@ -736,7 +789,7 @@ class FrontendController extends Controller
         ];
 
         // Get related posts
-        $relatedQuery = DB::table($tableName);
+        $relatedQuery = $this->entries($tableName);
         $this->publicEntries->apply($relatedQuery, $tableName);
         $this->orderBlogEntries($relatedQuery, $tableName);
         $relatedPosts = $relatedQuery
@@ -825,7 +878,7 @@ class FrontendController extends Controller
 
         // Get the entry
         $tableName = $contentType->table_name;
-        $entry = DB::table($tableName);
+        $entry = $this->entries($tableName);
 
         // Check if this is a preview request
         $isPreviewRequest = request()->has('preview');
@@ -869,7 +922,7 @@ class FrontendController extends Controller
         $pageBuilderData = PageBuilderData::forContentManager($entry->id);
 
         if ($entry->status === 'published' && ! $isPreviewRequest && TableSchema::hasColumn($tableName, 'view_count')) {
-            DB::table($tableName)->where('id', $entry->id)->increment('view_count');
+            app(EntryTable::class)->incrementViews($contentType, (int) $entry->id);
         }
 
         $chatPolicy = app(ContentManagerPublicChatPolicy::class);
@@ -907,7 +960,7 @@ class FrontendController extends Controller
         }
 
         $tableName = $contentType->table_name;
-        $entryQuery = DB::table($tableName);
+        $entryQuery = $this->entries($tableName);
         $this->publicEntries->apply($entryQuery, $tableName);
 
         $entry = $entryQuery->where(function ($q) use ($tableName, $identifier) {
@@ -945,7 +998,7 @@ class FrontendController extends Controller
     public function showContentManagerListing($contentType)
     {
         $tableName = $contentType->table_name;
-        $entries = $this->contentManagerPresenter->presentPage($contentType, $this->publicEntries->apply(DB::table($tableName), $tableName)
+        $entries = $this->contentManagerPresenter->presentPage($contentType, $this->publicEntries->apply($this->entries($tableName), $tableName)
             ->orderBy('created_at', 'desc')
             ->paginate(12));
 
@@ -987,7 +1040,7 @@ class FrontendController extends Controller
             return null;
         }
 
-        $query = DB::table($contentType->table_name)
+        $query = $this->entries($contentType->table_name)
             ->whereNull('deleted_at');
 
         // Try to find by slug first, then by ID
@@ -1009,7 +1062,7 @@ class FrontendController extends Controller
             return collect([]);
         }
 
-        $query = DB::table($contentType->table_name);
+        $query = $this->entries($contentType->table_name);
         $this->publicEntries->apply($query, $contentType->table_name);
         $query->orderBy('published_at', 'desc');
 
@@ -1076,7 +1129,7 @@ class FrontendController extends Controller
         $tableName = $contentType->table_name;
         $author = $this->authors->findBySlug($tableName, $slug) ?? abort(404);
 
-        $query = $this->publicEntries->apply(DB::table($tableName), $tableName);
+        $query = $this->publicEntries->apply($this->entries($tableName), $tableName);
         if ($author['id'] === null) {
             // Entries shown under the site name: no creator, or the creator no longer exists
             $query->where(fn ($q) => $q->whereNull("{$tableName}.created_by")

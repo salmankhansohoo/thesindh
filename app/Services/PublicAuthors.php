@@ -54,7 +54,7 @@ class PublicAuthors
         }
 
         $user = DB::table('users')
-            ->whereIn('id', DB::table($table)->whereNotNull('created_by')->select('created_by'))
+            ->whereIn('id', app(\App\Services\Entries\EntryTable::class)->query($table)->whereNotNull('created_by')->select('created_by'))
             ->get(['id', 'name'])
             ->first(fn ($user) => Str::slug((string) $user->name) === $slug);
 
