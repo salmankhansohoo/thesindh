@@ -327,12 +327,15 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
     }
     );
 
-    // Database updates (super admins only; checked in the controller)
-    Route::get('system/updates', [SystemUpdateController::class, 'index'])->name('system.updates')->middleware('password.confirm');
-    Route::get('system/updates/source', [SystemUpdateController::class, 'source'])->name('system.updates.source')->middleware('password.confirm');
-    Route::post('system/updates/preview', [SystemUpdateController::class, 'preview'])->name('system.updates.preview')->middleware('throttle:60,1');
-    Route::post('system/updates/migrate', [SystemUpdateController::class, 'migrate'])->name('system.updates.migrate')->middleware('throttle:6,1');
-    Route::post('system/updates/seed', [SystemUpdateController::class, 'seed'])->name('system.updates.seed')->middleware('throttle:6,1');
+    // Database updates (super admins only; checked in the controller). The permission is checked
+    // first so people without it get a 403 rather than a password prompt.
+    Route::middleware('permission:system.manage')->group(function () {
+        Route::get('system/updates', [SystemUpdateController::class, 'index'])->name('system.updates')->middleware('password.confirm');
+        Route::get('system/updates/source', [SystemUpdateController::class, 'source'])->name('system.updates.source')->middleware('password.confirm');
+        Route::post('system/updates/preview', [SystemUpdateController::class, 'preview'])->name('system.updates.preview')->middleware('throttle:60,1');
+        Route::post('system/updates/migrate', [SystemUpdateController::class, 'migrate'])->name('system.updates.migrate')->middleware('throttle:6,1');
+        Route::post('system/updates/seed', [SystemUpdateController::class, 'seed'])->name('system.updates.seed')->middleware('throttle:6,1');
+    });
 
     // Moved routes for auth protection
     Route::get('dashboard/monthly-stats', [DashboardController::class, 'getMonthlyStats'])->name('dashboard.monthly-stats')->middleware('permission:access-admin');
@@ -385,7 +388,6 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
             ->middlewareFor(['create', 'store'], 'permission:roles.manage')
             ->middlewareFor(['edit', 'update'], 'permission:roles.manage')
             ->middlewareFor('destroy', 'permission:roles.manage');
-        Route::get('api/roles', [CmsRoleController::class, 'getRoles'])->name('api.roles')->middleware('permission:roles.view|roles.manage|users.view|users.manage');
 
         // Permission Management routes
         // Permissions come from code (PermissionRegistry): this is a read-only reference.
@@ -421,7 +423,6 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
             Route::post('languages/{language}/toggle-frontend-status', [LanguageController::class, 'toggleFrontendStatus'])->name('languages.toggleFrontendStatus');
             Route::put('languages/{language}/font-settings', [LanguageController::class, 'updateFontSettings'])->name('languages.font-settings.update');
         });
-        Route::get('api/languages', [LanguageController::class, 'getLanguages'])->name('api.languages')->middleware('permission:access-admin');
 
         // Translation Management routes
         Route::middleware('permission:translations.view|translations.manage')->group(function () {

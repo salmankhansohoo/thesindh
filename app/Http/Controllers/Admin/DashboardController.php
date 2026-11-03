@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
@@ -150,12 +151,17 @@ class DashboardController extends Controller
             'content_types' => \App\Models\ContentType::class,
         ];
 
+        // Year-month of created_at, in the database's own dialect (SQLite runs the tests).
+        $monthExpression = DB::connection()->getDriverName() === 'sqlite'
+            ? "strftime('%Y-%m', created_at)"
+            : "DATE_FORMAT(created_at, '%Y-%m')";
+
         $result = [];
         foreach ($models as $key => $model) {
             $query = $model::query();
             $data = $query
                 ->reorder()
-                ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as month, COUNT(*) as count")
+                ->selectRaw("{$monthExpression} as month, COUNT(*) as count")
                 ->where('created_at', '>=', now()->subMonths(11)->startOfMonth())
                 ->groupBy('month')
                 ->orderBy('month')
