@@ -53,8 +53,8 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 285 passed, 0 failed |
-| Frontend assets (`public/build`) | Rebuilt on the branch (`880a9559`, includes the 2.5 screens); rebuild after later frontend changes |
+| Test suite | 290 passed, 0 failed |
+| Frontend assets (`public/build`) | Rebuilt on the branch with every frontend change so far (see the latest "Rebuild frontend assets" commit) |
 
 ## Waiting on the owner
 
@@ -295,7 +295,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 1.12.1 | Settings that needed a .env edit managed in the database | Owner request (4 Nov) | ✅ Done | this commit | Admin › Settings › Integrations and system (Super Admin): backup S3 and Google Drive, backup reports, archive password, mysqldump folder, media protection, AI defaults, chat polling. Saved values win over .env; secrets encrypted with APP_KEY and never sent back; "Copy values from .env" moves existing ones. Standard Laravel settings and ALLOW_DESTRUCTIVE_DB_COMMANDS stay in .env. Removed the AI endpoint that wrote API keys into .env. Not checked in the browser (no sign-in) |
+| 1.12.1 | Settings that needed a .env edit managed in the database | Owner request (4 Nov) | ✅ Done | `e3198cc8` | Admin › Settings › Integrations and system (Super Admin): backup S3 and Google Drive, backup reports, archive password, mysqldump folder, media protection, AI defaults, chat polling. Saved values win over .env; secrets encrypted with APP_KEY and never sent back; "Copy values from .env" moves existing ones. Standard Laravel settings and ALLOW_DESTRUCTIVE_DB_COMMANDS stay in .env. Removed the AI endpoint that wrote API keys into .env. Not checked in the browser (no sign-in) |
 
 ## Phase 2: Roles and permissions 2.0
 
