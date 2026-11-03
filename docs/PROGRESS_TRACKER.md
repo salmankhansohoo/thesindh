@@ -31,19 +31,19 @@ One place to see what is finished, what is next and what is waiting on someone. 
 |---|---|---|---|---|---|
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
 | 1. Reliability | 57 | 2 | 2 | 61 | 97% |
-| 2. Roles and permissions 2.0 | 14 | 11 | 0 | 25 | 56% |
+| 2. Roles and permissions 2.0 | 22 | 3 | 0 | 25 | 88% |
 | 3. Content model, revisions, workflow | 0 | 7 | 0 | 7 | 0% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **112** | **33** | **4** | **149** | **77%** |
+| **All** | **120** | **25** | **4** | **149** | **83%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
 ## Now and next
 
 - **Just finished:** Phases 0 and 1 (all but the owner actions A1 and A5)
-- **Now:** Phase 2, roles and permissions 2.0 (split into 24 steps)
+- **Now:** Phase 2, roles and permissions 2.0: screens done (2.5), tests and checks next (2.6)
 - **Then:** Phase 3, content model, revisions and workflow
 
 ## Where the work is
@@ -53,8 +53,8 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 271 passed, 0 failed |
-| Frontend assets (`public/build`) | Rebuilt on the branch (`034f00af`); rebuild after later frontend changes |
+| Test suite | 277 passed, 0 failed |
+| Frontend assets (`public/build`) | Rebuilt on the branch (`034f00af`); to rebuild after 2.5 (new role and user screens) |
 
 ## Waiting on the owner
 
@@ -68,7 +68,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | A6 | Phase 2 role list | 2.1, 2.4 | ✅ Full recommended set: Super Admin, Admin, Managing Editor (was Editor), Section Editor, Reviewer, Author, Contributor, Translator, Researcher, Media Manager, SEO Manager, Viewer (Subscriber becomes Viewer) (3 Nov) |
 | A7 | Users holding several roles | 2.4 | ✅ Keep each user's highest role; list the changes first (3 Nov) |
 | A8 | Role pre-selected when approving a sign-up | 2.5 | ✅ Contributor (3 Nov) |
-| A9 | Before the 2.4 migration runs (locally and on Hostinger), run `php artisan access:migrate --dry-run` and check who keeps which role; the list goes into this tracker | 2.4.2 | ⏸️ Owner |
+| A9 | Before the 2.4 migration runs (locally and on Hostinger), run `php artisan access:migrate --dry-run` and check who keeps which role; the list goes into this tracker | 2.4.2 | ⏸️ Owner. Local dry run (4 Nov): nobody holds more than one role, so nobody loses a role; Managing Editor and Viewer duplicates have 0 people; every role gets the new names of what it holds today. Note: Admin keeps `system.manage` (backups and database updates) because it holds `manage-backups` today; untick it on the Admin role if only Super Admins should have it. The migration has not been run locally yet |
 | F1 | Content storage model: shared entries (recommended) or harden per-type tables | Phase 3 | ✅ Shared entries (2 Nov) |
 | F2 | Roles: extend the current system (recommended) or Spatie | Phase 2 | ✅ Extend current (2 Nov) |
 | F3 | Editor: Tiptap (recommended), Lexical or keep MDXEditor | Phase 4 | ✅ Tiptap (2 Nov) |
@@ -325,22 +325,22 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 2.4.1 | Data migration from legacy slugs to the new ones (reversible, dry-run report first) | Plan §4.4 | ✅ Done | this commit | `RolesMigration` adds to each role the new permissions its old slugs map to (old rows kept for rollback) and copies user grants and denials; `php artisan access:migrate --dry-run` lists everything first; migration `2026_11_04_100000` applies it once. The role reset (seeder) gives every built-in role its new-name defaults. Team-scoped checks also resolve through the registry. Tests: `RolesMigrationTest`; 9 older tests updated to the approved matrix (Authors edit own media, Managing Editors translate, Viewers may look around) |
-| 2.4.2 | One role per user: keep the highest (5 users hold several); the list of changes recorded here first | A7 | ✅ Done | this commit | Each person keeps their highest-ranked global role; the dry run lists who keeps and loses what. Local MySQL was not running, so the local list is still to be recorded (owner check A9 before it runs) |
-| 2.4.3 | Existing roles renamed or mapped (Editor → Managing Editor, Subscriber → Viewer) | A6 | ✅ Done | this commit | `editor` and `subscriber` keep their slugs and become Managing Editor and Viewer; the separate roles from 2.1 are merged into them (people and allocations moved). Also fixed: saving a role without a description gave a 500 |
+| 2.4.1 | Data migration from legacy slugs to the new ones (reversible, dry-run report first) | Plan §4.4 | ✅ Done | `d38284ab` | `RolesMigration` adds to each role the new permissions its old slugs map to (old rows kept for rollback) and copies user grants and denials; `php artisan access:migrate --dry-run` lists everything first; migration `2026_11_04_100000` applies it once. The role reset (seeder) gives every built-in role its new-name defaults. Team-scoped checks also resolve through the registry. Tests: `RolesMigrationTest`; 9 older tests updated to the approved matrix (Authors edit own media, Managing Editors translate, Viewers may look around) |
+| 2.4.2 | One role per user: keep the highest (5 users hold several); the list of changes recorded here first | A7 | ✅ Done | `d38284ab` | Each person keeps their highest-ranked global role; the dry run lists who keeps and loses what. Local MySQL was not running, so the local list is still to be recorded (owner check A9 before it runs) |
+| 2.4.3 | Existing roles renamed or mapped (Editor → Managing Editor, Subscriber → Viewer) | A6 | ✅ Done | `d38284ab` | `editor` and `subscriber` keep their slugs and become Managing Editor and Viewer; the separate roles from 2.1 are merged into them (people and allocations moved). Also fixed: saving a role without a description gave a 500 |
 
 ### 2.5 Administration screens
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 2.5.1 | Permission matrix per role (modules × actions, own/all) | Plan §9 | ⬜ To do | | |
-| 2.5.2 | Module allocation tab on roles, with a content-type picker | Plan §9 | ⬜ To do | | |
-| 2.5.3 | User access tab: roles, user-level exceptions with expiry | Plan §9 | ⬜ To do | | |
-| 2.5.4 | Effective-permission preview with the source of each answer | Plan §9 | ⬜ To do | | |
-| 2.5.5 | Access change log | Plan §7 | ⬜ To do | | |
-| 2.5.6 | Approving a sign-up pre-selects Contributor | A8 | ⬜ To do | | |
-| 2.5.7 | Free-form Permissions create/edit screens removed (permissions come from code) | Plan §9 | ⬜ To do | | |
-| 2.5.8 | Sidebar and buttons driven by a shared `can` map | Plan §10.6 | ⬜ To do | | |
+| 2.5.1 | Permission matrix per role (modules × actions, own/all) | Plan §9 | ✅ Done | `c90aa06d` | Role create/edit use a modules × actions matrix with row and column select-all; permissions the editor doesn't hold are greyed out; saving stores the new names and checks only what's added |
+| 2.5.2 | Module allocation tab on roles, with a content-type picker | Plan §9 | ✅ Done | `c90aa06d` | Content-type picker on the role form (all types, or ticked ones); someone limited to some types can only allocate those |
+| 2.5.3 | User access tab: roles, user-level exceptions with expiry | Plan §9 | ✅ Done | `c90aa06d` | User page: one global role (a new one replaces the old, only roles below your own), permission exceptions and content-type exceptions with expiry |
+| 2.5.4 | Effective-permission preview with the source of each answer | Plan §9 | ✅ Done | `c90aa06d` | "What this person can do": read-only matrix with the source of each permission (role, granted, denied, expiry) and the content types they work in |
+| 2.5.5 | Access change log | Plan §7 | ✅ Done | `c90aa06d` | access_changes table; role and user pages show who changed permissions, content types, roles or exceptions, with what was added and removed |
+| 2.5.6 | Approving a sign-up pre-selects Contributor | A8 | ✅ Done | `c90aa06d` | Approve opens a dialog with the role, Contributor pre-selected; only roles below the approver's are offered |
+| 2.5.7 | Free-form Permissions create/edit screens removed (permissions come from code) | Plan §9 | ✅ Done | `c90aa06d` | Permissions screen is a read-only reference by module with the roles holding each; create, edit, delete and reorder routes removed |
+| 2.5.8 | Sidebar and buttons driven by a shared `can` map | Plan §10.6 | ✅ Done | `c90aa06d` | auth.user.can shares every check (new and old names) answered by AccessService; usePermissions, the sidebar and buttons read it |
 
 ### 2.6 Access tests
 
@@ -396,6 +396,7 @@ Plan: [`audit/ROLES_AND_PERMISSIONS_PLAN.md`](audit/ROLES_AND_PERMISSIONS_PLAN.m
 
 | Date | Change |
 |---|---|
+| 4 Nov 2026 | Milestone 2.5: access administration screens (role matrix, content-type allocation, user exceptions, effective-access preview, change log, approve as Contributor, read-only permissions, shared can map). |
 | 4 Nov 2026 | Milestone 2.4 done in code: roles on the new permissions, one role per person. |
 | 2 Nov 2026 | Milestone 2.3 done: module allocation. |
 | 2 Nov 2026 | 2.2.4 routes on the new permission names; milestone 2.2 complete. |
