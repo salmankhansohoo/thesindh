@@ -670,7 +670,7 @@ class UserController extends Controller
      */
     private function rolesOf(User $user): array
     {
-        return $user->userRoles()->with(['role:id,name', 'team:id,name'])->get()
+        return $user->userRoles()->with(['role:id,name', 'team:id,name'])->get()->toBase()
             ->map(fn ($row) => ($row->role?->name ?? '?').($row->team ? " ({$row->team->name})" : '').($row->expires_at ? ' until '.$row->expires_at->toDateString() : ''))
             ->sort()->values()->all();
     }
@@ -684,9 +684,9 @@ class UserController extends Controller
     {
         $until = fn ($date) => $date ? ' until '.$date->toDateString() : '';
 
-        $permissions = $user->userPermissions()->with('permission:id,slug')->get()
+        $permissions = $user->userPermissions()->with('permission:id,slug')->get()->toBase()
             ->map(fn ($row) => ($row->granted ? 'Granted ' : 'Denied ').PermissionRegistry::label((string) $row->permission?->slug).$until($row->expires_at));
-        $types = ModuleAllocation::where('subject_type', 'user')->where('subject_id', $user->id)->with('contentType:id,name')->get()
+        $types = ModuleAllocation::where('subject_type', 'user')->where('subject_id', $user->id)->with('contentType:id,name')->get()->toBase()
             ->map(fn ($row) => ($row->effect === 'allow' ? 'Content type added: ' : 'Content type removed: ').($row->contentType?->name ?? 'all').$until($row->expires_at));
 
         return $permissions->merge($types)->sort()->values()->all();
