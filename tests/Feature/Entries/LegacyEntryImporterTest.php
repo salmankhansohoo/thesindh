@@ -75,4 +75,24 @@ class LegacyEntryImporterTest extends TestCase
         // The old rows are untouched.
         expect(DB::table($history->table_name)->count())->toBe(3);
     }
+
+    public function test_the_copy_is_verified_and_old_urls_are_mapped(): void
+    {
+        $this->seedCms();
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $first = $this->createEntry('history', ['title' => 'Kot Diji', 'slug' => 'kot-diji']);
+        $this->createEntry('history', ['title' => 'Draft one', 'status' => 'draft']);
+        $this->artisan('cms:migrate-entries')->assertSuccessful();
+
+        $this->artisan('cms:verify-entries')->expectsOutputToContain('Everything matches.')->assertSuccessful();
+        $files = \Illuminate\Support\Facades\Storage::disk('local')->files('reports');
+        $csv = \Illuminate\Support\Facades\Storage::disk('local')->get($files[0]);
+        expect($csv)->toContain('/history/kot-diji')->toContain(',"no"');
+
+        // A changed value is reported and the command fails.
+        $entry = Entry::where('legacy_id', $first)->firstOrFail();
+        $localization = $entry->localization('en') ?? $entry->localizations()->first();
+        $localization->update(['data' => ['title' => 'Something else']]);
+        $this->artisan('cms:verify-entries')->expectsOutputToContain('field title')->assertFailed();
+    }
 }

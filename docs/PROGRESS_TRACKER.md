@@ -32,11 +32,11 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 0. Stabilise and secure | 41 | 0 | 2 | 43 | 100% |
 | 1. Reliability | 58 | 2 | 2 | 62 | 97% |
 | 2. Roles and permissions 2.0 | 25 | 0 | 0 | 25 | 100% |
-| 3. Content model, revisions, workflow | 10 | 9 | 0 | 19 | 53% |
+| 3. Content model, revisions, workflow | 11 | 8 | 0 | 19 | 58% |
 | 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **134** | **24** | **4** | **162** | **85%** |
+| **All** | **135** | **23** | **4** | **162** | **85%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -383,8 +383,8 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 3.3.1 | `cms:migrate-entries` (dry run, report, idempotent): rows, translations, categories and tags, comments, first revision |  | ✅ Done | this commit | cms:migrate-entries [--dry-run] [--type=]: rows (status map: trash → trashed, future publish → scheduled), base localisation keeping the old slug and SEO, translations (AI rows without a type are reported, not guessed), categories and tags as terms, links, comments (new comments.shared_entry_id), a first revision and media usage. Keyed on legacy_id, so re-runs copy nothing twice; dry run rolls back. Run locally: 12 terms, 0 entries |
-| 3.3.2 | Verification report and 301 map from old URLs | | ⬜ To do | | |
+| 3.3.1 | `cms:migrate-entries` (dry run, report, idempotent): rows, translations, categories and tags, comments, first revision |  | ✅ Done | `c0710dfc` | cms:migrate-entries [--dry-run] [--type=]: rows (status map: trash → trashed, future publish → scheduled), base localisation keeping the old slug and SEO, translations (AI rows without a type are reported, not guessed), categories and tags as terms, links, comments (new comments.shared_entry_id), a first revision and media usage. Keyed on legacy_id, so re-runs copy nothing twice; dry run rolls back. Run locally: 12 terms, 0 entries |
+| 3.3.2 | Verification report and 301 map from old URLs |  | ✅ Done | this commit | cms:verify-entries [--sample=20]: rows and public counts per type, a sample compared field by field (and slugs), every old public URL mapped to its new one in a CSV under storage/app/private/reports; fails when anything differs. EntryUrls: base language keeps today's addresses, other languages get /en, /ur. Run locally: everything matches (0 entries) |
 
 ### 3.4 Admin on the new model
 
@@ -448,6 +448,7 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 | Date | Change |
 |---|---|
+| 4 Nov 2026 | 3.3.2: cms:verify-entries checks the copy and writes the old-to-new URL map. |
 | 4 Nov 2026 | 3.3.1: cms:migrate-entries copies the old storage into the shared entries. |
 | 4 Nov 2026 | 3.2: entry services (create, publish, revise, translate, field changes, media usage); 7 tests. |
 | 4 Nov 2026 | 3.1.4: models and scopes for the shared entries. |
