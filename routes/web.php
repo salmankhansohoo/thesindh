@@ -207,6 +207,8 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         Route::post('content-manager/collection/api::{api_id}/bulk-action', [ContentManagerController::class, 'collectionBulkAction'])->name('content-manager.collection.bulk-action');
         Route::post('content-manager/collection/api::{api_id}/{id}/restore', [ContentManagerController::class, 'collectionRestore'])->name('content-manager.collection.restore');
         Route::post('content-manager/collection/api::{api_id}/{id}/transition', [ContentManagerController::class, 'collectionTransition'])->name('content-manager.collection.transition');
+        Route::get('content-manager/collection/api::{api_id}/{id}/revisions/{revision}/compare', [ContentManagerController::class, 'collectionRevisionCompare'])->name('content-manager.collection.revisions.compare');
+        Route::post('content-manager/collection/api::{api_id}/{id}/revisions/{revision}/restore', [ContentManagerController::class, 'collectionRevisionRestore'])->name('content-manager.collection.revisions.restore');
         Route::post('content-manager/collection/api::{api_id}/{id}/duplicate', [ContentManagerController::class, 'collectionDuplicate'])->name('content-manager.collection.duplicate');
 
         // Preview route for content manager entries (maintains admin session)

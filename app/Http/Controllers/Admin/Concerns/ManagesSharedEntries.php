@@ -342,6 +342,7 @@ trait ManagesSharedEntries
             'collection_allow_comments' => (bool) data_get($contentType->collection_settings, 'allow_comments', true),
             'entry_supports_comments_override' => true,
             'workflow' => $this->sharedWorkflow($contentType, $entry),
+            'revisions' => $this->sharedRevisionList($entry),
         ], $translationProps));
     }
 
@@ -395,6 +396,53 @@ trait ManagesSharedEntries
             'draft' => in_array($entry->status, ['published', 'scheduled', 'archived'], true) ? $mayPublish : Gate::allows('entry.update', [$contentType, $owner]),
             default => false,
         };
+    }
+
+    /**
+     * The latest saves of an entry for the revisions panel (3.4.3).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function sharedRevisionList(Entry $entry): array
+    {
+        return $entry->revisions()->with('author:id,name')->limit(50)->get()->map(fn (\App\Models\Entries\EntryRevision $revision) => [
+            'id' => $revision->id,
+            'number' => $revision->number,
+            'status' => $revision->status_at_save,
+            'author' => $revision->author?->name,
+            'note' => $revision->note,
+            'is_autosave' => $revision->is_autosave,
+            'is_current' => $revision->id === $entry->current_revision_id,
+            'at' => $revision->created_at?->toIso8601String(),
+        ])->all();
+    }
+
+    /**
+     * What changed between a revision and the current one, field by field.
+     */
+    private function sharedRevisionCompare(ContentType $contentType, mixed $id, mixed $revisionId): \Illuminate\Http\JsonResponse
+    {
+        $entry = $this->sharedEntry($contentType, $id);
+        $this->authorizeContent('view', $contentType);
+        $revision = $entry->revisions()->findOrFail((int) $revisionId);
+        $current = $entry->currentRevision ?? $entry->revisions()->first();
+
+        return response()->json([
+            'from' => $revision->number,
+            'to' => $current?->number,
+            'changes' => $current ? app(\App\Services\Entries\RevisionService::class)->compare($revision, $current) : [],
+        ]);
+    }
+
+    private function sharedRevisionRestore(ContentType $contentType, mixed $id, mixed $revisionId): RedirectResponse
+    {
+        $entry = $this->sharedEntry($contentType, $id);
+        $this->authorizeContent('update', $contentType, (object) ['created_by' => $entry->author_id, 'status' => self::uiStatus($entry->status)]);
+        $revision = $entry->revisions()->findOrFail((int) $revisionId);
+
+        app(\App\Services\Entries\RevisionService::class)->restore($entry, $revision, Auth::id());
+
+        return redirect()->back()->with('success', __('admin.entries.revisions.restored', ['number' => $revision->number]));
     }
 
     private function sharedTransition(Request $request, ContentType $contentType, mixed $id): RedirectResponse

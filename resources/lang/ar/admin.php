@@ -534,6 +534,22 @@ return [
         ],
     ],
     'entries' => [
+        'revisions' => [
+            'title' => 'النسخ',
+            'current' => 'الحالية',
+            'autosave' => 'حفظ تلقائي',
+            'compare' => 'مقارنة بالحالية',
+            'restore' => 'استعادة',
+            'restore_confirm' => 'استعادة النسخة :number؟ يصبح محتواها نسخة جديدة ولا يضيع شيء.',
+            'restored' => 'استُعيدت النسخة :number كنسخة جديدة.',
+            'changes' => 'التغييرات من النسخة :from إلى :to',
+            'no_changes' => 'لا فروق.',
+            'shared' => 'كل اللغات',
+            'before' => 'قبل',
+            'after' => 'بعد',
+            'empty' => 'لا نسخ بعد.',
+            'load_failed' => 'تعذّر تحميل المقارنة.',
+        ],
         'status' => [
             'draft' => 'مسودة',
             'submitted' => 'مُرسل للمراجعة',

@@ -534,6 +534,22 @@ return [
         ],
     ],
     'entries' => [
+        'revisions' => [
+            'title' => 'Revisions',
+            'current' => 'Current',
+            'autosave' => 'Autosave',
+            'compare' => 'Compare with current',
+            'restore' => 'Restore',
+            'restore_confirm' => 'Restore revision :number? Its content becomes a new revision; nothing is lost.',
+            'restored' => 'Revision :number restored as a new revision.',
+            'changes' => 'Changes from revision :from to :to',
+            'no_changes' => 'No differences.',
+            'shared' => 'All languages',
+            'before' => 'Before',
+            'after' => 'After',
+            'empty' => 'No revisions yet.',
+            'load_failed' => 'Could not load the comparison.',
+        ],
         'status' => [
             'draft' => 'Draft',
             'submitted' => 'Submitted for review',

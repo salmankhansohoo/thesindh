@@ -2269,6 +2269,23 @@ class ContentManagerController extends Controller
         return $this->sharedTransition($request, $contentType, $id);
     }
 
+    /**
+     * Revisions of an entry (shared entries only): compare one with the current version, or restore it.
+     */
+    public function collectionRevisionCompare($api_id, $id, $revision)
+    {
+        abort_unless($this->usesSharedEntries(), 404);
+
+        return $this->sharedRevisionCompare(ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail(), $id, $revision);
+    }
+
+    public function collectionRevisionRestore($api_id, $id, $revision)
+    {
+        abort_unless($this->usesSharedEntries(), 404);
+
+        return $this->sharedRevisionRestore(ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail(), $id, $revision);
+    }
+
     public function collectionRestore(Request $request, $api_id, $id)
     {
         $contentType = ContentType::where('api_id', $api_id)->where('kind', 'collection')->firstOrFail();

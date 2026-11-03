@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
+import { RevisionsPanel, type RevisionItem } from '@/components/entries/revisions-panel';
 import { WorkflowPanel, type WorkflowData } from '@/components/entries/workflow-panel';
 import { Head, router, Link } from '@inertiajs/react';
 import { toast } from 'sonner';
@@ -201,6 +202,8 @@ interface Props {
   abilities?: { create: boolean; publish: boolean; update: boolean; delete: boolean; forceDelete: boolean };
   /** The editorial workflow, present when entries are stored in the shared tables (3.4.2). */
   workflow?: WorkflowData;
+  /** Saves of this entry, present when entries are stored in the shared tables (3.4.3). */
+  revisions?: RevisionItem[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   auth: any;
 }
@@ -240,6 +243,7 @@ export default function EditContentManager({
   entry_supports_comments_override = false,
   abilities,
   workflow,
+  revisions,
 }: Props) {
   // Technical details (type kind, schema link) are for people who manage content types.
   const canManageTypes = usePermissions().hasPermission('manage-content-types');
@@ -1325,6 +1329,9 @@ export default function EditContentManager({
 
             {workflow && (
               <WorkflowPanel workflow={workflow} url={route('admin.content-manager.collection.transition', [contentType.api_id, entry.id])} />
+            )}
+            {revisions && (
+              <RevisionsPanel revisions={revisions} apiId={contentType.api_id} entryId={Number(entry.id)} canRestore={abilities?.update ?? false} />
             )}
 
             {/* Information Card - Modern */}

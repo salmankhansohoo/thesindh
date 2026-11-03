@@ -166,4 +166,26 @@ class SharedContentManagerTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('workflow.status', 'scheduled')
                 ->where('workflow.transitions', fn ($transitions) => collect($transitions)->pluck('comment')->contains('Add sources')));
     }
+
+    public function test_revisions_are_listed_compared_and_restored(): void
+    {
+        $editor = $this->userWithRole('editor');
+        $this->actingAs($editor)->post($this->collectionUrl('history'), ['title' => 'First', 'status' => 'draft']);
+        $entry = Entry::firstOrFail();
+        $this->actingAs($editor)->put($this->collectionUrl('history', "/{$entry->id}"), ['title' => 'Second', 'status' => 'draft']);
+        $first = $entry->revisions()->where('number', 1)->firstOrFail();
+
+        $this->actingAs($editor)->get($this->collectionUrl('history', "/{$entry->id}/edit"))
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('revisions', 2)->where('revisions.0.is_current', true));
+
+        $this->actingAs($editor)->getJson($this->collectionUrl('history', "/{$entry->id}/revisions/{$first->id}/compare"))->assertOk()
+            ->assertJsonPath('from', 1)->assertJsonPath('to', 2)
+            ->assertJsonFragment(['field' => 'title', 'before' => 'First', 'after' => 'Second']);
+
+        // Someone who may not edit the entry may not restore it.
+        $this->actingAs($this->userWithRole('author'))->post($this->collectionUrl('history', "/{$entry->id}/revisions/{$first->id}/restore"))->assertForbidden();
+
+        $this->actingAs($editor)->post($this->collectionUrl('history', "/{$entry->id}/revisions/{$first->id}/restore"))->assertRedirect();
+        expect($entry->fresh()->localization('sd')->title)->toBe('First')->and($entry->revisions()->count())->toBe(3);
+    }
 }
