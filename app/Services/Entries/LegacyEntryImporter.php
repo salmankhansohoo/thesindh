@@ -6,6 +6,7 @@ use App\Models\ContentType;
 use App\Models\Entries\Entry;
 use App\Models\Entries\EntryLocalization;
 use App\Models\Entries\Term;
+use App\Services\Content\RichText;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -234,7 +235,11 @@ class LegacyEntryImporter
             }
             $value = $translation->field_value;
             $decoded = is_string($value) ? json_decode($value, true) : null;
-            $byLocale[$locale]['data'][$translation->field_name] = is_array($decoded) ? $decoded : $value;
+            $byLocale[$locale]['data'][$translation->field_name] = match (true) {
+                in_array($schema->fields()->get($translation->field_name)->type, RichText::FIELD_TYPES, true) => RichText::clean($value),
+                is_array($decoded) => $decoded,
+                default => $value,
+            };
             $byLocale[$locale]['machine'] = ($byLocale[$locale]['machine'] ?? true) && (bool) $translation->is_ai_translated;
         }
 

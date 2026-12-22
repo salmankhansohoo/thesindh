@@ -14,6 +14,7 @@ use App\Services\ContentManagerArticleDiscoveryResolver;
 use App\Services\ContentManagerFrontendPresenter;
 use App\Services\ContentManagerNeighborResolver;
 use App\Services\ContentManagerPublicChatPolicy;
+use App\Services\Content\RichText;
 use App\Services\EntryPublishing;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -1662,6 +1663,9 @@ class ContentManagerController extends Controller
                 if (in_array($field->type, ['json', 'gallery'], true) && ! is_null($entryData[$field->api_id]) && ! is_string($entryData[$field->api_id])) {
                     $entryData[$field->api_id] = json_encode($entryData[$field->api_id]);
                 }
+                if (in_array($field->type, RichText::FIELD_TYPES, true)) {
+                    $entryData[$field->api_id] = RichText::clean($entryData[$field->api_id]);
+                }
             }
 
             // Publication dates (EntryPublishing); only publishers may choose the date.
@@ -1953,6 +1957,9 @@ class ContentManagerController extends Controller
                 }
                 if (in_array($field->type, ['json', 'gallery'], true) && ! is_null($entryData[$field->api_id]) && ! is_string($entryData[$field->api_id])) {
                     $entryData[$field->api_id] = json_encode($entryData[$field->api_id]);
+                }
+                if (in_array($field->type, RichText::FIELD_TYPES, true)) {
+                    $entryData[$field->api_id] = RichText::clean($entryData[$field->api_id]);
                 }
             }
 
@@ -2417,7 +2424,7 @@ class ContentManagerController extends Controller
                 case 'textarea':
                 case 'richtext':
                     $rules[] = 'string';
-                    if ($field->is_required) {
+                    if ($field->type === 'text' && $field->is_required) {
                         $rules[] = 'max:255';
                     }
                     break;
@@ -2509,6 +2516,10 @@ class ContentManagerController extends Controller
                     case 'integer':
                     case 'decimal':
                         $data[$field->api_id] = $value ?: null;
+                        break;
+                    case 'richtext':
+                    case 'markdown':
+                        $data[$field->api_id] = RichText::clean($value);
                         break;
                     default:
                         $data[$field->api_id] = $value;
@@ -2937,6 +2948,9 @@ class ContentManagerController extends Controller
                 }
 
                 $stored = $this->normalizeTranslationFieldValue($value);
+                if (in_array($fieldDef->type, RichText::FIELD_TYPES, true)) {
+                    $stored = RichText::clean($stored);
+                }
 
                 $model = TranslatableContent::firstOrNew([
                     'translatable_type' => $morphType,

@@ -4,6 +4,7 @@ namespace App\Services\Entries;
 
 use App\Models\ContentType;
 use App\Models\Entries\Entry;
+use App\Services\Content\RichText;
 use App\Services\PublicEntryVisibility;
 use App\Services\SeoService;
 use Illuminate\Support\Facades\DB;
@@ -79,6 +80,9 @@ class EntryMigrationVerifier
                 $was = $old->{$key};
                 if (is_string($was) && in_array($field->type, ['json', 'gallery'], true)) {
                     $was = json_decode($was, true) ?? $was;
+                }
+                if (in_array($field->type, RichText::FIELD_TYPES, true)) {
+                    $was = RichText::clean($was); // rich text is cleaned as it is copied
                 }
                 if ($this->normalise($was) !== $this->normalise($new)) {
                     $differences[] = "{$type->api_id} #{$old->id} field {$key}: ".json_encode($was, JSON_UNESCAPED_UNICODE).' → '.json_encode($new, JSON_UNESCAPED_UNICODE);

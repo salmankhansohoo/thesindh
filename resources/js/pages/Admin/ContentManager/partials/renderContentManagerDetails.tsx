@@ -24,7 +24,7 @@ import MediaField from './fields/media';
 import EnumerationField from './fields/enumeration';
 import JSONField from './fields/json';
 import RichTextareaBlocksField from './fields/richtextarea-blocks';
-import RichTextareaMarkdownField from './fields/richtextarea-markdown';
+import RichTextField from './fields/rich-text';
 import TabbedTable from '@/components/TabbedTable';
 
 interface Props {
@@ -523,7 +523,7 @@ const RenderContentManagerDetails: React.FC<Props> = ({
                 case 'richtext_blocks':
                   return <RichTextareaBlocksField key={field.api_id} value={formData[field.api_id] || ''} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
                 case 'richtext_markdown':
-                  return <RichTextareaMarkdownField key={field.api_id} value={formData[field.api_id] || ''} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
+                  return <RichTextField key={field.api_id} value={formData[field.api_id] || ''} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
                 default:
                   return null;
               }
@@ -653,7 +653,7 @@ const RenderContentManagerDetails: React.FC<Props> = ({
                   case 'richtext_blocks':
                     return <RichTextareaBlocksField value={typeof fieldForm.default === 'string' ? fieldForm.default : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
                   case 'richtext_markdown':
-                    return <RichTextareaMarkdownField value={typeof fieldForm.default === 'string' ? fieldForm.default : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
+                    return <RichTextField value={typeof fieldForm.default === 'string' ? fieldForm.default : ''} onChange={v => handleFieldFormChange('default', v)} label="Default Value" />;
                   default:
                     return null;
                 }

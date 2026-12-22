@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { RevisionsPanel, type RevisionItem } from '@/components/entries/revisions-panel';
 import { WorkflowPanel, type WorkflowData } from '@/components/entries/workflow-panel';
 import { Head, router, Link } from '@inertiajs/react';
@@ -34,19 +34,7 @@ import { CategoryPicker } from '@/components/CategoryPicker';
 import { TagPicker } from '@/components/TagPicker';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePermissions } from '@/hooks/usePermissions';
-
-const MdxRichTextEditor = lazy(() => import('@/components/MdxRichTextEditor'));
-
-function MdxEditorFallback() {
-  return (
-    <div
-      className="flex min-h-[320px] items-center justify-center rounded-md border bg-muted/30 text-sm text-muted-foreground"
-      aria-busy="true"
-    >
-      Loading editor…
-    </div>
-  );
-}
+import RichTextField from './partials/fields/rich-text';
 
 interface ContentTypeData {
   id: number;
@@ -633,16 +621,15 @@ export default function EditContentManager({
 
       case 'richtext':
         return (
-          <Suspense key={field.id || field.api_id} fallback={<MdxEditorFallback />}>
-            <MdxRichTextEditor
-              value={value as string || ''}
-              onChange={(newValue: string) => handleFieldChange(field.api_id, newValue)}
-              label={formatFieldName(field.name)}
-              required={field.is_required}
-              error={hasError ? (errors[field.api_id] as string) : undefined}
-              placeholder={`Enter ${field.name.toLowerCase()}`}
-            />
-          </Suspense>
+          <RichTextField
+            key={field.id || field.api_id}
+            value={value as string || ''}
+            onChange={(newValue: string) => handleFieldChange(field.api_id, newValue)}
+            label={formatFieldName(field.name)}
+            required={field.is_required}
+            error={hasError ? (errors[field.api_id] as string) : undefined}
+            placeholder={`Enter ${field.name.toLowerCase()}`}
+          />
         );
 
       case 'number':
@@ -954,15 +941,14 @@ export default function EditContentManager({
 
       case 'richtext':
         return (
-          <Suspense key={`${langCode}-${field.id || field.api_id}`} fallback={<MdxEditorFallback />}>
-            <MdxRichTextEditor
-              value={(value as string) || ''}
-              onChange={(newValue: string) => onCh(newValue)}
-              label={formatFieldName(field.name)}
-              required={false}
-              placeholder={`${field.name} (${langCode})`}
-            />
-          </Suspense>
+          <RichTextField
+            key={`${langCode}-${field.id || field.api_id}`}
+            value={(value as string) || ''}
+            onChange={(newValue: string) => onCh(newValue)}
+            label={formatFieldName(field.name)}
+            required={false}
+            placeholder={`${field.name} (${langCode})`}
+          />
         );
 
       case 'number':

@@ -5,6 +5,7 @@ namespace App\Services\Entries;
 use App\Models\ContentType;
 use App\Models\Entries\Entry;
 use App\Models\Entries\EntryLocalization;
+use App\Services\Content\RichText;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -94,7 +95,8 @@ class SchemaService
             'decimal', 'float' => is_numeric($value) ? [true, (float) $value] : [false, null],
             'boolean' => in_array($value, [true, false, 0, 1, '0', '1', 'true', 'false'], true) ? [true, filter_var($value, FILTER_VALIDATE_BOOLEAN)] : [false, null],
             'date', 'datetime' => strtotime((string) $value) !== false ? [true, date($toType === 'date' ? 'Y-m-d' : 'Y-m-d H:i:s', strtotime((string) $value))] : [false, null],
-            'text', 'textarea', 'richtext', 'markdown', 'email', 'url', 'slug' => is_scalar($value) ? [true, (string) $value] : [false, null],
+            'richtext', 'markdown' => is_scalar($value) ? [true, RichText::clean((string) $value)] : [false, null],
+            'text', 'textarea', 'email', 'url', 'slug' => is_scalar($value) ? [true, (string) $value] : [false, null],
             'json', 'gallery' => [true, is_string($value) ? (json_decode($value, true) ?? [$value]) : $value],
             default => [true, $value],
         };

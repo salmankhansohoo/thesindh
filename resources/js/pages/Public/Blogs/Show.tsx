@@ -24,6 +24,7 @@ import {
     MessageSquare,
 } from 'lucide-react';
 import { format } from 'date-fns';
+import { richTextToHtml } from '@/lib/rich-text';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 
 interface BlogPost {
@@ -198,16 +199,8 @@ export default function BlogShow({ post, relatedPosts = [], contentTypeId, allow
                         <Typography
                             variant="div"
                             font="body"
-                            className="prose prose-xl max-w-none text-[#1a1a2e]/80
-                                       prose-headings:font-black prose-headings:text-[#000080] prose-headings:tracking-tight
-                                       prose-p:leading-[1.9] prose-p:font-medium
-                                       prose-strong:text-[#000080] prose-strong:font-black
-                                       prose-a:text-[#880808] prose-a:font-semibold prose-a:no-underline hover:prose-a:underline
-                                       prose-img:rounded-2xl prose-img:shadow-xl
-                                       prose-blockquote:border-s-4 prose-blockquote:border-[#DAA520] prose-blockquote:bg-[#DAA520]/5 prose-blockquote:py-4 prose-blockquote:px-8 prose-blockquote:text-[#000080] prose-blockquote:italic prose-blockquote:text-xl
-                                       prose-code:bg-[#000080]/5 prose-code:text-[#880808] prose-code:px-2 prose-code:py-1 prose-code:rounded
-                                       prose-ul:marker:text-[#DAA520] prose-ol:marker:text-[#000080] prose-ol:marker:font-bold"
-                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }}
+                            className="article-body text-xl text-[#1a1a2e]/90 [--article-accent:#880808] [--article-heading:#000080]"
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(richTextToHtml(post.content)) }}
                         />
 
                         {/* Tags */}

@@ -1,0 +1,5 @@
+{
+    "youtube": { "label": "YouTube", "src": "https://www.youtube-nocookie.com/embed/" },
+    "vimeo": { "label": "Vimeo", "src": "https://player.vimeo.com/video/" },
+    "facebook": { "label": "Facebook", "src": "https://www.facebook.com/plugins/video.php?" }
+}

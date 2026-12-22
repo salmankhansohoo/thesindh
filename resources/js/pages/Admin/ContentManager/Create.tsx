@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { toast } from 'sonner';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
@@ -35,24 +35,11 @@ import PasswordField from './partials/fields/password';
 import MediaField from './partials/fields/media';
 import EnumerationField from './partials/fields/enumeration';
 import JSONField from './partials/fields/json';
-import RichTextareaMarkdownField from './partials/fields/richtextarea-markdown';
+import RichTextField from './partials/fields/rich-text';
 import ContentTypeSidebar from './partials/sidebar';
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { TagPicker } from '@/components/TagPicker';
 import { usePermissions } from '@/hooks/usePermissions';
-
-const MdxRichTextEditor = lazy(() => import('@/components/MdxRichTextEditor'));
-
-function MdxEditorFallback() {
-  return (
-    <div
-      className="flex min-h-[320px] items-center justify-center rounded-md border bg-muted/30 text-sm text-muted-foreground"
-      aria-busy="true"
-    >
-      Loading editor…
-    </div>
-  );
-}
 
 interface ContentTypeData {
   id: number;
@@ -362,16 +349,15 @@ export default function CreateContentManager({ contentType, fields, container_se
 
       case 'richtext':
         return (
-          <Suspense key={field.id || field.api_id} fallback={<MdxEditorFallback />}>
-            <MdxRichTextEditor
-              value={value as string || ''}
-              onChange={(newValue) => handleFieldChange(field.api_id, newValue)}
-              label={formatFieldName(field.name)}
-              required={field.is_required}
-              error={hasError ? errors[field.api_id] : undefined}
-              placeholder={`Enter ${field.name.toLowerCase()}`}
-            />
-          </Suspense>
+          <RichTextField
+            key={field.id || field.api_id}
+            value={value as string || ''}
+            onChange={(newValue) => handleFieldChange(field.api_id, newValue)}
+            label={formatFieldName(field.name)}
+            required={field.is_required}
+            error={hasError ? errors[field.api_id] : undefined}
+            placeholder={`Enter ${field.name.toLowerCase()}`}
+          />
         );
 
       case 'number':

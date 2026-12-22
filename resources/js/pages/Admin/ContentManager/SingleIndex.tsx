@@ -18,7 +18,7 @@ import MediaField from './partials/fields/media';
 import EnumerationField from './partials/fields/enumeration';
 import JSONField from './partials/fields/json';
 import RichTextareaBlocksField from './partials/fields/richtextarea-blocks';
-import RichTextareaMarkdownField from './partials/fields/richtextarea-markdown';
+import RichTextField from './partials/fields/rich-text';
 import ContentTypeSidebar from './partials/sidebar';
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { TagPicker } from '@/components/TagPicker';
@@ -256,7 +256,7 @@ export default function SingleIndex({ contentType, fields, entry, contentTypes, 
       case 'richtext_blocks':
         return <RichTextareaBlocksField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
       case 'richtext_markdown':
-        return <RichTextareaMarkdownField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
+        return <RichTextField key={field.api_id} value={value} onChange={v => handleFieldValueChange(field.api_id, v)} label={field.name} />;
       default:
         return null;
     }

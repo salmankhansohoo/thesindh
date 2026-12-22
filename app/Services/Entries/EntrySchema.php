@@ -5,6 +5,7 @@ namespace App\Services\Entries;
 use App\Models\ContentType;
 use App\Models\ContentTypeField;
 use App\Models\Entries\Entry;
+use App\Services\Content\RichText;
 use Illuminate\Support\Collection;
 
 /**
@@ -129,9 +130,7 @@ class EntrySchema
             }
         }
 
-        $text = html_entity_decode(strip_tags(implode("\n", array_filter($parts))), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
-        return trim((string) preg_replace('/\s+/u', ' ', $text));
+        return RichText::plainText(implode("\n", array_filter($parts)));
     }
 
     private function cast(ContentTypeField $field, mixed $value): mixed
@@ -145,6 +144,7 @@ class EntrySchema
             'decimal', 'float' => $value === null ? null : (float) $value,
             'boolean' => (bool) $value,
             'json' => is_string($value) && $value !== '' ? (json_decode($value, true) ?? $value) : $value,
+            'richtext', 'markdown' => RichText::clean($value),
             default => $value,
         };
     }

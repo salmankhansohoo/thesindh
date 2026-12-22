@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import MarkdownIt from 'markdown-it';
 import { Link, usePage } from '@inertiajs/react';
 import CommentSection from '@/components/Public/CommentSection';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { type PageSeoProps } from '@/types';
 import PublicLayout from '@/layouts/PublicLayout';
+import { richTextToHtml } from '@/lib/rich-text';
 import { getTranslation } from '@/utils/translation';
 import { AnimatedSection, FadeIn } from '@/components/Frontend/AnimatedSection';
 import { ChevronLeft, ChevronRight, Facebook, Link2, Linkedin, Share2, Sparkles, Star, TrendingUp, Twitter } from 'lucide-react';
@@ -312,20 +312,6 @@ export default function ContentManagerView({
         })()
       : (entry.data as Record<string, unknown>) || {};
 
-  const looksLikeHtml = (s: string): boolean => /<[a-z][\s\S]*>/i.test(s);
-
-  /** MDX/Markdown from the CMS (`MdxRichTextEditor`); `html: false` avoids XSS from raw tags in source. */
-  const markdownIt = useMemo(
-    () =>
-      new MarkdownIt({
-        html: false,
-        linkify: true,
-        typographer: true,
-        breaks: true,
-      }),
-    [],
-  );
-
   const featuredImageUrl = pickFeaturedImageUrl(parsedData, entry);
 
   const shareUrl = url;
@@ -366,13 +352,11 @@ export default function ContentManagerView({
     const pushProse = (key: string, value: string) => {
       used.add(key);
       blocks.push(
-        <div key={key} className="prose prose-stone max-w-none dark:prose-invert prose-p:text-stone-800 prose-headings:text-[#880808]">
-          {looksLikeHtml(value) ? (
-            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(value) }} />
-          ) : (
-            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(markdownIt.render(value)) }} />
-          )}
-        </div>,
+        <div
+          key={key}
+          className="article-body text-lg text-stone-800 [--article-accent:#880808] [--article-heading:#880808]"
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(richTextToHtml(value)) }}
+        />,
       );
     };
 

@@ -33,10 +33,10 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1. Reliability | 58 | 2 | 2 | 62 | 97% |
 | 2. Roles and permissions 2.0 | 25 | 0 | 0 | 25 | 100% |
 | 3. Content model, revisions, workflow | 17 | 2 | 0 | 19 | 89% |
-| 4. Editor, author experience, media | 0 | 7 | 0 | 7 | 0% |
+| 4. Editor, author experience, media | 4 | 23 | 0 | 27 | 15% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **141** | **17** | **4** | **162** | **89%** |
+| **All** | **145** | **33** | **4** | **182** | **81%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 337 passed, 0 failed |
+| Test suite | 350 passed, 0 failed |
 | Frontend assets (`public/build`) | Rebuilt on the branch with every frontend change so far (see the latest "Rebuild frontend assets" commit) |
 
 ## Waiting on the owner
@@ -418,15 +418,69 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 ## Phase 4: Editor, author experience and media
 
-| Step | What | Status | Notes |
-|---|---|---|---|
-| 4.1 | Tiptap editor core | ⬜ To do | Decision F3: Tiptap |
-| 4.2 | Footnotes, citations, callouts, internal links | ⬜ To do | |
-| 4.3 | Autosave, locking, preview, word count, templates | ⬜ To do | |
-| 4.4 | Media library upgrade (alt text, credits, WebP, usage, EXIF stripping) | ⬜ To do | |
-| 4.5 | DataTable, role dashboards, command palette | ⬜ To do | |
-| 4.6 | RTL logical properties, single direction provider, accessibility pass | ⬜ To do | |
-| 4.7 | Library clean-up | ⬜ To do | |
+Decision F3: Tiptap (MIT packages only, pinned to a version at least two weeks old). Plan: `docs/audit/UI_UX_MODERNIZATION_PLAN.md` §4–§12.
+
+### 4.1 Editor core
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 4.1.1 | Tiptap editor replacing MDXEditor: headings, lists, quotes, tables, code, links, slash menu, Markdown shortcuts, block moving by mouse and keyboard; old Markdown opens converted | F3 | ✅ Done | this commit | New editor on create, edit (every language) and single pages; keyboard: Alt+Up/Down moves a block; direction set per outermost block so Sindhi lists and quotes mirror correctly. MDXEditor removed: the editor is 156 KB compressed instead of 473 KB and never loads on public pages. Values are stored as clean HTML (one string per field, as search, the API, translations and revisions already expect) rather than editor JSON; it can be turned into JSON at any time |
+| 4.1.2 | Media blocks: image (description, caption, credit), gallery, video (allowed players only), file | F3 | ✅ Done | this commit | Missing image descriptions are flagged; images can be dropped or pasted in; YouTube, Vimeo and Facebook only (one list for editor, server and public pages: `resources/data/embed-providers.json`) |
+| 4.1.3 | Rich text cleaned on the server on every save | B-02 | ✅ Done | this commit | `RichText::clean` on both storages, every language, the importer and field conversions; old Markdown is left as it is. Also fixed: required rich text on single pages was limited to 255 characters; search text ran words of neighbouring paragraphs together |
+| 4.1.4 | One article stylesheet for the editor and the public pages |  | ✅ Done | this commit | The public article pages used `prose` classes whose plugin was never installed, so headings, lists and quotes had no styling; `resources/css/article.css` replaces them |
+
+### 4.2 Research tools
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 4.2.1 | Notes, warnings and pull quotes |  | ⬜ To do | | |
+| 4.2.2 | Footnotes, numbered and listed at the end |  | ⬜ To do | | |
+| 4.2.3 | Sources, citations and a bibliography |  | ⬜ To do | | |
+| 4.2.4 | Links to other entries that survive a changed address |  | ⬜ To do | | |
+
+### 4.3 Never losing work
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 4.3.1 | Autosave | U-03 | ⬜ To do | | |
+| 4.3.2 | Lock and conflict handling | L-04 | ⬜ To do | | |
+| 4.3.3 | Preview |  | ⬜ To do | | |
+| 4.3.4 | Word count, reading time, outline and distraction-free mode |  | ⬜ To do | | |
+| 4.3.5 | Writing templates per content type |  | ⬜ To do | | |
+
+### 4.4 Media library
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 4.4.1 | Description, caption, credit, licence and source on every file |  | ⬜ To do | | |
+| 4.4.2 | WebP sizes with `srcset`; location data stripped from photos |  | ⬜ To do | | |
+| 4.4.3 | "Used in" list and safe delete | M-14 | ⬜ To do | | |
+| 4.4.4 | Duplicate detection on upload |  | ⬜ To do | | |
+| 4.4.5 | One upload component |  | ⬜ To do | | |
+
+### 4.5 Lists, dashboards, navigation
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 4.5.1 | One DataTable for the admin lists |  | ⬜ To do | | |
+| 4.5.2 | Dashboards per role |  | ⬜ To do | | |
+| 4.5.3 | Command palette and keyboard shortcuts |  | ⬜ To do | | |
+
+### 4.6 Right-to-left and accessibility
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 4.6.1 | Logical (start/end) spacing instead of left/right |  | ⬜ To do | | |
+| 4.6.2 | One language and direction provider |  | ⬜ To do | | |
+| 4.6.3 | Naskh interface font for Sindhi and Urdu |  | ⬜ To do | | |
+| 4.6.4 | Priority admin strings translated |  | ⬜ To do | | |
+| 4.6.5 | Accessibility pass with axe |  | ⬜ To do | | |
+
+### 4.7 Clean-up
+
+| Step | What | Issues | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 4.7.1 | Unused libraries, duplicate components and leftover files removed |  | ⬜ To do | | |
 
 ## Phase 5: Multilingual, SEO and search
 
@@ -450,6 +504,7 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Phase 4 split into 27 steps; 4.1: Tiptap editor, media blocks, server-side cleaning and article styles. |
 | 4 Nov 2026 | 3.7.1: page builder, templates and dev pages retired (decision F7); Phase 3 done except the live switch-over (A10, A11). |
 | 4 Nov 2026 | 3.5: the public site, API, sitemaps and comments run on the shared entries when switched on; 27 existing tests re-run on the new storage. |
 | 4 Nov 2026 | 3.4.3: revisions panel with compare and restore. |

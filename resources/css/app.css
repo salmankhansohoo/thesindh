@@ -2,6 +2,7 @@
 @import 'tailwindcss';
 @import './frontend-fonts.css';
 @import './chat-widget.css';
+@import './article.css';
 
 @plugin 'tailwindcss-animate';
 
