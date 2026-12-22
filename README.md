@@ -1,93 +1,153 @@
-# thesindh
+# TheSindh
 
+A multilingual CMS and publishing platform for the history, culture and geography of Sindh, built for Sindhi, Urdu and English from the start.
 
+Mainstream publishing tools rarely treat Sindhi as a first-class language. TheSindh brings right-to-left layouts, Sindhi fonts, translation and research-style articles together in one application. The aim is a foundation that other underserved right-to-left language communities can reuse.
+
+> **Status:** early stage and in active development. Expect breaking changes.
+
+## Features
+
+**Languages**
+- Sindhi, Urdu and English enabled by default; Arabic and Hindi included but switched off
+- Right-to-left and left-to-right layouts
+- Font management, with a font for each language and conversion to web formats
+- AI-assisted translation through a provider you configure
+
+**Writing**
+- Tiptap editor with tables, images, galleries, video, notes and pull quotes
+- Footnotes, a shared source library, citations and bibliographies
+- Links between articles that keep working when an address changes
+- Rich text cleaned on the server on every save
+
+**Publishing**
+- Custom content types, with History, Culture, Geography and Posts ready to use
+- Scheduled publishing
+- Editorial workflow: submit, request changes, approve, schedule, publish, archive*
+- Revision history with compare and restore*
+
+**Administration**
+- Roles and permissions, teams and account approval
+- Media library, navigation menus, comments and live chat
+- Audit log and login history
+- Scheduled backups to the server, Google Drive or S3
+- Read-only JSON API for published content
+
+\* Needs the shared content storage, which is off by default. See [Shared content storage](#shared-content-storage).
+
+## Built with
+
+- **Backend:** Laravel 13, PHP 8.4 or 8.5
+- **Frontend:** React 19, TypeScript, Inertia, Tailwind CSS 4, Vite
+- **Editor:** Tiptap
+- **Tests:** Pest
 
 ## Getting started
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+You need PHP 8.4 or 8.5 (with the GD, Intl and Zip extensions), Composer, Node.js 22 or newer, and SQLite or MySQL. FFmpeg is optional and is used for video previews.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+1. Get the code and install the dependencies:
 
-## Add your files
+   ```bash
+   git clone https://github.com/salmankhansohoo/thesindh.git
+   cd thesindh
+   composer install
+   npm ci
+   ```
 
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+2. Create the environment file and an application key:
 
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+
+3. `.env.example` has production defaults. For local work, change these lines in `.env`:
+
+   ```dotenv
+   APP_ENV=local
+   APP_DEBUG=true
+   SESSION_SECURE_COOKIE=false
+   ```
+
+4. Create the database. This uses SQLite; for MySQL, set the `DB_*` values in `.env` and skip the first command.
+
+   ```bash
+   touch database/database.sqlite
+   php artisan migrate --seed
+   ```
+
+5. Start the server, queue worker, log viewer and Vite together:
+
+   ```bash
+   composer run dev
+   ```
+
+The site runs at <http://localhost:8000>.
+
+### Demo accounts
+
+Seeding creates demo users for the different roles. Their sign-in details are in [`database/seeders/UsersSeeder.php`](database/seeders/UsersSeeder.php).
+
+**Never run the full seeder on a public site.** The demo passwords are public.
+
+## Shared content storage
+
+The editorial workflow and revision history use a newer storage model that keeps every content type in one set of tables. To switch an existing site to it:
+
+1. Back up the database.
+2. Preview the copy, run it, then check the result:
+
+   ```bash
+   php artisan cms:migrate-entries --dry-run
+   php artisan cms:migrate-entries
+   php artisan cms:verify-entries
+   ```
+
+3. When the check reports that everything matches, turn on **Content storage** in the admin under **Settings › Integrations and system**.
+
+## Tests and code checks
+
+```bash
+composer test            # PHP tests, on an in-memory SQLite database
+./vendor/bin/pint --test # PHP code style
+npm run types            # TypeScript
+npm run format:check     # Prettier
+npm run build            # Production build
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/salmankhansohoo/thesindh.git
-git branch -M main
-git push -uf origin main
+
+The tests and the production build must pass. The TypeScript and code style checks still report older problems that are being cleared.
+
+## Deployment
+
+Run the scheduler every minute. It also processes queued jobs, so shared hosting without a permanent queue worker is fine.
+
+```cron
+* * * * * cd /path/to/site && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-## Integrate with your tools
-
-* [Set up project integrations](https://gitlab.com/salmankhansohoo/thesindh/-/settings/integrations)
-
-## Collaborate with your team
-
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Keep `APP_ENV=production`, `APP_DEBUG=false` and `SESSION_SECURE_COOKIE=true`, and serve the site over HTTPS. Backup destinations and translation providers are set up in the admin.
 
 ## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+
+- Autosave, article preview and edit-conflict handling
+- Media credits, responsive images and duplicate detection
+- Separate addresses for Sindhi, Urdu and English
+- Search that works across all three languages
+- Timelines, maps and curated collections
 
 ## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Bug reports, translations and pull requests are welcome. Help from Sindhi and Urdu readers is especially useful for wording, typography and right-to-left layout.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+For larger changes, open an issue first. Please add tests for changes in behaviour and make sure `composer test` passes.
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+## Security
 
-## License
-For open source projects, say how it is licensed.
+Please don't report security problems in a public issue. Contact the maintainer privately through [their GitHub profile](https://github.com/salmankhansohoo).
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+## Licence
+
+The source code is released under the [MIT License](LICENSE).
+
+The fonts in `public/fonts` belong to their respective authors and are **not** covered by the MIT License. Check each font's own terms before you reuse or redistribute it.
