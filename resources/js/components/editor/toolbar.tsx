@@ -8,11 +8,13 @@ import { useEditorState, type Editor } from '@tiptap/react';
 import { Bold, ChevronDown, Italic, Link2, List, ListOrdered, Plus, Quote, Redo2, Strikethrough, Table, Underline, Undo2, type LucideIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { InsertItem } from './insert-items';
-import type { Translate } from './types';
+import { linkToEntry } from './research-nodes';
+import type { EditorServices, Translate } from './types';
 
 interface Props {
     editor: Editor;
     items: InsertItem[];
+    services: EditorServices;
     t: Translate;
 }
 
@@ -41,7 +43,7 @@ function normaliseUrl(value: string): string {
     return /^(https?:|mailto:|tel:|\/|#)/i.test(url) ? url : `https://${url}`;
 }
 
-function LinkControl({ editor, active, t }: { editor: Editor; active: boolean; t: Translate }) {
+function LinkControl({ editor, active, services, t }: { editor: Editor; active: boolean; services: EditorServices; t: Translate }) {
     const [open, setOpen] = useState(false);
     const [url, setUrl] = useState('');
 
@@ -52,10 +54,11 @@ function LinkControl({ editor, active, t }: { editor: Editor; active: boolean; t
     const save = (event: FormEvent) => {
         event.preventDefault();
         event.stopPropagation(); // the editor sits inside the entry's own form
+        if (url === (editor.getAttributes('link').href ?? '')) return setOpen(false); // unchanged: a link to an entry stays one
         const chain = editor.chain().focus().extendMarkRange('link');
         if (!url.trim()) chain.unsetLink().run();
         else if (editor.state.selection.empty && !active) chain.insertContent({ type: 'text', text: url.trim(), marks: [{ type: 'link', attrs: { href: normaliseUrl(url) } }] }).run();
-        else chain.setLink({ href: normaliseUrl(url) }).run();
+        else chain.setMark('link', { href: normaliseUrl(url), entryType: null, entryId: null }).run();
         setOpen(false);
     };
 
@@ -70,6 +73,9 @@ function LinkControl({ editor, active, t }: { editor: Editor; active: boolean; t
                 <form onSubmit={save} className="grid gap-2">
                     <Label htmlFor="editor-link">{t('admin.editor.link_address', 'Address')}</Label>
                     <Input id="editor-link" value={url} dir="ltr" autoFocus placeholder="https://" onChange={(event) => setUrl(event.target.value)} />
+                    <Button type="button" size="sm" variant="outline" className="justify-self-start" onClick={() => { setOpen(false); void linkToEntry(editor, services); }}>
+                        {t('admin.editor.insert.entry', 'Link to an entry')}
+                    </Button>
                     <div className="flex justify-end gap-2">
                         {active && (
                             <Button type="button" size="sm" variant="ghost" onClick={() => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); setOpen(false); }}>
@@ -116,7 +122,7 @@ function TableControl({ editor, t }: { editor: Editor; t: Translate }) {
     );
 }
 
-export function EditorToolbar({ editor, items, t }: Props) {
+export function EditorToolbar({ editor, items, services, t }: Props) {
     const state = useEditorState({
         editor,
         selector: ({ editor: e }) => ({
@@ -166,7 +172,7 @@ export function EditorToolbar({ editor, items, t }: Props) {
             <ToolButton icon={Italic} label={t('admin.editor.italic', 'Italic')} shortcut="⌘I" active={state.italic} onClick={() => editor.chain().focus().toggleItalic().run()} />
             <ToolButton icon={Underline} label={t('admin.editor.underline', 'Underline')} shortcut="⌘U" active={state.underline} onClick={() => editor.chain().focus().toggleUnderline().run()} />
             <ToolButton icon={Strikethrough} label={t('admin.editor.strike', 'Strikethrough')} active={state.strike} onClick={() => editor.chain().focus().toggleStrike().run()} />
-            <LinkControl editor={editor} active={state.link} t={t} />
+            <LinkControl editor={editor} active={state.link} services={services} t={t} />
             <ToolButton icon={List} label={t('admin.editor.insert.bullets', 'Bulleted list')} active={state.bullets} onClick={() => editor.chain().focus().toggleBulletList().run()} />
             <ToolButton icon={ListOrdered} label={t('admin.editor.insert.numbers', 'Numbered list')} active={state.numbers} onClick={() => editor.chain().focus().toggleOrderedList().run()} />
             <ToolButton icon={Quote} label={t('admin.editor.insert.quote', 'Quotation')} active={state.quote} onClick={() => editor.chain().focus().toggleBlockquote().run()} />

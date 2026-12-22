@@ -1031,4 +1031,10 @@ return [
         'hours_ago' => ':count h ago',
         'days_ago' => ':count d ago',
     ],
+    'article' => [
+        'notes' => 'Notes',
+        'note_number' => 'Note :number',
+        'back_to_text' => 'Back to the text',
+        'sources' => 'Sources',
+    ],
 ];

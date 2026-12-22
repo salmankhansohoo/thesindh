@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Media;
+use App\Services\Content\RichText;
 use App\Models\ContentType;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -81,15 +83,14 @@ class ContentManagerArticleDiscoveryResolver
             $data = is_array($decoded) ? $decoded : [];
         }
 
-        $excerptRaw = $data['excerpt'] ?? $data['summary'] ?? $data['description'] ?? '';
-        $excerpt = is_string($excerptRaw) ? strip_tags($excerptRaw) : '';
-        $excerpt = Str::squish($excerpt);
+        $excerptRaw = $row->excerpt ?? $row->description ?? $data['excerpt'] ?? $data['summary'] ?? $data['description'] ?? '';
+        $excerpt = is_string($excerptRaw) ? RichText::plainText($excerptRaw) : '';
         if (Str::length($excerpt) > 160) {
             $excerpt = Str::limit($excerpt, 157, '…');
         }
 
-        $img = $data['featured_image'] ?? $data['featuredimage'] ?? $data['image'] ?? null;
-        $img = is_string($img) ? $this->normalizeImageUrl($img) : null;
+        $img = $row->featured_image ?? $data['featured_image'] ?? $data['featuredimage'] ?? $data['image'] ?? null;
+        $img = is_string($img) ? Media::publicImage($this->normalizeImageUrl($img)) : null;
 
         return [
             'slug' => $slug,

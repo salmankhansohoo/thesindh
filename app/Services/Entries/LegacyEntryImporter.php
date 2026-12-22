@@ -22,6 +22,9 @@ class LegacyEntryImporter
     /** Old translations written by the AI service under this type can't be told apart by type. */
     private const AMBIGUOUS_TRANSLATION_TYPE = 'App\\Models\\ContentManager';
 
+    /** @var list<int> Entries copied in this run. */
+    private array $created = [];
+
     public function __construct(
         private Locales $locales,
         private LocalizationService $localizations,
@@ -34,6 +37,7 @@ class LegacyEntryImporter
      */
     public function run(bool $dryRun = true, ?string $onlyType = null): array
     {
+        $this->created = [];
         $report = ['dry_run' => $dryRun, 'terms' => ['created' => 0, 'skipped' => 0], 'types' => [], 'warnings' => []];
 
         DB::beginTransaction();
@@ -44,6 +48,8 @@ class LegacyEntryImporter
             foreach ($types as $type) {
                 $report['types'][] = $this->importType($type, $termIds, $report['warnings']);
             }
+
+            $this->relinkEntries();
 
             $ambiguous = Schema::hasTable('translatable_contents')
                 ? DB::table('translatable_contents')->where('translatable_type', self::AMBIGUOUS_TRANSLATION_TYPE)->count() : 0;
@@ -58,6 +64,23 @@ class LegacyEntryImporter
         }
 
         return $report;
+    }
+
+    /**
+     * Links between entries in article text carry the old row ids; point them at the copies.
+     */
+    private function relinkEntries(): void
+    {
+        $typeIds = ContentType::withTrashed()->pluck('id', 'api_id');
+        EntryLocalization::whereIn('entry_id', $this->created)->where('data', 'like', '%data-entry-id%')->each(function (EntryLocalization $localization) use ($typeIds) {
+            $data = array_map(fn ($value) => ! is_string($value) ? $value : preg_replace_callback('/<a\b[^>]*data-entry-id="(\d+)"[^>]*>/', function (array $match) use ($typeIds) {
+                preg_match('/data-entry-type="([^"]+)"/', $match[0], $type);
+                $id = Entry::withTrashed()->where('content_type_id', $typeIds[$type[1] ?? ''] ?? 0)->where('legacy_id', $match[1])->value('id');
+
+                return $id ? str_replace("data-entry-id=\"{$match[1]}\"", "data-entry-id=\"{$id}\"", $match[0]) : $match[0];
+            }, $value), $localization->data ?? []);
+            $localization->update(['data' => $data]);
+        });
     }
 
     /**
@@ -145,6 +168,7 @@ class LegacyEntryImporter
                 }
 
                 $entry = $this->copyRow($type, $schema, $row, $columns, $base);
+                $this->created[] = $entry->id;
                 $result['created']++;
                 $result['translations'] += $this->copyTranslations($type, $schema, $entry, $row, $languageCodes, $base);
                 $result['term_links'] += $this->copyTerms($type, $entry, $row, $termIds);

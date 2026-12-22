@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\CmsRoleController;
 use App\Http\Controllers\Admin\ContentManagerController;
 use App\Http\Controllers\Admin\ContentTypeController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\EditorController;
 use App\Http\Controllers\Admin\FontController;
 use App\Http\Controllers\Admin\GlobalSettingController;
 use App\Http\Controllers\Admin\LanguageController;
@@ -173,6 +174,14 @@ Route::middleware(['auth', 'verified', 'account.approved'])->prefix('admin')->na
         Route::get('content-manager', [ContentManagerController::class, 'index'])->name('content-manager.index');
         // Add content manager API route
         Route::get('content-manager/sidebar-data', [ContentManagerController::class, 'sidebarData'])->name('content-manager.sidebar-data');
+
+        // What the article editor looks up: entries to link to, sources to cite
+        Route::prefix('editor')->name('editor.')->middleware('permission:content.create|content.edit_own|content.edit_all|translations.translate')->group(function () {
+            Route::get('entries', [EditorController::class, 'entries'])->name('entries');
+            Route::get('sources', [EditorController::class, 'sources'])->name('sources.index');
+            Route::post('sources', [EditorController::class, 'storeSource'])->name('sources.store');
+            Route::put('sources/{source}', [EditorController::class, 'updateSource'])->name('sources.update');
+        });
 
         // Content Manager - Collection Types (with data table)
         Route::get('content-manager/collection/api::{api_id}', [ContentManagerController::class, 'collectionIndex'])->name('content-manager.collection.index');

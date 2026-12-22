@@ -42,6 +42,15 @@ class RichText
     }
 
     /**
+     * Minutes to read a rich text, at 200 words a minute. Counts words in any script (PHP's
+     * str_word_count only knows Latin letters).
+     */
+    public static function readingMinutes(?string $value): int
+    {
+        return max(1, (int) ceil(preg_match_all('/[\p{L}\p{N}][\p{L}\p{M}\p{N}\'’_-]*/u', self::plainText($value)) / 200));
+    }
+
+    /**
      * Same test as looksLikeHtml() in resources/js/lib/rich-text.ts, except that any tag counts, so
      * nothing a browser could treat as HTML is stored uncleaned.
      */
@@ -76,7 +85,7 @@ class RichText
             'blockquote' => [...$block, 'cite'], 'pre' => $block, 'hr' => [], 'br' => [],
             'strong' => [], 'b' => [], 'em' => [], 'i' => [], 'u' => [], 's' => [], 'sub' => [], 'sup' => ['data-type', 'id'],
             'code' => ['class'], 'span' => ['dir', 'lang', 'data-type'],
-            'a' => ['href', 'target', 'rel', 'title', 'dir', 'id', 'class', 'data-type', 'data-entry-id', 'data-note', 'data-source-id', 'data-locator'],
+            'a' => ['href', 'target', 'rel', 'title', 'dir', 'id', 'class', 'data-type', 'data-entry-id', 'data-entry-type', 'data-note', 'data-source-id', 'data-locator'],
             'figure' => [...$block, 'data-media-id', 'data-size'], 'figcaption' => ['dir', 'lang'],
             'img' => ['src', 'alt', 'width', 'height', 'loading', 'title'],
             'div' => [...$block, 'data-provider', 'data-media-id'],

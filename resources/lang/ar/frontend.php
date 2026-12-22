@@ -98,4 +98,10 @@ return [
             'culture' => 'اكتشف الثقافة',
         ],
     ],
-]; 
+    'article' => [
+        'notes' => 'الحواشي',
+        'note_number' => 'الحاشية :number',
+        'back_to_text' => 'العودة إلى النص',
+        'sources' => 'المصادر',
+    ],
+];

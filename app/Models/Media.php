@@ -178,6 +178,15 @@ class Media extends Model implements Auditable
     }
 
     /**
+     * An image address visitors can load: files from this site's library are signed, others are left
+     * alone. Every image given to a public page goes through this (or signMediaUrlsInText).
+     */
+    public static function publicImage(?string $url): ?string
+    {
+        return filled($url) ? static::ensureSignedMediaUrl($url) : $url;
+    }
+
+    /**
      * Re-sign every media URL embedded in text (Markdown or HTML), leaving the rest of the text as it is.
      */
     public static function signMediaUrlsInText(string $text): string

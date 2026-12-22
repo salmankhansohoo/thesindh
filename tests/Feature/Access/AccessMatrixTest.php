@@ -37,6 +37,8 @@ class AccessMatrixTest extends TestCase
         'admin/content-types/sidebar-list' => ['*'],
 
         'admin/content-manager' => ['content.view'],
+        'admin/editor/entries' => ['content.create', 'content.edit_own', 'content.edit_all', 'translations.translate'],
+        'admin/editor/sources' => ['content.create', 'content.edit_own', 'content.edit_all', 'translations.translate'],
         'admin/content-manager/sidebar-data' => ['content.view'],
         'admin/content-types' => ['content_types.manage'],
         'admin/content-types/create' => ['content_types.manage'],

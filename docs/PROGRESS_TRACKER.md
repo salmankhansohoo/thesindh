@@ -33,10 +33,10 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | 1. Reliability | 58 | 2 | 2 | 62 | 97% |
 | 2. Roles and permissions 2.0 | 25 | 0 | 0 | 25 | 100% |
 | 3. Content model, revisions, workflow | 17 | 2 | 0 | 19 | 89% |
-| 4. Editor, author experience, media | 4 | 23 | 0 | 27 | 15% |
+| 4. Editor, author experience, media | 8 | 19 | 0 | 27 | 30% |
 | 5. Multilingual, SEO, search | 0 | 5 | 0 | 5 | 0% |
 | 6. Research, analytics, AI | 0 | 1 | 0 | 1 | 0% |
-| **All** | **145** | **33** | **4** | **182** | **81%** |
+| **All** | **149** | **29** | **4** | **182** | **84%** |
 
 "Open" is every step not ✅ or ➖ (to do, in progress, waiting on the owner, blocked). Progress is done ÷ (total − not doing). Phases 2–6 have one row per milestone for now; each is split into steps when it starts.
 
@@ -53,7 +53,7 @@ One place to see what is finished, what is next and what is waiting on someone. 
 | Branch | `phase-0-hardening` (list its commits with `git log main..phase-0-hardening`) |
 | Merged into `main` | No |
 | Deployed to production | No |
-| Test suite | 350 passed, 0 failed |
+| Test suite | 365 passed, 0 failed |
 | Frontend assets (`public/build`) | Rebuilt on the branch with every frontend change so far (see the latest "Rebuild frontend assets" commit) |
 
 ## Waiting on the owner
@@ -414,7 +414,7 @@ Decision F1: every content type's entries move from their own `content_{type}` t
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 3.7.1 | Remove the page builder, templates and dev pages; Teams and Chat stay | F7 | ✅ Done | this commit | Removed the page builder (editor, renderer, content screens, API, settings switches, Customize buttons), templates (screens, routes, model) and the dev and example code (routes/dev.php, TestControllers, Examples, Dev and TestPreview pages, unused Frontend/Post and Page views). Their database tables and any saved data are kept until the legacy archive (3.6.2). Teams and Chat stay |
+| 3.7.1 | Remove the page builder, templates and dev pages; Teams and Chat stay | F7 | ✅ Done | `c1018227` | Removed the page builder (editor, renderer, content screens, API, settings switches, Customize buttons), templates (screens, routes, model) and the dev and example code (routes/dev.php, TestControllers, Examples, Dev and TestPreview pages, unused Frontend/Post and Page views). Their database tables and any saved data are kept until the legacy archive (3.6.2). Teams and Chat stay |
 
 ## Phase 4: Editor, author experience and media
 
@@ -424,26 +424,26 @@ Decision F3: Tiptap (MIT packages only, pinned to a version at least two weeks o
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 4.1.1 | Tiptap editor replacing MDXEditor: headings, lists, quotes, tables, code, links, slash menu, Markdown shortcuts, block moving by mouse and keyboard; old Markdown opens converted | F3 | ✅ Done | this commit | New editor on create, edit (every language) and single pages; keyboard: Alt+Up/Down moves a block; direction set per outermost block so Sindhi lists and quotes mirror correctly. MDXEditor removed: the editor is 156 KB compressed instead of 473 KB and never loads on public pages. Values are stored as clean HTML (one string per field, as search, the API, translations and revisions already expect) rather than editor JSON; it can be turned into JSON at any time |
-| 4.1.2 | Media blocks: image (description, caption, credit), gallery, video (allowed players only), file | F3 | ✅ Done | this commit | Missing image descriptions are flagged; images can be dropped or pasted in; YouTube, Vimeo and Facebook only (one list for editor, server and public pages: `resources/data/embed-providers.json`) |
-| 4.1.3 | Rich text cleaned on the server on every save | B-02 | ✅ Done | this commit | `RichText::clean` on both storages, every language, the importer and field conversions; old Markdown is left as it is. Also fixed: required rich text on single pages was limited to 255 characters; search text ran words of neighbouring paragraphs together |
-| 4.1.4 | One article stylesheet for the editor and the public pages |  | ✅ Done | this commit | The public article pages used `prose` classes whose plugin was never installed, so headings, lists and quotes had no styling; `resources/css/article.css` replaces them |
+| 4.1.1 | Tiptap editor replacing MDXEditor: headings, lists, quotes, tables, code, links, slash menu, Markdown shortcuts, block moving by mouse and keyboard; old Markdown opens converted | F3 | ✅ Done | `c1018227` | New editor on create, edit (every language) and single pages; keyboard: Alt+Up/Down moves a block; direction set per outermost block so Sindhi lists and quotes mirror correctly. MDXEditor removed: the editor is 156 KB compressed instead of 473 KB and never loads on public pages. Values are stored as clean HTML (one string per field, as search, the API, translations and revisions already expect) rather than editor JSON; it can be turned into JSON at any time |
+| 4.1.2 | Media blocks: image (description, caption, credit), gallery, video (allowed players only), file | F3 | ✅ Done | `c1018227` | Missing image descriptions are flagged; images can be dropped or pasted in; YouTube, Vimeo and Facebook only (one list for editor, server and public pages: `resources/data/embed-providers.json`) |
+| 4.1.3 | Rich text cleaned on the server on every save | | ✅ Done | `c1018227` | `RichText::clean` on both storages, every language, the importer and field conversions; old Markdown is left as it is. Also fixed: required rich text on single pages was limited to 255 characters; search text ran words of neighbouring paragraphs together |
+| 4.1.4 | One article stylesheet for the editor and the public pages |  | ✅ Done | `c1018227` | The public article pages used `prose` classes whose plugin was never installed, so headings, lists and quotes had no styling; `resources/css/article.css` replaces them |
 
 ### 4.2 Research tools
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 4.2.1 | Notes, warnings and pull quotes |  | ⬜ To do | | |
-| 4.2.2 | Footnotes, numbered and listed at the end |  | ⬜ To do | | |
-| 4.2.3 | Sources, citations and a bibliography |  | ⬜ To do | | |
-| 4.2.4 | Links to other entries that survive a changed address |  | ⬜ To do | | |
+| 4.2.1 | Notes, warnings and pull quotes |  | ✅ Done | this commit | Built with the editor in 4.1 |
+| 4.2.2 | Footnotes, numbered and listed at the end |  | ✅ Done | this commit | Insert menu, `[^note]` or Ctrl/Cmd+Alt+F; numbered on the server, so notes work without JavaScript and for search engines |
+| 4.2.3 | Sources, citations and a bibliography |  | ✅ Done | this commit | Shared source library (books, articles, manuscripts, web pages, interviews) searched, added and edited from the citation dialog; one author-date style. Correcting a source corrects every article citing it. Run migration `2026_12_22_100000` when deploying |
+| 4.2.4 | Links to other entries that survive a changed address |  | ✅ Done | this commit | Stored by entry, address filled in when read; a link to an unpublished entry shows as plain text. The copy to shared entries updates them. Also fixed: search on shared entries was case-sensitive on MySQL; listing, neighbour and share images could fail for visitors when media protection is on; reading time ignored Sindhi words |
 
 ### 4.3 Never losing work
 
 | Step | What | Issues | Status | Commit | Notes |
 |---|---|---|---|---|---|
 | 4.3.1 | Autosave | U-03 | ⬜ To do | | |
-| 4.3.2 | Lock and conflict handling | L-04 | ⬜ To do | | |
+| 4.3.2 | Lock and conflict handling | | ⬜ To do | | |
 | 4.3.3 | Preview |  | ⬜ To do | | |
 | 4.3.4 | Word count, reading time, outline and distraction-free mode |  | ⬜ To do | | |
 | 4.3.5 | Writing templates per content type |  | ⬜ To do | | |
@@ -454,7 +454,7 @@ Decision F3: Tiptap (MIT packages only, pinned to a version at least two weeks o
 |---|---|---|---|---|---|
 | 4.4.1 | Description, caption, credit, licence and source on every file |  | ⬜ To do | | |
 | 4.4.2 | WebP sizes with `srcset`; location data stripped from photos |  | ⬜ To do | | |
-| 4.4.3 | "Used in" list and safe delete | M-14 | ⬜ To do | | |
+| 4.4.3 | "Used in" list and safe delete | | ⬜ To do | | |
 | 4.4.4 | Duplicate detection on upload |  | ⬜ To do | | |
 | 4.4.5 | One upload component |  | ⬜ To do | | |
 
@@ -504,6 +504,7 @@ Decision F3: Tiptap (MIT packages only, pinned to a version at least two weeks o
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | 4.2: footnotes, sources and citations, links to entries. |
 | 22 Dec 2026 | Phase 4 split into 27 steps; 4.1: Tiptap editor, media blocks, server-side cleaning and article styles. |
 | 4 Nov 2026 | 3.7.1: page builder, templates and dev pages retired (decision F7); Phase 3 done except the live switch-over (A10, A11). |
 | 4 Nov 2026 | 3.5: the public site, API, sitemaps and comments run on the shared entries when switched on; 27 existing tests re-run on the new storage. |

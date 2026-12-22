@@ -839,6 +839,16 @@ select:focus {
     box-shadow: 0 0 0 0.2rem rgba(var(--primary-color-rgb), 0.15);
 }
 
+/* A search box inside a list shows focus on its own line, not as a second frame. */
+input[cmdk-input]:focus {
+    border-color: transparent;
+    box-shadow: none;
+    outline: none;
+}
+[cmdk-input-wrapper]:focus-within {
+    border-color: var(--ring);
+}
+
 /* Form Input Error States */
 .error {
     border-color: var(--error-color);

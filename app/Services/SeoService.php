@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ContentType;
+use App\Models\Media;
 use App\Models\GlobalSetting;
 use Illuminate\Support\Str;
 
@@ -118,6 +119,7 @@ class SeoService
             $data['image'] ?? null,
         ], $this->logoUrl());
 
+        $image = Media::publicImage($image);
         if ($image && ! str_starts_with((string) $image, 'http')) {
             $image = url(ltrim((string) $image, '/'));
         }

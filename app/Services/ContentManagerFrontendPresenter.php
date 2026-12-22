@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Services\Content\ArticleRenderer;
+use App\Services\Content\RichText;
 use App\Services\Entries\EntryTable;
 use App\Models\ContentType;
 use App\Models\ContentTypeField;
@@ -42,14 +44,15 @@ class ContentManagerFrontendPresenter
         $rows = $page->getCollection();
         $this->preloadTranslations($contentType, $rows->pluck('id')->filter()->map(fn ($id) => (int) $id)->all());
 
-        return $page->setCollection($rows->map(fn ($row) => $this->presentEntry($contentType, $row)));
+        return $page->setCollection($rows->map(fn ($row) => $this->presentEntry($contentType, $row, article: false)));
     }
 
     /**
      * @param  object|array<string, mixed>  $entry
+     * @param  bool  $article  also build footnotes, citations and entry links (not needed in lists)
      * @return array<string, mixed>
      */
-    public function presentEntry(ContentType $contentType, object|array $entry): array
+    public function presentEntry(ContentType $contentType, object|array $entry, bool $article = true): array
     {
         $row = is_array($entry) ? $entry : json_decode(json_encode($entry), true);
         if (! is_array($row)) {
@@ -57,6 +60,11 @@ class ContentManagerFrontendPresenter
         }
 
         $display = $this->buildMergedFieldMap($contentType, $row);
+        foreach ($article ? $this->fieldsByType[$contentType->id] : [] as $key => $field) {
+            if (in_array($field->type, RichText::FIELD_TYPES, true) && is_string($display[$key] ?? null)) {
+                $display[$key] = app(ArticleRenderer::class)->render($display[$key], $key);
+            }
+        }
         $display = $this->signMediaUrlsInStructure($display);
 
         return array_merge($row, ['data' => $display]);

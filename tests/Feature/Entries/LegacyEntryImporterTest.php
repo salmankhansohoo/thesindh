@@ -3,6 +3,7 @@
 namespace Tests\Feature\Entries;
 
 use App\Models\Entries\Entry;
+use App\Models\Entries\EntryLocalization;
 use App\Models\Entries\Term;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -94,5 +95,23 @@ class LegacyEntryImporterTest extends TestCase
         $localization = $entry->localization('en') ?? $entry->localizations()->first();
         $localization->update(['data' => ['title' => 'Something else']]);
         $this->artisan('cms:verify-entries')->expectsOutputToContain('field title')->assertFailed();
+    }
+
+    public function test_links_between_articles_follow_the_copies(): void
+    {
+        $this->seedCms();
+        // Both have old id 1, so at least one copy gets another id.
+        $old = ['culture' => $this->createEntry('culture', ['title' => 'Ajrak']), 'history' => $this->createEntry('history', ['title' => 'Amri'])];
+        $links = implode(' ', array_map(fn (string $type, int $id) => "<a href=\"/x\" data-entry-type=\"{$type}\" data-entry-id=\"{$id}\">{$type}</a>", array_keys($old), $old));
+        $this->createEntry('history', ['title' => 'Links', 'slug' => 'links', 'description' => "<p>{$links}</p>"]);
+
+        $this->artisan('cms:migrate-entries')->assertSuccessful();
+
+        $copies = array_map(fn (string $type) => Entry::ofType($type)->where('legacy_id', $old[$type])->firstOrFail()->id, ['culture' => 'culture', 'history' => 'history']);
+        $description = EntryLocalization::where('slug', 'links')->firstOrFail()->data['description'];
+
+        expect($copies)->not->toBe($old)
+            ->and($description)->toContain("data-entry-type=\"culture\" data-entry-id=\"{$copies['culture']}\"")
+            ->toContain("data-entry-type=\"history\" data-entry-id=\"{$copies['history']}\"");
     }
 }

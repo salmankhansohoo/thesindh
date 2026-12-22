@@ -38,4 +38,10 @@ return [
         'start_now' => 'ابھی بلڈنگ شروع کریں',
         'footer_text' => '© 2024 ContentFlow. تمام حقوق محفوظ۔',
     ],
-]; 
+    'article' => [
+        'notes' => 'حواشی',
+        'note_number' => 'حاشیہ :number',
+        'back_to_text' => 'متن پر واپس',
+        'sources' => 'مآخذ',
+    ],
+];

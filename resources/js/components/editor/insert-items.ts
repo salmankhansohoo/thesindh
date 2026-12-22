@@ -1,8 +1,9 @@
 import { promptDialog } from '@/components/confirm-dialog';
 import { parseEmbedUrl } from '@/lib/embeds';
 import type { Editor } from '@tiptap/react';
-import { Code2, FileText, Heading2, Heading3, Heading4, Image, Images, Info, List, ListOrdered, Minus, Quote, Table, TextQuote, TriangleAlert, Video, type LucideIcon } from 'lucide-react';
+import { BookMarked, Code2, FileText, Heading2, Heading3, Heading4, Image, Images, Info, Link2, List, ListOrdered, Minus, Quote, Superscript, Table, TextQuote, TriangleAlert, Video, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
+import { insertCitation, insertFootnote, linkToEntry } from './research-nodes';
 import type { EditorServices } from './types';
 
 export interface InsertItem {
@@ -16,7 +17,8 @@ export interface InsertItem {
 }
 
 /** Everything the slash menu and the toolbar's Insert menu can add. */
-export function insertItems({ t, pickMedia }: EditorServices): InsertItem[] {
+export function insertItems(services: EditorServices): InsertItem[] {
+    const { t, pickMedia } = services;
     const item = (key: string, title: string, hint: string, icon: LucideIcon, keywords: string, run: InsertItem['run']): InsertItem => ({
         key,
         title: t(`admin.editor.insert.${key}`, title),
@@ -35,6 +37,9 @@ export function insertItems({ t, pickMedia }: EditorServices): InsertItem[] {
         item('numbers', 'Numbered list', 'Steps or a ranking', ListOrdered, 'ol ordered', (e) => e.chain().focus().toggleOrderedList().run()),
         item('quote', 'Quotation', 'Words from a person or source', Quote, 'blockquote', (e) => e.chain().focus().toggleBlockquote().run()),
         item('pullquote', 'Pull quote', 'A line from the article, set large', TextQuote, 'highlight', (e) => e.chain().focus().toggleWrap('pullQuote').run()),
+        item('footnote', 'Footnote', 'A numbered note at the end', Superscript, 'note reference annotation', (e) => void insertFootnote(e, services)),
+        item('citation', 'Citation', 'A book, article or other source', BookMarked, 'source bibliography reference cite', (e) => void insertCitation(e, services)),
+        item('entry', 'Link to an entry', 'Another article on this site', Link2, 'internal link article', (e) => void linkToEntry(e, services)),
         item('image', 'Image', 'From the media library', Image, 'photo picture', async (e) => {
             const file = await pickMedia();
             if (!file) return;

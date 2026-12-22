@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Media;
 use App\Models\ContentType;
 use Illuminate\Support\Facades\DB;
 
@@ -76,7 +77,7 @@ class ContentManagerNeighborResolver
                 'slug' => $slug,
                 'title' => $title,
                 'url' => '/'.$segment.'/'.$slug,
-                'featured_image' => $this->resolveNeighborFeaturedImage($table, $row),
+                'featured_image' => Media::publicImage($this->resolveNeighborFeaturedImage($table, $row)),
             ];
         };
 

@@ -14,6 +14,8 @@ import { toast } from 'sonner';
 import { BlockHandle } from './block-handle';
 import { insertItems } from './insert-items';
 import { Embed, FileAttachment, Gallery, ImageBlock } from './media-nodes';
+import { useResearchDialogs } from './research-dialogs';
+import { ArticleLink, Citation, Footnote } from './research-nodes';
 import { SlashCommand, SlashMenu, type SlashMenuHandle, type SlashState } from './slash-menu';
 import { articleHtml, BlockDirection, Callout, MoveBlocks, PullQuote } from './text-nodes';
 import { EditorToolbar } from './toolbar';
@@ -47,8 +49,11 @@ export default function RichTextEditor({ value, onChange, label, required = fals
     const latest = useRef({ t, onChange });
     latest.current = { t, onChange };
 
+    const research = useResearchDialogs(t);
+    const researchServices = research.services;
     const services = useMemo<EditorServices>(
         () => ({
+            ...researchServices,
             t: (...args) => latest.current.t(...args),
             pickMedia: () =>
                 new Promise((resolve) => {
@@ -57,7 +62,7 @@ export default function RichTextEditor({ value, onChange, label, required = fals
                     setPicking(true);
                 }),
         }),
-        [],
+        [researchServices],
     );
     const finishPick = (item: MediaLibraryItem | null) => {
         resolvePick.current?.(item);
@@ -69,8 +74,9 @@ export default function RichTextEditor({ value, onChange, label, required = fals
         extensions: [
             StarterKit.configure({
                 heading: { levels: [2, 3, 4] },
-                link: { openOnClick: false, autolink: true, defaultProtocol: 'https', HTMLAttributes: { target: null, rel: null } },
+                link: false,
             }),
+            ArticleLink.configure({ openOnClick: false, autolink: true, defaultProtocol: 'https', HTMLAttributes: { target: null, rel: null } }),
             TableKit.configure({ table: { resizable: false } }),
             CharacterCount,
             Placeholder.configure({
@@ -82,6 +88,8 @@ export default function RichTextEditor({ value, onChange, label, required = fals
             FileAttachment,
             Callout,
             PullQuote,
+            Footnote.configure({ services }),
+            Citation.configure({ services }),
             MoveBlocks,
             BlockDirection,
             SlashCommand.configure({
@@ -156,7 +164,7 @@ export default function RichTextEditor({ value, onChange, label, required = fals
                 </Label>
             )}
             <div className={cn('rounded-md border bg-background focus-within:ring-2 focus-within:ring-ring/50', error && 'border-destructive')}>
-                <EditorToolbar editor={editor} items={items} t={t} />
+                <EditorToolbar editor={editor} items={items} services={services} t={t} />
                 <div ref={frame} className="relative">
                     <EditorContent editor={editor} />
                     <BlockHandle editor={editor} container={frame} t={t} />
@@ -164,6 +172,7 @@ export default function RichTextEditor({ value, onChange, label, required = fals
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <SlashMenu ref={slashMenu} state={slash} t={t} />
+            {research.dialog}
             <MediaLibraryModal open={picking} onOpenChange={(open) => !open && finishPick(null)} onSelect={finishPick} />
         </div>
     );

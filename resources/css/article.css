@@ -78,6 +78,26 @@
             }
         }
 
+        /* Footnote numbers, and the notes and sources at the end. */
+        sup {
+            font-size: 0.7em;
+            line-height: 0;
+
+            a { padding-inline: 0.15em; text-decoration: none; }
+        }
+        section:is([data-type='footnotes'], [data-type='bibliography']) {
+            border-block-start: 1px solid var(--article-line);
+            padding-block-start: 1.2em;
+            font-size: 0.9em;
+
+            h2 { font-size: 1.25em; margin-block-end: 0.6em; }
+        }
+        [data-type='bibliography'] ul { list-style: none; padding-inline-start: 0; }
+        [data-type='bibliography'] li { padding-inline-start: 1.5em; text-indent: -1.5em; }
+        :target { background: color-mix(in oklab, var(--article-accent) 14%, transparent); }
+        li,
+        sup { scroll-margin-block-start: 6rem; }
+
         hr {
             border: 0;
             border-block-start: 1px solid var(--article-line);
@@ -177,6 +197,23 @@
             color: var(--muted-foreground);
             pointer-events: none;
         }
+        counter-reset: footnote;
+        .editor-footnote,
+        .editor-citation {
+            cursor: pointer;
+            border-radius: 0.25rem;
+            background: color-mix(in oklab, var(--ring, #2563eb) 14%, transparent);
+            padding-inline: 0.25em;
+        }
+        .editor-footnote {
+            vertical-align: super;
+            font-size: 0.7em;
+            line-height: 1.4;
+
+            &::before { counter-increment: footnote; content: counter(footnote); }
+        }
+        .editor-citation:focus-visible,
+        .editor-footnote:focus-visible { outline: 2px solid var(--ring, #2563eb); }
         .selectedCell { background: color-mix(in oklab, var(--ring, #2563eb) 20%, transparent); }
         .ProseMirror-selectednode { outline: 2px solid var(--ring, #2563eb); outline-offset: 2px; }
     }

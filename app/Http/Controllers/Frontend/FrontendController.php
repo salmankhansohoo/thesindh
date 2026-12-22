@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Frontend;
 
+use App\Services\Content\ArticleRenderer;
+use App\Services\Content\RichText;
 use App\Services\Entries\EntryTable;
 use App\Http\Controllers\Controller;
 use App\Services\TableSchema;
 use App\Models\ContentType;
+use App\Models\Media;
 use App\Services\ContentManagerArticleDiscoveryResolver;
 use App\Services\ContentManagerFrontendPresenter;
 use App\Services\ContentManagerNeighborResolver;
@@ -172,8 +175,8 @@ class FrontendController extends Controller
                 ?? $row->description
                 ?? ($data['excerpt'] ?? ($data['description'] ?? ''));
 
-            $excerpt = trim(preg_replace('/\s+/', ' ', strip_tags((string) $rawExcerpt)));
-            if (strlen($excerpt) > 260) {
+            $excerpt = RichText::plainText($rawExcerpt);
+            if (mb_strlen($excerpt) > 260) {
                 $excerpt = mb_substr($excerpt, 0, 260).'…';
             }
 
@@ -182,8 +185,8 @@ class FrontendController extends Controller
                 'title' => $row->title ?? ($data['title'] ?? 'Untitled'),
                 'slug' => $row->slug ?? (string) $row->id,
                 'excerpt' => $excerpt,
-                'featured_image' => $row->featured_image
-                    ?? ($data['featured_image'] ?? ($data['image'] ?? null)),
+                'featured_image' => Media::publicImage($row->featured_image
+                    ?? ($data['featured_image'] ?? ($data['image'] ?? null))),
                 'published_at' => $row->published_at ?? null,
                 'created_at' => $row->created_at ?? null,
             ];
@@ -449,8 +452,9 @@ class FrontendController extends Controller
         $blogsCount = TableSchema::hasTable('content_post') ? $visible('content_post')->count() : 100;
 
         // Fetch recent items for summaries
-        $recentHistory = TableSchema::hasTable('content_history') ? $visible('content_history')->orderBy('created_at', 'desc')->limit(3)->get() : [];
-        $recentCulture = TableSchema::hasTable('content_culture') ? $visible('content_culture')->orderBy('created_at', 'desc')->limit(3)->get() : [];
+        $withImage = fn (object $row) => $row->featured_image = Media::publicImage($row->featured_image ?? null);
+        $recentHistory = TableSchema::hasTable('content_history') ? $visible('content_history')->orderBy('created_at', 'desc')->limit(3)->get()->each($withImage) : [];
+        $recentCulture = TableSchema::hasTable('content_culture') ? $visible('content_culture')->orderBy('created_at', 'desc')->limit(3)->get()->each($withImage) : [];
 
         return Inertia::render('Public/Home', [
             'stats' => [
@@ -695,7 +699,7 @@ class FrontendController extends Controller
                 'slug'           => $post->slug ?? (string) $post->id,
                 'excerpt'        => $post->excerpt ?? $post->description ?? '',
                 'content'        => $post->content ?? '',
-                'featured_image' => $post->featured_image ?? null,
+                'featured_image' => Media::publicImage($post->featured_image ?? null),
                 'published_at'   => $post->published_at ?? null,
                 'created_at'     => $post->created_at ?? null,
                 'updated_at'     => $post->updated_at ?? null,
@@ -703,7 +707,7 @@ class FrontendController extends Controller
                 'category'       => $postCategories[0] ?? null,
                 'categories'     => $postCategories,
                 'tags'           => $taxonomy['tags'][$post->id] ?? [],
-                'reading_time'   => (int) ceil(max(1, str_word_count(strip_tags((string) ($post->content ?? ''))) / 200)),
+                'reading_time'   => RichText::readingMinutes($post->content ?? ''),
             ];
         });
 
@@ -776,15 +780,15 @@ class FrontendController extends Controller
             'excerpt' => $post->excerpt
                 ?? $post->description
                 ?? ($data['excerpt'] ?? ($data['description'] ?? '')),
-            'content' => $post->content ?? ($data['content'] ?? ''),
-            'featured_image' => $post->featured_image
-                ?? ($data['featured_image'] ?? ($data['image'] ?? null)),
+            'content' => app(ArticleRenderer::class)->render($post->content ?? ($data['content'] ?? '')),
+            'featured_image' => Media::publicImage($post->featured_image
+                ?? ($data['featured_image'] ?? ($data['image'] ?? null))),
             'published_at' => $post->published_at,
             'author' => $this->authors->of($post, $this->authors->forEntries([$post])),
             'category' => $taxonomy['categories'][$post->id][0] ?? null,
             'categories' => $taxonomy['categories'][$post->id] ?? [],
             'tags' => $taxonomy['tags'][$post->id] ?? [],
-            'reading_time' => ceil(max(1, str_word_count(strip_tags((string) ($post->content ?? ($data['content'] ?? '')))) / 200)),
+            'reading_time' => RichText::readingMinutes($post->content ?? ($data['content'] ?? '')),
         ];
 
         // Get related posts
@@ -805,8 +809,8 @@ class FrontendController extends Controller
                     'excerpt' => $relatedPost->excerpt
                         ?? $relatedPost->description
                         ?? ($relatedData['excerpt'] ?? ($relatedData['description'] ?? '')),
-                    'featured_image' => $relatedPost->featured_image
-                        ?? ($relatedData['featured_image'] ?? ($relatedData['image'] ?? null)),
+                    'featured_image' => Media::publicImage($relatedPost->featured_image
+                        ?? ($relatedData['featured_image'] ?? ($relatedData['image'] ?? null))),
                 ];
             });
 
@@ -1140,7 +1144,7 @@ class FrontendController extends Controller
                 'title' => $row->title ?? 'Untitled',
                 'slug' => $row->slug ?? (string) $row->id,
                 'excerpt' => $row->excerpt ?? '',
-                'featured_image' => $row->featured_image ?? null,
+                'featured_image' => Media::publicImage($row->featured_image ?? null),
                 'published_at' => $row->published_at,
             ]);
 

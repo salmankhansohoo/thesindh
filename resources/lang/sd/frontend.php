@@ -1103,4 +1103,10 @@ return [
         'hours_ago' => ':count ڪلاڪ اڳ',
         'days_ago' => ':count ڏينهن اڳ',
     ],
+    'article' => [
+        'notes' => 'حاشيا',
+        'note_number' => 'حاشيو :number',
+        'back_to_text' => 'متن ڏانهن واپس',
+        'sources' => 'ماخذ',
+    ],
 ];

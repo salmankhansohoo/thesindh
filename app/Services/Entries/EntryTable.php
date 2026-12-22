@@ -102,6 +102,11 @@ class EntryTable
             'e.created_at', 'e.updated_at', 'e.deleted_at', 'e.legacy_id',
         ]);
 
+        // MySQL compares text from JSON byte by byte; searching and sorting must ignore case, as they
+        // did on the old columns.
+        $connection = DB::connection();
+        $collation = in_array($connection->getDriverName(), ['mysql', 'mariadb'], true) ? $connection->getConfig('collation') : null;
+
         $schema = new EntrySchema($type);
         foreach ($schema->fields() as $key => $field) {
             if (in_array($key, self::SYSTEM, true)) {
@@ -112,6 +117,8 @@ class EntryTable
                 : $json("e.data->{$key}");
             if ($field->type === 'boolean') {
                 $expression = "CASE WHEN {$expression} IN ('true', '1', 1) THEN 1 ELSE 0 END";
+            } elseif ($collation && ! in_array($field->type, ['number', 'integer', 'decimal', 'float', 'json', 'gallery'], true)) {
+                $expression = "({$expression}) COLLATE {$collation}";
             }
             $query->addSelect(DB::raw("{$expression} as {$grammar->wrap($key)}"));
         }
